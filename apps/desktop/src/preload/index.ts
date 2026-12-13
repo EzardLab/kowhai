@@ -9,6 +9,16 @@ import {
   type KowhaiBridge,
   type SyncStatus,
 } from "../shared/bridge";
+import {
+  isExportOutcome,
+  isRestoreOutcome,
+  isVersionList,
+  isVersionSummary,
+  versionChannels,
+  type ExportOutcome,
+  type RestoreOutcome,
+  type VersionSummary,
+} from "../shared/versions";
 
 const versionFlag = "--kowhai-version=";
 
@@ -77,6 +87,36 @@ const bridge: KowhaiBridge = {
     status: () => invokeGoogle(ipcChannels.googleStatus),
     signIn: () => invokeGoogle(ipcChannels.googleSignIn),
     signOut: () => invokeGoogle(ipcChannels.googleSignOut),
+  },
+  versions: {
+    list: async (): Promise<readonly VersionSummary[]> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.list);
+      if (!isVersionList(value)) {
+        throw new Error("Main returned an unexpected version list");
+      }
+      return value;
+    },
+    save: async (label: string): Promise<VersionSummary> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.save, label);
+      if (!isVersionSummary(value)) {
+        throw new Error("Main returned an unexpected version");
+      }
+      return value;
+    },
+    restore: async (id: string): Promise<RestoreOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.restore, id);
+      if (!isRestoreOutcome(value)) {
+        throw new Error("Main returned an unexpected restore result");
+      }
+      return value;
+    },
+    exportFolder: async (): Promise<ExportOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.exportFolder);
+      if (!isExportOutcome(value)) {
+        throw new Error("Main returned an unexpected export result");
+      }
+      return value;
+    },
   },
 };
 

@@ -1,3 +1,5 @@
+import type { VersionsBridge } from "./versions";
+
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
   | { readonly ok: false; readonly reason: string; readonly message: string };
@@ -44,6 +46,7 @@ export interface KowhaiBridge {
   readonly agent: AgentBridge;
   readonly library: LibraryBridge;
   readonly google: GoogleBridge;
+  readonly versions: VersionsBridge;
 }
 
 export const ipcChannels = {

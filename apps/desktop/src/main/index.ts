@@ -8,6 +8,7 @@ import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { LibraryHost } from "./library-host";
+import { serveVersions } from "./versions-ipc";
 
 const syncIntervalMs = 60_000;
 
@@ -137,6 +138,7 @@ app
     }
     const { host, account } = await openLibrary();
     serveLibrary(host, account);
+    serveVersions(host);
     createWindow();
   })
   .catch((error: unknown) => {
