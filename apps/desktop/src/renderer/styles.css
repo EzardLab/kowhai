@@ -1,3 +1,5 @@
+@import "./ui/ui.css";
+
 html,
 body,
 #root {
@@ -25,7 +27,7 @@ main {
   height: 100%;
 }
 
-header {
+main > header {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -35,7 +37,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 
-header h1 {
+main > header h1 {
   margin: 0;
   font-size: 15px;
   line-height: 22px;
@@ -43,7 +45,7 @@ header h1 {
   letter-spacing: -0.01em;
 }
 
-header p {
+main > header p {
   margin: 0 0 0 auto;
   color: var(--ink-faint);
   font-size: 12px;
@@ -141,4 +143,80 @@ header p {
   font-family: var(--font-serif);
   font-size: 15px;
   line-height: 24px;
+}
+
+.gallery {
+  flex: 1;
+  overflow: auto;
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+.gallery-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) 0;
+  background: var(--surface-page);
+}
+
+.gallery-themes,
+.gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gallery-row + .gallery-row {
+  margin-top: var(--space-3);
+}
+
+.gallery-section {
+  padding: var(--space-4) 0 var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.gallery-section h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.gallery-tight {
+  margin: 0 0 var(--space-2);
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.gallery-list {
+  max-width: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.gallery-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.gallery-swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gallery-swatch-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
 }

@@ -1,4 +1,5 @@
 import icon from "./assets/kowhai-icon-small.svg";
+import { DesignGallery } from "./DesignGallery";
 import { ReaderPane } from "./ReaderPane";
 
 export function App() {
@@ -12,7 +13,7 @@ export function App() {
           <span data-testid="app-version">{window.kowhai.version}</span>
         </p>
       </header>
-      <ReaderPane />
+      {window.location.hash === "#design" ? <DesignGallery /> : <ReaderPane />}
     </main>
   );
 }
