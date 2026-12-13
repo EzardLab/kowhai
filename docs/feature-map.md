@@ -5,3 +5,4 @@ One row per feature. A pull request that adds or moves a feature updates its row
 | Feature | Where on screen | `data-testid` | How to verify |
 |---|---|---|---|
 | Open the app | Main window on launch: title "Kowhai", the current platform and the app version | `app-root`, `platform`, `app-version` | `pnpm verify --feature open-app` ([detail](../.claude/skills/verify-library/features/open-app.md)); `pnpm e2e` (`apps/desktop/e2e/open-app.spec.ts`) |
+| Run `claude -p` (library, no screen yet) | None yet: `runClaude()` in `packages/agent-runner` | none | `pnpm test` (`packages/agent-runner/src/*.test.ts`, fake claude on all three systems); decision and real-CLI results in [0002](decisions/0002-claude-p-runner.md) |
