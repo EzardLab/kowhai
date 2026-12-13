@@ -110,7 +110,7 @@ describe("runClaude with a fake claude on PATH", { timeout: 30_000 }, () => {
       properties: { claims: { type: "array", items: { type: "string" } } },
     };
     const result = await run("success", { jsonSchema, allowedTools: ["Read", "Bash(git log:*)"], maxTurns: 3 });
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true });
     if (!result.ok) {
       return;
     }
