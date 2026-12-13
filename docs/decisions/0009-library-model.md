@@ -31,6 +31,10 @@ Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `add
 - **Lists are sorted by time, then id.** Yjs map order can differ between devices; the sort makes every device show the same order.
 - **Annotations are people's only in v1.** Agent marks on the page come from claims (page and quote), so the "people only / with agent" switch in the plan does not need agent annotations.
 
+## Restoring a version
+
+`restoreLibrary(library, version)` (for #6, versions and export) makes the six maps and every `note:<paperId>` fragment of the library equal to those of a saved version, in one transaction: entries only in the library are deleted, entries only in the version are copied in with the same id, entries in both get their changed fields set and missing ones deleted, annotation replies are copied into a fresh Yjs array, and a note's content is replaced with a copy of the version's. Stored reviews are copied as stored, so a restore cannot turn a pending item into a verified one. It returns how many entries were added, removed and changed (a changed note counts as one). The restore is a normal edit: it syncs like any other and a later restore can undo it. A restore on one computer and new edits on another merge like any two edits.
+
 ## The library in Electron main
 
 - `LibraryHost` (`apps/desktop/src/main/library-host.ts`) opens the core library on its document as `host.library`, with the real clock and `randomUUID`. Code in main reads and writes through the core functions with it, for example `addPaper(host.library, host.owner().id, ...)`. The renderer still reaches the library only through the preload; each feature adds the calls it needs to `window.kowhai`.
@@ -47,6 +51,7 @@ Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `add
 - `pnpm test` (`packages/core/src/library/*.test.ts`):
   - Property test, 300 runs: three devices, up to 120 random writes of every kind (members, papers and their removal, annotations with edits, replies and removal, jobs, claims, found papers, verifying and rejecting) mixed with syncs between random pairs, then every device syncs with every other. Every device ends with the same members, papers, annotations as each member sees them, jobs, claims and found papers in the same order; every stored paper, job, claim and found paper reads back; every verified claim names a member. Removing the sort from `listClaims` on purpose makes it fail on the first run.
   - Property test, 200 runs: the same random writes without `verifyClaim` never produce a verified claim.
+  - Property test, 200 runs: random edits, save a copy of one device's library, more random edits on all three devices, restore the copy. Every list (including notes) then equals the copy's, the six maps match it exactly, a second restore changes nothing, and after every device syncs they all agree. Skipping deletes or skipping notes in `restoreLibrary` on purpose makes it fail within two runs.
   - Type tests: pending and rejected items, and a hand-built object with `state: "verified"`, are not accepted as verified; review functions accept only pending items.
   - `apps/desktop/src/main/library-host.test.ts`: papers and annotations written through core survive a restart and the saved file reads as a device file; two app profiles add a paper each, sync through a shared folder and both end with both papers and one owner.
   - Scenario tests for each write function, including refused input that writes nothing, a second review refused, a finished job that cannot add claims, private annotations, and a verified record without a verifier that is not read as verified.
