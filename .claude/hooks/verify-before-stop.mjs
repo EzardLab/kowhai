@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const appCode = /^(apps\/desktop\/src|packages\/[^/]+\/src)\//;
@@ -54,13 +54,11 @@ function newestChange(files) {
 
 function latestPassingReport() {
   const root = join(projectDir, "verify-artifacts");
-  let latest = 0;
-  let entries = [];
-  try {
-    entries = readdirSync(root);
-  } catch {
+  if (!existsSync(root)) {
     return 0;
   }
+  const entries = readdirSync(root);
+  let latest = 0;
   for (const entry of entries) {
     const path = join(root, entry, "report.json");
     try {
