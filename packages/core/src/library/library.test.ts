@@ -1,0 +1,268 @@
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import {
+  addAnnotation,
+  addMember,
+  addPaper,
+  ensureMember,
+  finishJob,
+  getClaim,
+  getPaper,
+  listAnnotations,
+  listClaims,
+  listMembers,
+  listPaperCandidates,
+  listPapers,
+  paperNote,
+  proposeClaims,
+  proposePapers,
+  rejectClaim,
+  rejectPaperCandidate,
+  removeAnnotation,
+  removePaper,
+  replyToAnnotation,
+  setPaperFile,
+  startJob,
+  updateAnnotation,
+  verifyClaim,
+  verifyPaperCandidate,
+} from "./index";
+import { openLibrary, type Library } from "./store";
+import type { Member, Result } from "./types";
+
+function testLibrary(prefix = "a", doc = new Y.Doc()): Library {
+  let tick = 0;
+  let id = 0;
+  return openLibrary(doc, {
+    now: () => new Date(Date.UTC(2026, 11, 13, 0, 0, tick++)).toISOString(),
+    newId: () => `${prefix}-${String(++id)}`,
+  });
+}
+
+function value<T>(result: Result<T>): T {
+  if (!result.ok) {
+    throw new Error(`${result.error}: ${result.message}`);
+  }
+  return result.value;
+}
+
+const csl = { type: "article-journal", title: "Digital twins for nuclear reactors" };
+const quote = { exact: "the twin tracks the core", prefix: "", suffix: "" };
+
+function seeded(): { library: Library; ezard: Member; paperId: string } {
+  const library = testLibrary();
+  const ezard = value(addMember(library, { name: "Ezard", color: "#F2B705" }));
+  const paper = value(addPaper(library, ezard.id, { csl, doi: "10.1016/j.anucene.2024.110000" }));
+  return { library, ezard, paperId: paper.id };
+}
+
+describe("members and papers", () => {
+  it("adds a member and a paper with author and time filled in", () => {
+    const { library, ezard, paperId } = seeded();
+    expect(listMembers(library)).toEqual([ezard]);
+    expect(getPaper(library, paperId)).toMatchObject({ csl, addedBy: ezard.id, addedAt: "2026-12-13T00:00:01.000Z" });
+  });
+
+  it("ensureMember adds a member with a known id once, and two devices that both add it agree", () => {
+    const a = testLibrary("a");
+    const b = testLibrary("b");
+    const owner = { id: "owner", name: "Ezard", color: "#F2B705" };
+    const first = value(ensureMember(a, owner));
+    expect(value(ensureMember(a, { ...owner, name: "Renamed" }))).toEqual(first);
+    value(ensureMember(b, owner));
+    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc));
+    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc));
+    expect(listMembers(a)).toHaveLength(1);
+    expect(listMembers(a)).toEqual(listMembers(b));
+  });
+
+  it("refuses a paper from someone who is not a member", () => {
+    const library = testLibrary();
+    expect(addPaper(library, "nobody", { csl })).toMatchObject({ ok: false, error: "member-not-found" });
+    expect(listPapers(library)).toEqual([]);
+  });
+
+  it("refuses bad bibliographic data without writing anything", () => {
+    const { library, ezard } = seeded();
+    const before = Y.encodeStateVector(library.doc);
+    expect(addPaper(library, ezard.id, { csl: { type: "article", title: "" } })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addPaper(library, ezard.id, { csl, doi: "not a doi" })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(Y.encodeStateVector(library.doc)).toEqual(before);
+  });
+
+  it("records the PDF file once it is known", () => {
+    const { library, paperId } = seeded();
+    const sha256 = "a".repeat(64);
+    expect(value(setPaperFile(library, paperId, { sha256, pageCount: 12, driveFileId: "drive-1" }))).toMatchObject({ sha256, pageCount: 12 });
+    expect(setPaperFile(library, paperId, { pageCount: 0 })).toMatchObject({ ok: false, error: "invalid-input" });
+  });
+
+  it("removing a paper removes its annotations, claims and note", () => {
+    const { library, ezard, paperId } = seeded();
+    value(addAnnotation(library, ezard.id, { paperId, kind: "highlight", page: 0, rects: [[1, 2, 3, 4]], quote, color: "#F2B705" }));
+    const job = value(startJob(library, ezard.id, { kind: "extract-claims", paperIds: [paperId] }));
+    value(proposeClaims(library, { jobId: job.id, paperId, claims: [{ text: "A claim", page: 0, quote }] }));
+    paperNote(library, paperId)?.insert(0, [new Y.XmlText("note")]);
+    value(removePaper(library, paperId));
+    expect(listAnnotations(library, paperId, ezard.id)).toEqual([]);
+    expect(listClaims(library)).toEqual([]);
+    expect(library.doc.getXmlFragment(`note:${paperId}`).length).toBe(0);
+    expect(paperNote(library, paperId)).toBeUndefined();
+  });
+});
+
+describe("annotations", () => {
+  it("adds, edits, replies to and removes an annotation", () => {
+    const { library, ezard, paperId } = seeded();
+    const added = value(addAnnotation(library, ezard.id, { paperId, kind: "highlight", page: 2, rects: [[10, 20, 30, 40]], quote, color: "#F2B705" }));
+    expect(added).toMatchObject({ authorId: ezard.id, visibility: "team", comment: "", replies: [] });
+    value(updateAnnotation(library, added.id, { comment: "Key result", color: "#1F3B2D" }));
+    const reply = value(replyToAnnotation(library, ezard.id, added.id, "Agreed"));
+    const [edited] = listAnnotations(library, paperId, ezard.id);
+    expect(edited).toEqual({ ...added, comment: "Key result", color: "#1F3B2D", updatedAt: edited?.updatedAt, replies: [reply] });
+    expect(edited?.updatedAt).not.toBe(added.updatedAt);
+    value(removeAnnotation(library, added.id));
+    expect(listAnnotations(library, paperId, ezard.id)).toEqual([]);
+  });
+
+  it("shows a private annotation only to its author", () => {
+    const { library, ezard, paperId } = seeded();
+    const other = value(addMember(library, { name: "Other", color: "#000000" }));
+    value(addAnnotation(library, ezard.id, { paperId, kind: "note", page: 0, rects: [], color: "#F2B705", visibility: "private" }));
+    expect(listAnnotations(library, paperId, ezard.id)).toHaveLength(1);
+    expect(listAnnotations(library, paperId, other.id)).toHaveLength(0);
+  });
+
+  it("refuses an annotation on a missing paper or with a bad page", () => {
+    const { library, ezard, paperId } = seeded();
+    const base = { kind: "highlight" as const, rects: [], color: "#F2B705" };
+    expect(addAnnotation(library, ezard.id, { ...base, paperId: "missing", page: 0 })).toMatchObject({ ok: false, error: "paper-not-found" });
+    expect(addAnnotation(library, ezard.id, { ...base, paperId, page: -1 })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, paperId, page: 1.5 })).toMatchObject({ ok: false, error: "invalid-input" });
+  });
+});
+
+describe("agent claims", () => {
+  function withClaim(): ReturnType<typeof seeded> & { jobId: string } {
+    const seed = seeded();
+    const job = value(startJob(seed.library, seed.ezard.id, { kind: "extract-claims", paperIds: [seed.paperId] }));
+    value(proposeClaims(seed.library, { jobId: job.id, paperId: seed.paperId, claims: [{ text: "The twin is accurate", page: 3, quote }] }));
+    return { ...seed, jobId: job.id };
+  }
+
+  it("creates every proposed claim as pending", () => {
+    const { library } = withClaim();
+    expect(listClaims(library).map((claim) => claim.state)).toEqual(["pending"]);
+  });
+
+  it("a member verifies a claim, and the verifier and time are recorded", () => {
+    const { library, ezard } = withClaim();
+    const [claim] = listClaims(library, { state: "pending" });
+    if (claim?.state !== "pending") {
+      throw new Error("expected a pending claim");
+    }
+    const confirmed = value(verifyClaim(library, claim, ezard));
+    expect(confirmed).toMatchObject({ state: "verified", verifiedBy: ezard.id, text: "The twin is accurate" });
+    expect(confirmed).not.toHaveProperty("originalText");
+    expect(getClaim(library, claim.id)).toEqual(confirmed);
+  });
+
+  it("verifying with an edit keeps the agent's original text", () => {
+    const { library, ezard } = withClaim();
+    const [claim] = listClaims(library);
+    if (claim?.state !== "pending") {
+      throw new Error("expected a pending claim");
+    }
+    expect(value(verifyClaim(library, claim, ezard, { text: "The twin is accurate within 2%" }))).toMatchObject({
+      text: "The twin is accurate within 2%",
+      originalText: "The twin is accurate",
+    });
+  });
+
+  it("a claim is reviewed once: a second review is refused", () => {
+    const { library, ezard } = withClaim();
+    const [claim] = listClaims(library);
+    if (claim?.state !== "pending") {
+      throw new Error("expected a pending claim");
+    }
+    value(rejectClaim(library, claim, ezard, "Not in the paper"));
+    expect(verifyClaim(library, claim, ezard)).toMatchObject({ ok: false, error: "already-reviewed" });
+    expect(getClaim(library, claim.id)).toMatchObject({ state: "rejected", reason: "Not in the paper", rejectedBy: ezard.id });
+  });
+
+  it("a rejection needs a reason and a reviewer who is a member", () => {
+    const { library, ezard } = withClaim();
+    const [claim] = listClaims(library);
+    if (claim?.state !== "pending") {
+      throw new Error("expected a pending claim");
+    }
+    expect(rejectClaim(library, claim, ezard, "  ")).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(verifyClaim(library, claim, { ...ezard, id: "stranger" })).toMatchObject({ ok: false, error: "member-not-found" });
+    expect(getClaim(library, claim.id)?.state).toBe("pending");
+  });
+
+  it("a finished job cannot add claims", () => {
+    const { library, paperId, jobId } = withClaim();
+    value(finishJob(library, jobId, { outcome: "succeeded", model: "test-model" }));
+    expect(proposeClaims(library, { jobId, paperId, claims: [{ text: "Late", page: 0, quote }] })).toMatchObject({ ok: false, error: "job-finished" });
+  });
+
+  it("a verified record written without a verifier is not read as verified", () => {
+    const { library } = withClaim();
+    const stored = library.doc.getMap("claims");
+    for (const entry of stored.values()) {
+      if (entry instanceof Y.Map) {
+        entry.set("review", { state: "verified" });
+      }
+    }
+    expect(listClaims(library)).toEqual([]);
+  });
+});
+
+describe("papers found by an agent", () => {
+  function withCandidates(): ReturnType<typeof seeded> & { jobId: string } {
+    const seed = seeded();
+    const job = value(startJob(seed.library, seed.ezard.id, { kind: "find-papers", paperIds: [], topic: "reactor digital twins" }));
+    value(
+      proposePapers(seed.library, job.id, [
+        { csl: { type: "article", title: "Found one" }, arxivId: "2401.01234", reason: "Matches the topic" },
+        { csl: { type: "article", title: "Found two" }, doi: "10.1000/xyz", reason: "Cited by the first" },
+      ]),
+    );
+    return { ...seed, jobId: job.id };
+  }
+
+  it("found papers wait as pending and are not in the library", () => {
+    const { library } = withCandidates();
+    expect(listPaperCandidates(library).map((candidate) => candidate.state)).toEqual(["pending", "pending"]);
+    expect(listPapers(library)).toHaveLength(1);
+  });
+
+  it("verifying a found paper adds it to the library, linked to the candidate", () => {
+    const { library, ezard } = withCandidates();
+    const [first] = listPaperCandidates(library);
+    if (first?.state !== "pending") {
+      throw new Error("expected a pending candidate");
+    }
+    const accepted = value(verifyPaperCandidate(library, first, ezard));
+    expect(accepted.paper).toMatchObject({ arxivId: "2401.01234", addedBy: ezard.id, fromCandidate: first.id });
+    expect(accepted.candidate.state).toBe("verified");
+    expect(listPapers(library)).toHaveLength(2);
+  });
+
+  it("rejecting a found paper keeps it out of the library", () => {
+    const { library, ezard } = withCandidates();
+    const [, second] = listPaperCandidates(library);
+    if (second?.state !== "pending") {
+      throw new Error("expected a pending candidate");
+    }
+    value(rejectPaperCandidate(library, second, ezard, "Off topic"));
+    expect(listPapers(library)).toHaveLength(1);
+    expect(listPaperCandidates(library, { state: "rejected" })).toHaveLength(1);
+  });
+
+  it("a found paper needs a DOI or an arXiv id", () => {
+    const { library, jobId } = withCandidates();
+    expect(proposePapers(library, jobId, [{ csl, reason: "no id" }])).toMatchObject({ ok: false, error: "invalid-input" });
+  });
+});
