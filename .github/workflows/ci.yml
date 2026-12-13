@@ -65,10 +65,26 @@ jobs:
         if: ${{ !cancelled() && runner.os != 'Linux' }}
         run: pnpm e2e
 
+      - name: Verify library (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a pnpm verify
+
+      - name: Verify library
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: pnpm verify
+
       - name: Upload screenshots and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-${{ matrix.os }}
           path: apps/desktop/test-results/
+          if-no-files-found: ignore
+
+      - name: Upload verify evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-${{ matrix.os }}
+          path: verify-artifacts/
           if-no-files-found: ignore

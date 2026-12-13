@@ -8,6 +8,8 @@ test("opens the app window", async () => {
 
   await expect(window.getByTestId("app-root")).toBeVisible();
   await expect(window.getByTestId("platform")).toHaveText(process.platform);
+  const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
+  await expect(window.getByTestId("app-version")).toHaveText(version);
   await expect
     .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible())), {
       timeout: slowRunnerWindowShowTimeout,
