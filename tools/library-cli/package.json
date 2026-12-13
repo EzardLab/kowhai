@@ -9,12 +9,16 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "start": "node src/index.ts"
+    "start": "tsx src/index.ts"
   },
   "dependencies": {
     "@kowhai/agent-runner": "workspace:*",
     "@kowhai/core": "workspace:*",
+    "@kowhai/importer": "workspace:*",
     "@kowhai/reader-bridge": "workspace:*",
     "@kowhai/sync": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
   }
 }

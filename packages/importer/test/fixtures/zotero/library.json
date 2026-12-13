@@ -1,0 +1,719 @@
+[
+  {
+    "id": "http://zotero.org/users/1234567/items/K1001",
+    "type": "article-journal",
+    "title": "Deep learning",
+    "container-title": "Nature",
+    "volume": "521",
+    "issue": "7553",
+    "page": "436-444",
+    "URL": "https://www.nature.com/articles/nature14539",
+    "DOI": "10.1038/nature14539",
+    "author": [
+      {
+        "family": "LeCun",
+        "given": "Yann"
+      },
+      {
+        "family": "Bengio",
+        "given": "Yoshua"
+      },
+      {
+        "family": "Hinton",
+        "given": "Geoffrey"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2015",
+          "5",
+          "28"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "lecun_deep_2015"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1002",
+    "type": "article",
+    "title": "Attention Is All You Need",
+    "publisher": "arXiv",
+    "number": "arXiv:1706.03762",
+    "URL": "http://arxiv.org/abs/1706.03762",
+    "DOI": "10.48550/arXiv.1706.03762",
+    "author": [
+      {
+        "family": "Vaswani",
+        "given": "Ashish"
+      },
+      {
+        "family": "Shazeer",
+        "given": "Noam"
+      },
+      {
+        "family": "Parmar",
+        "given": "Niki"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2017",
+          "12"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "vaswani_attention_2017"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1003",
+    "type": "article-journal",
+    "title": "The Large N Limit of Superconformal Field Theories and Supergravity",
+    "container-title": "Advances in Theoretical and Mathematical Physics",
+    "volume": "2",
+    "issue": "2",
+    "page": "231-252",
+    "note": "arXiv: hep-th/9711200",
+    "URL": "http://arxiv.org/abs/hep-th/9711200",
+    "author": [
+      {
+        "family": "Maldacena",
+        "given": "Juan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "1998"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "maldacena_large_1998"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1004",
+    "type": "article-journal",
+    "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",
+    "container-title": "Physical Review Letters",
+    "volume": "116",
+    "issue": "6",
+    "page": "061102",
+    "DOI": "10.1103/PhysRevLett.116.061102",
+    "author": [
+      {
+        "family": "Abbott",
+        "given": "B. P."
+      },
+      {
+        "literal": "LIGO Scientific Collaboration and Virgo Collaboration"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2016",
+          "2",
+          "11"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "abbott_observation_2016"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1005",
+    "type": "article-journal",
+    "title": "Reduced-order modelling of natural circulation in a lead-cooled fast reactor",
+    "container-title": "Nuclear Engineering and Design",
+    "page": "100-110",
+    "author": [
+      {
+        "family": "Author5",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2018",
+          "1"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author5_test_2018"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1006",
+    "type": "paper-conference",
+    "title": "Large eddy simulation of thermal striping in a sodium T-junction",
+    "container-title": "Proceedings of NURETH-21",
+    "DOI": "10.5555/kowhai.6",
+    "author": [
+      {
+        "family": "Author6",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2019",
+          "2"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author6_test_2019"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1007",
+    "type": "report",
+    "title": "Proper orthogonal decomposition for transient core thermal hydraulics",
+    "container-title": "Technical report",
+    "DOI": "10.5555/kowhai.7",
+    "author": [
+      {
+        "family": "Author7",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2020",
+          "3"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author7_test_2020"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1008",
+    "type": "thesis",
+    "title": "A digital twin framework for online monitoring of research reactors",
+    "container-title": "PhD thesis",
+    "DOI": "10.5555/kowhai.8",
+    "author": [
+      {
+        "family": "Author8",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2021",
+          "4"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author8_test_2021"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1009",
+    "type": "article-journal",
+    "title": "Uncertainty quantification of fuel performance codes with polynomial chaos",
+    "container-title": "Nuclear Engineering and Design",
+    "page": "104-114",
+    "DOI": "10.5555/kowhai.9",
+    "author": [
+      {
+        "family": "Author9",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2022",
+          "5"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author9_test_2022"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1010",
+    "type": "paper-conference",
+    "title": "Physics-informed neural networks for neutron diffusion eigenvalue problems",
+    "container-title": "Proceedings of NURETH-21",
+    "author": [
+      {
+        "family": "Author10",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2023",
+          "6"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author10_test_2023"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1011",
+    "type": "report",
+    "title": "Validation of OpenFOAM multiphase solvers against subcooled boiling data",
+    "container-title": "Technical report",
+    "DOI": "10.5555/kowhai.11",
+    "author": [
+      {
+        "family": "Author11",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2024",
+          "7"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author11_test_2024"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1012",
+    "type": "thesis",
+    "title": "Coupled neutronics and CFD for molten salt reactor pump transients",
+    "container-title": "PhD thesis",
+    "DOI": "10.5555/kowhai.12",
+    "author": [
+      {
+        "family": "Author12",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2025",
+          "8"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author12_test_2025"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1013",
+    "type": "article-journal",
+    "title": "Bayesian calibration of heat transfer correlations in supercritical water",
+    "container-title": "Nuclear Engineering and Design",
+    "page": "108-118",
+    "DOI": "10.5555/kowhai.13",
+    "author": [
+      {
+        "family": "Author13",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2018",
+          "9"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author13_test_2018"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1014",
+    "type": "paper-conference",
+    "title": "Irradiation damage in Fe-Cr alloys: a first-principles study",
+    "container-title": "Proceedings of NURETH-21",
+    "DOI": "10.5555/kowhai.14",
+    "author": [
+      {
+        "family": "Author14",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2019",
+          "10"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author14_test_2019"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1015",
+    "type": "report",
+    "title": "Graph neural networks for flow-induced vibration of fuel rod bundles",
+    "container-title": "Technical report",
+    "author": [
+      {
+        "family": "Author15",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2020",
+          "11"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author15_test_2020"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1016",
+    "type": "thesis",
+    "title": "Liquid metal MHD flow in breeding blanket channels",
+    "container-title": "PhD thesis",
+    "DOI": "10.5555/kowhai.16",
+    "author": [
+      {
+        "family": "Author16",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2021",
+          "12"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author16_test_2021"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1017",
+    "type": "article-journal",
+    "title": "Data assimilation for sensor placement in small modular reactors",
+    "container-title": "Nuclear Engineering and Design",
+    "page": "112-122",
+    "DOI": "10.5555/kowhai.17",
+    "author": [
+      {
+        "family": "Author17",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2022",
+          "1"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author17_test_2022"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1018",
+    "type": "paper-conference",
+    "title": "Hydrogen dispersion after a containment leak: a CFD benchmark",
+    "container-title": "Proceedings of NURETH-21",
+    "DOI": "10.5555/kowhai.18",
+    "author": [
+      {
+        "family": "Author18",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2023",
+          "2"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author18_test_2023"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1019",
+    "type": "report",
+    "title": "Machine learning surrogates for critical heat flux prediction",
+    "container-title": "Technical report",
+    "DOI": "10.5555/kowhai.19",
+    "author": [
+      {
+        "family": "Author19",
+        "given": "Test"
+      },
+      {
+        "family": "Chen",
+        "given": "Li"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2024",
+          "3"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author19_test_2024"
+  },
+  {
+    "id": "http://zotero.org/users/1234567/items/K1020",
+    "type": "thesis",
+    "title": "Operator learning for parametric reactor kinetics",
+    "container-title": "PhD thesis",
+    "author": [
+      {
+        "family": "Author20",
+        "given": "Test"
+      },
+      {
+        "family": "Müller",
+        "given": "Jörg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          "2025",
+          "4"
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          "2026",
+          "12",
+          "1"
+        ]
+      ]
+    },
+    "citation-key": "author20_test_2025"
+  }
+]
