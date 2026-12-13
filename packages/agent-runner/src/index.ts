@@ -2,6 +2,8 @@ export { claimsJsonSchema, maxClaims, parseClaimsOutput } from "./boundaries/cla
 export type { ClaimsParse, RawClaim } from "./boundaries/claims-output";
 export { checkClaims, claimsPrompt, claimsTools, extractClaims, pageFileName, writeWorkFolder } from "./claims";
 export type { CheckedClaim, ExtractClaimsError, ExtractClaimsOptions, ExtractClaimsResult } from "./claims";
+export { jobSummary, quoteContextLength, runClaimsJob, toProposedClaim } from "./claims-job";
+export type { ClaimsJobError, ClaimsJobInput, ClaimsJobResult, ProposedWithCheck } from "./claims-job";
 export { splitPdfText } from "./page-text";
 export { extractPdfPages, joinPieces, maxPdfPages } from "./pdf-pages";
 export type { PdfPagesError, PdfPagesResult, TextPiece } from "./pdf-pages";
