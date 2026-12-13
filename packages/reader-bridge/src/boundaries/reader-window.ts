@@ -14,12 +14,29 @@ export interface ZoteroReaderOptions {
   readonly [callback: `on${string}`]: unknown;
 }
 
-export interface ZoteroReaderWindow {
+export interface ZoteroReader {
+  readonly setAnnotations: (annotations: readonly unknown[]) => void;
+  readonly unsetAnnotations: (ids: readonly string[]) => void;
+}
+
+interface RawReaderWindow {
   readonly createReader: (options: ZoteroReaderOptions) => unknown;
 }
 
-function hasCreateReader(value: object): value is ZoteroReaderWindow {
+export interface ZoteroReaderWindow {
+  readonly createReader: (options: ZoteroReaderOptions) => ZoteroReader;
+}
+
+function hasCreateReader(value: object): value is RawReaderWindow {
   return typeof (value as { createReader?: unknown }).createReader === "function";
+}
+
+function isZoteroReader(value: unknown): value is ZoteroReader {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const reader = value as { setAnnotations?: unknown; unsetAnnotations?: unknown };
+  return typeof reader.setAnnotations === "function" && typeof reader.unsetAnnotations === "function";
 }
 
 export function zoteroReaderWindow(frame: HTMLIFrameElement): ZoteroReaderWindow {
@@ -27,5 +44,13 @@ export function zoteroReaderWindow(frame: HTMLIFrameElement): ZoteroReaderWindow
   if (target === null || !hasCreateReader(target)) {
     throw new Error("The reader frame has not loaded zotero-reader/reader.html, or it loaded from another origin");
   }
-  return target;
+  return {
+    createReader: (options) => {
+      const reader = target.createReader(options);
+      if (!isZoteroReader(reader)) {
+        throw new Error("zotero/reader's createReader did not return a reader with setAnnotations and unsetAnnotations");
+      }
+      return reader;
+    },
+  };
 }
