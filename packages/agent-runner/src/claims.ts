@@ -12,7 +12,7 @@ export interface CheckedClaim {
   readonly check: QuoteCheck;
 }
 
-export type ExtractClaimsError = ClaudeRunError | { readonly kind: "bad-claims"; readonly message: string } | { readonly kind: "no-pages" };
+export type ExtractClaimsError = ClaudeRunError | { readonly kind: "bad-claims"; readonly message: string } | { readonly kind: "no-pages" } | { readonly kind: "no-text" };
 
 export type ExtractClaimsResult =
   | { readonly ok: true; readonly claims: readonly CheckedClaim[]; readonly run: ClaudeRunSuccess }
@@ -62,6 +62,9 @@ export function writeWorkFolder(root: string, pages: readonly string[]): string 
 export async function extractClaims(options: ExtractClaimsOptions): Promise<ExtractClaimsResult> {
   if (options.pages.length === 0) {
     return { ok: false, error: { kind: "no-pages" } };
+  }
+  if (options.pages.every((page) => page.trim() === "")) {
+    return { ok: false, error: { kind: "no-text" } };
   }
   const { title, pages, workRoot, ...runOptions } = options;
   const dir = writeWorkFolder(workRoot ?? tmpdir(), pages);

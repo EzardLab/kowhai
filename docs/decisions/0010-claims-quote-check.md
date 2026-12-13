@@ -15,7 +15,7 @@ The answer is a list of claims, each with `text` (the claim in the agent's words
 | `not-found` | The quote is nowhere in the paper | 引文不符 |
 | `too-short` | Under 12 letters after cleaning, or a piece around `...` under 4: too short to prove anything | 引文不符 |
 
-Nothing is dropped: a claim whose quote fails stays in the list, flagged, for the person to judge.
+A paper whose pages hold no text at all (a scan without a text layer) is refused as `no-text` before `claude` starts, because the agent could only make things up. Nothing is dropped: a claim whose quote fails stays in the list, flagged, for the person to judge.
 
 ## Why each choice
 

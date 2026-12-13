@@ -103,6 +103,11 @@ describe("extractClaims", () => {
     const result = await extractClaims({ title: "Empty", pages: [], timeoutMs: 1_000, claudePath: join(tempDir("none"), "claude") });
     expect(result).toEqual({ ok: false, error: { kind: "no-pages" } });
   });
+
+  it("refuses a paper with no text, such as a scan without a text layer, without starting claude", async () => {
+    const result = await extractClaims({ title: "Scan", pages: ["", " \n", "\f"], timeoutMs: 1_000, claudePath: join(tempDir("none"), "claude") });
+    expect(result).toEqual({ ok: false, error: { kind: "no-text" } });
+  });
 });
 
 describe("claimsPrompt", () => {
