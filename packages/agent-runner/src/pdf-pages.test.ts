@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { extractPdfPages, joinPieces, type TextPiece } from "./pdf-pages";
+import { checkQuote } from "./quote-check";
+import { tinyPdf } from "./testing/tiny-pdf";
+
+function piece(text: string, x: number, y: number, endsLine = false): TextPiece {
+  return { text, endsLine, x, y, width: text.length * 6, height: 12 };
+}
+
+describe("extractPdfPages", () => {
+  it("returns the text of each page in order", async () => {
+    const bytes = tinyPdf([
+      [
+        { text: "A Reduced-Order Twin", x: 72, y: 720 },
+        { text: "The twin reproduced the outlet tempera-", x: 72, y: 690 },
+        { text: "ture within 0.4 K.", x: 72, y: 676 },
+      ],
+      [],
+      [{ text: "Page three (with parentheses).", x: 72, y: 720 }],
+    ]);
+    const result = await extractPdfPages(bytes);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.pages).toHaveLength(3);
+    expect(result.pages[0]).toContain("A Reduced-Order Twin");
+    expect(result.pages[0]?.indexOf("tempera-")).toBeLessThan(result.pages[0]?.indexOf("ture within") ?? 0);
+    expect(result.pages[1]?.trim()).toBe("");
+    expect(result.pages[2]).toContain("Page three (with parentheses).");
+    expect(checkQuote("the outlet temperature within 0.4 K", 1, result.pages)).toMatchObject({ kind: "matched", page: 1 });
+  });
+
+  it("refuses bytes that are not a PDF", async () => {
+    const result = await extractPdfPages(new TextEncoder().encode("not a pdf at all"));
+    expect(result).toMatchObject({ ok: false, error: { kind: "unreadable" } });
+  });
+
+  it("refuses a PDF with more pages than the limit", async () => {
+    const bytes = tinyPdf([[{ text: "one", x: 72, y: 720 }], [{ text: "two", x: 72, y: 720 }]]);
+    expect(await extractPdfPages(bytes, 1)).toEqual({ ok: false, error: { kind: "too-many-pages", pages: 2, limit: 1 } });
+  });
+
+  it("leaves the bytes it was given untouched", async () => {
+    const bytes = tinyPdf([[{ text: "kept", x: 72, y: 720 }]]);
+    const copy = bytes.slice();
+    await extractPdfPages(bytes);
+    expect(bytes).toEqual(copy);
+  });
+});
+
+describe("joinPieces", () => {
+  it("puts a space between words that sit apart on one line", () => {
+    expect(joinPieces([piece("left", 0, 100), piece("right", 40, 100)])).toBe("left right");
+  });
+
+  it("does not add a space between pieces that touch", () => {
+    expect(joinPieces([piece("ab", 0, 100), piece("cd", 12, 100)])).toBe("abcd");
+  });
+
+  it("starts a new line when the next piece sits lower", () => {
+    expect(joinPieces([piece("first", 0, 100), piece("second", 0, 80)])).toBe("first\nsecond");
+  });
+
+  it("keeps the line ends the PDF reports", () => {
+    expect(joinPieces([piece("one", 0, 100, true), piece("two", 0, 80, true)])).toBe("one\ntwo\n");
+  });
+
+  it("adds nothing when a piece already starts or ends with a space", () => {
+    expect(joinPieces([piece("a ", 0, 100), piece("b", 50, 100), piece(" c", 100, 100)])).toBe("a b c");
+  });
+});

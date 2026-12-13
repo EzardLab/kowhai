@@ -3,11 +3,19 @@ import { basename, extname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractClaims, type CheckedClaim } from "./claims";
 import { splitPdfText } from "./page-text";
+import { extractPdfPages } from "./pdf-pages";
 
 const source = process.env["KOWHAI_RECORD_PAPER"];
 const out = process.env["KOWHAI_RECORD_OUT"];
 
-function readPages(path: string): string[] {
+async function readPages(path: string): Promise<string[]> {
+  if (extname(path).toLowerCase() === ".pdf") {
+    const read = await extractPdfPages(readFileSync(path));
+    if (!read.ok) {
+      throw new Error(`Could not read ${path}: ${read.error.kind}`);
+    }
+    return read.pages;
+  }
   if (statSync(path).isFile()) {
     return splitPdfText(readFileSync(path, "utf8"));
   }
@@ -29,7 +37,7 @@ describe.skipIf(source === undefined || out === undefined)("record a real claude
   it("runs the claims job on one paper and saves the stream, the checks and a report", async () => {
     const dir = source ?? "";
     const target = out ?? "";
-    const pages = readPages(dir);
+    const pages = await readPages(dir);
     const title = process.env["KOWHAI_RECORD_TITLE"] ?? basename(dir, extname(dir));
     const lines: string[] = [];
     const result = await extractClaims({

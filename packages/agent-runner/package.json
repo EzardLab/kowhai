@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@kowhai/core": "workspace:*",
+    "pdfjs-dist": "^6.5.438",
     "zod": "^4.6.7"
   }
 }

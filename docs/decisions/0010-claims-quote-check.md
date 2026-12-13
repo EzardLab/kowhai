@@ -31,20 +31,23 @@ Nothing is dropped: a claim whose quote fails stays in the list, flagged, for th
 
 - `packages/agent-runner/test/fixtures/claims/<name>/` holds `pages.json`, `stream.jsonl` (the CLI's stream-json lines) and `expected.json` (the check for each claim). A test replays every fixture folder through the fake claude, so CI runs the whole job without calling Claude. New folders are picked up automatically.
 - The first fixture, `synthetic-loop-twin`, is a short paper written for the tests, and its stream is written by hand in the CLI's format (`"recorded": false`). It covers every check, a line-break hyphen, a ligature, curly quotes and an ellipsis.
-- `src/record-claims.test.ts` records a real run. It is skipped unless `KOWHAI_RECORD_PAPER` and `KOWHAI_RECORD_OUT` are set, and writes `stream.jsonl`, `result.json` and a `report.md` table of claims and checks to the output folder. `KOWHAI_RECORD_PAPER` is either a folder of `page-NNN.txt` files or one text file from `pdftotext`, whose pages are split on its form feeds (`splitPdfText`).
+- `src/record-claims.test.ts` records a real run. It is skipped unless `KOWHAI_RECORD_PAPER` and `KOWHAI_RECORD_OUT` are set, and writes `stream.jsonl`, `result.json` and a `report.md` table of claims and checks to the output folder. `KOWHAI_RECORD_PAPER` is a PDF, a folder of `page-NNN.txt` files, or one text file from `pdftotext`, whose pages are split on its form feeds (`splitPdfText`).
 
 To record one paper on a computer signed in to Claude Code:
 
 ```sh
-pdftotext paper.pdf /tmp/paper.txt
-KOWHAI_RECORD_PAPER=/tmp/paper.txt KOWHAI_RECORD_OUT=/tmp/paper-run \
+KOWHAI_RECORD_PAPER=~/papers/paper.pdf KOWHAI_RECORD_OUT=/tmp/paper-run \
   pnpm exec vitest run packages/agent-runner/src/record-claims.test.ts
 ```
 
 Then read `/tmp/paper-run/report.md` and spot-check a few claims against the PDF.
 - Only papers whose license allows it (for example CC BY) or synthetic papers go into the repository, because the repository is public.
 
+## Page text from a PDF
+
+`extractPdfPages()` reads a PDF's text one page at a time with pdf.js (`pdfjs-dist`, Apache-2.0, the same library the reader uses inside `zotero/reader`), in Electron main or Node, without a worker or fonts. It keeps the line ends the PDF reports, starts a new line when the next piece of text sits lower, and puts a space between pieces on one line that sit apart. It refuses a PDF with a password and one over 2,000 pages, and never changes the bytes it is given. #2 import can use it for search text.
+
 ## Not yet done
 
-- A signed-in run on 3 real papers, with Ezard spot-checking the claims and the flags. This is his step and is needed before #5 is done. Until the reader can hand over page text, the pages come from a text export of the PDF.
+- A signed-in run on 3 real papers, with Ezard spot-checking the claims and the flags. This is his step and is needed before #5 is done.
 - Turning checked claims into pending items in core and the review screen: next part of #5, after #1's core types merge.
