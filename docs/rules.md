@@ -16,3 +16,4 @@ Each rule is enforced by a check, not by asking. When a review correction become
 | No comments; a TODO must name an issue: `// TODO(#123): ...` | Comments go stale | ESLint `kowhai/no-comments`; inline `eslint-disable` is turned off |
 | No circular imports; every import resolves | Clear dependency order | dependency-cruiser `no-circular`, `not-to-unresolvable` |
 | Every pull request passes typecheck, lint, boundaries, unit, property and Electron tests on macOS, Windows and Linux | Catch errors before merge | `.github/workflows/ci.yml` |
+| Outside contributors sign the CLA before their pull request is merged | Keeps the right to relicense Kowhai later (decision 0004) | `.github/workflows/cla.yml` (CLA Assistant Lite) |
