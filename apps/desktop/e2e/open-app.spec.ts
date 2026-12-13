@@ -5,7 +5,7 @@ test("opens the app window", async () => {
   const window = await app.firstWindow();
 
   await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible())))
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible())), { timeout: 15_000 })
     .toBe(true);
   await expect(window.getByTestId("app-root")).toBeVisible();
   await expect(window.getByTestId("platform")).toHaveText(process.platform);

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,7 +103,7 @@ async function main() {
       userData: await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData")),
       isolated: false,
     };
-    report.doctor.isolated = resolve(report.doctor.userData) === resolve(userDataDir);
+    report.doctor.isolated = (await realpath(report.doctor.userData)) === (await realpath(userDataDir));
     if (!values.doctor) {
       for (const name of selected) {
         try {
