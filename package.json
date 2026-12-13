@@ -1,0 +1,30 @@
+{
+  "name": "kowhai",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --parallel run typecheck",
+    "lint": "eslint --max-warnings 0 .",
+    "depcheck": "depcruise packages apps tools --config .dependency-cruiser.cjs",
+    "test": "vitest run",
+    "build": "pnpm --filter @kowhai/desktop run build",
+    "e2e": "pnpm --filter @kowhai/desktop run e2e",
+    "check": "pnpm typecheck && pnpm lint && pnpm depcheck && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
