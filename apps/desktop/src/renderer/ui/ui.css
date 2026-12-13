@@ -1,0 +1,430 @@
+.k-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.k-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.k-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.k-button-sm {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  font-size: 12px;
+}
+
+.k-button-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.k-button-primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.k-button-secondary {
+  background: var(--surface-raised);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.k-button-secondary:hover:not(:disabled),
+.k-button-quiet:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.k-button-quiet {
+  background: transparent;
+  color: var(--ink);
+}
+
+.k-button-danger {
+  background: var(--surface-raised);
+  border-color: var(--danger-ink);
+  color: var(--danger-ink);
+}
+
+.k-button-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+.k-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.k-field-label {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.k-field-input {
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.k-field-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.k-field-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.k-field-invalid .k-field-input {
+  border-color: var(--danger-ink);
+}
+
+.k-field-hint,
+.k-field-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-field-hint {
+  color: var(--ink-muted);
+}
+
+.k-field-error {
+  color: var(--danger-ink);
+}
+
+.k-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.k-tag-neutral {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+
+.k-tag-person {
+  background: var(--person-soft);
+  color: var(--person-ink);
+}
+
+.k-tag-agent {
+  background: var(--agent-soft);
+  color: var(--agent-ink);
+}
+
+.k-tag-success {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.k-tag-danger {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.k-reader-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-reader-mark-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+.k-reader-mark-person .k-reader-mark-dot {
+  background: var(--person);
+  box-shadow: 0 0 0 1px var(--person-ink);
+}
+
+.k-reader-mark-agent .k-reader-mark-dot {
+  background: var(--agent);
+  box-shadow: 0 0 0 1px var(--agent-line);
+}
+
+.k-review-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.k-review-badge-pending {
+  border: 1px dashed var(--agent-line);
+  background: var(--agent-soft);
+  color: var(--agent-ink);
+}
+
+.k-review-badge-confirmed {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.k-review-badge-rejected {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  text-decoration: line-through;
+}
+
+.k-paper-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.k-paper-row:hover {
+  background: var(--surface-hover);
+}
+
+.k-paper-row-selected,
+.k-paper-row-selected:hover {
+  background: var(--surface-selected);
+}
+
+.k-paper-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.k-paper-row-title {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.k-paper-row-meta {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-paper-row-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.k-paper-row-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.k-paper-row-pending {
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--agent-line);
+  border-radius: var(--radius-sm);
+  background: var(--agent-soft);
+  color: var(--agent-ink);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.k-annotation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.k-annotation-pending {
+  border-style: dashed;
+  border-color: var(--agent-line);
+  background: var(--agent-soft);
+}
+
+.k-annotation-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.k-annotation-page {
+  margin-right: auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-annotation-pending .k-annotation-page {
+  color: var(--ink-muted);
+}
+
+.k-annotation-quote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.k-annotation-note {
+  margin: 0;
+  color: var(--ink);
+}
+
+.k-highlight {
+  padding: 1px 0;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.k-highlight-anno-gold {
+  background: color-mix(in srgb, var(--anno-gold) 38%, transparent);
+}
+
+.k-highlight-anno-red {
+  background: color-mix(in srgb, var(--anno-red) 32%, transparent);
+}
+
+.k-highlight-anno-green {
+  background: color-mix(in srgb, var(--anno-green) 32%, transparent);
+}
+
+.k-highlight-anno-blue {
+  background: color-mix(in srgb, var(--anno-blue) 30%, transparent);
+}
+
+.k-highlight-anno-purple {
+  background: color-mix(in srgb, var(--anno-purple) 34%, transparent);
+}
+
+.k-highlight-anno-gray {
+  background: color-mix(in srgb, var(--anno-gray) 36%, transparent);
+}
+
+.k-annotation-agent .k-highlight {
+  background-color: transparent;
+  text-decoration: underline 2px dashed var(--agent-line);
+  text-underline-offset: 4px;
+}
+
+.k-capture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.k-capture-pending {
+  border-style: dashed;
+  border-color: var(--agent-line);
+  background: var(--agent-soft);
+}
+
+.k-capture-rejected .k-capture-value {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.k-capture-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.k-capture-field {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.k-capture-value {
+  color: var(--ink);
+}
+
+.k-capture-source {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.k-capture-pending .k-capture-source {
+  background: var(--surface-page);
+}
+
+.k-capture-source blockquote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.k-capture-source figcaption {
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-capture-actions {
+  display: flex;
+  gap: var(--space-2);
+}

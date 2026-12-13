@@ -1,0 +1,36 @@
+name: CI failure report
+
+on:
+  workflow_run:
+    workflows: [CI, Update open PRs]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ci-failure-report-${{ github.event.workflow_run.head_sha }}-${{ github.event.workflow_run.workflow_id }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: report
+    if: contains(fromJSON('["failure", "timed_out", "startup_failure", "success"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Summarise the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 -I .github/scripts/ci_failure_report.py

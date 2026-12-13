@@ -128,6 +128,52 @@ const features = {
       await rm(root, { recursive: true, force: true });
     }
   },
+  "design-gallery": async ({ window, evidence }) => {
+    await window.evaluate(() => {
+      window.location.hash = "#design";
+      window.location.reload();
+    });
+    const gallery = window.getByTestId("design-gallery");
+    const shown = await gallery.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false);
+    const sections = ["gallery-colors", "gallery-type", "gallery-buttons", "gallery-fields", "gallery-tags", "gallery-papers", "gallery-annotations", "gallery-captures"];
+    const pageColour = () => window.evaluate(() => globalThis.getComputedStyle(globalThis.document.body).backgroundColor);
+    const shots = [];
+    const capture = async (theme) => {
+      await window.getByTestId(`theme-${theme}`).click();
+      const colour = await pageColour();
+      shots.push(await evidence.screenshot(window, `design-gallery-${theme}.png`));
+      for (const section of sections) {
+        const path = await evidence.file(`${section}-${theme}.png`, await window.getByTestId(section).screenshot());
+        shots.push(path);
+      }
+      return colour;
+    };
+    const visible = await Promise.all(sections.map((section) => window.getByTestId(section).isVisible()));
+    const rows = window.getByTestId("gallery-papers").locator(".k-paper-row");
+    await rows.nth(1).click();
+    const secondSelected = await rows.nth(1).getAttribute("aria-pressed");
+    const firstSelected = await rows.nth(0).getAttribute("aria-pressed");
+    const light = await capture("light");
+    const dark = await capture("dark");
+    await window.getByTestId("theme-system").click();
+    const systemTheme = await window.evaluate(() => globalThis.document.documentElement.dataset["theme"] ?? null);
+    await window.evaluate(() => {
+      window.location.hash = "";
+      window.location.reload();
+    });
+    await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
+    return {
+      checks: [
+        { name: "the design gallery opens at #design", pass: shown },
+        { name: "every gallery section is visible", pass: visible.every(Boolean), actual: visible },
+        { name: "clicking a paper row selects it and clears the other", pass: secondSelected === "true" && firstSelected === "false", actual: { firstSelected, secondSelected } },
+        { name: "the light theme paints surface-page #fbf8f1", pass: light === "rgb(251, 248, 241)", actual: light },
+        { name: "the dark theme paints surface-page #131a16", pass: dark === "rgb(19, 26, 22)", actual: dark },
+        { name: "System removes the theme override", pass: systemTheme === null, actual: systemTheme },
+      ],
+      screenshots: shots,
+    };
+  },
 };
 
 async function launchProfile(userDataDir, syncFolder) {
