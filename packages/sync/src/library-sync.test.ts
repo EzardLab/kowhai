@@ -149,6 +149,7 @@ describe("LibrarySync", () => {
       deviceId: "laptop",
       store: {
         list: () => Promise.resolve([]),
+        get: () => Promise.resolve(undefined),
         read: () => Promise.reject(new Error("unused")),
         create: () => Promise.reject(new Error("disk full")),
         update: () => Promise.reject(new Error("disk full")),
@@ -175,6 +176,7 @@ describe("LibrarySync", () => {
       deviceId: "laptop",
       store: {
         list: () => real.list(),
+        get: (id) => real.get(id),
         read: (id) => real.read(id),
         create: (name, content) => {
           note.insert(note.length, " during");
@@ -248,6 +250,60 @@ describe("LibrarySync", () => {
     }
     expect(laptop.note.toJSON()).toBe(desktop.note.toJSON());
     expect(laptop.note.length).toBe(2);
+  });
+
+  it("writes its file again when the person deleted it in Drive, and keeps everything", async () => {
+    const drive = new FakeDrive();
+    const laptop = device(drive, "laptop");
+    const desktop = device(drive, "desktop");
+    laptop.note.insert(0, "laptop note");
+    await ok(laptop.sync.sync());
+    await ok(desktop.sync.sync());
+    drive.trash("device-laptop.kowhai");
+    const result = await ok(laptop.sync.sync());
+    expect(result.uploaded).toBe(true);
+    expect(drive.fileNames()).toEqual(["Kowhai", "device-desktop.kowhai", "device-laptop.kowhai"]);
+    const fresh = device(drive, "phone");
+    await ok(fresh.sync.sync());
+    expect(fresh.note.toJSON()).toBe("laptop note");
+  });
+
+  it("makes a new folder and file when the person deleted the Kowhai folder in Drive", async () => {
+    const drive = new FakeDrive();
+    const laptop = device(drive, "laptop");
+    laptop.note.insert(0, "survives");
+    await ok(laptop.sync.sync());
+    drive.trash("Kowhai");
+    drive.trash("device-laptop.kowhai");
+    expect((await ok(laptop.sync.sync())).uploaded).toBe(true);
+    expect(drive.fileNames()).toEqual(["Kowhai", "device-laptop.kowhai"]);
+    const fresh = device(drive, "phone");
+    await ok(fresh.sync.sync());
+    expect(fresh.note.toJSON()).toBe("survives");
+  });
+
+  it("does not write a second file when Drive only lists its own new file late", async () => {
+    const drive = new FakeDrive({ hideNewFilesForLists: 2 });
+    const laptop = device(drive, "laptop");
+    laptop.note.insert(0, "a");
+    await ok(laptop.sync.sync());
+    await ok(laptop.sync.sync());
+    await ok(laptop.sync.sync());
+    expect(drive.fileNames()).toEqual(["Kowhai", "device-laptop.kowhai"]);
+  });
+
+  it("writes its file again when it disappears between the list and the upload", async () => {
+    const drive = new FakeDrive();
+    const laptop = device(drive, "laptop");
+    laptop.note.insert(0, "one");
+    await ok(laptop.sync.sync());
+    laptop.note.insert(3, " two");
+    drive.trashOnNextUpload("device-laptop.kowhai");
+    expect(await laptop.sync.sync()).toMatchObject({ ok: false, status: 404, retryable: true });
+    expect((await ok(laptop.sync.sync())).uploaded).toBe(true);
+    const fresh = device(drive, "phone");
+    await ok(fresh.sync.sync());
+    expect(fresh.note.toJSON()).toBe("one two");
   });
 
   it("stores a compacted state, not a growing log", async () => {
