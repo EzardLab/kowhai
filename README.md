@@ -1,4 +1,8 @@
+# Kowhai (conflict resolved)
 # Kowhai (conflict test A)
+=======
+# Kowhai (conflict test B)
+>>>>>>> test/update-prs-base
 
 A desktop paper library where people and AI agents read, annotate and review papers together.
 
