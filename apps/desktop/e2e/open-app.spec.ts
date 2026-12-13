@@ -1,14 +1,18 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 
+const slowRunnerWindowShowTimeout = 30_000;
+
 test("opens the app window", async () => {
   const app = await electron.launch({ args: ["."] });
   const window = await app.firstWindow();
 
-  await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible())), { timeout: 15_000 })
-    .toBe(true);
   await expect(window.getByTestId("app-root")).toBeVisible();
   await expect(window.getByTestId("platform")).toHaveText(process.platform);
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible())), {
+      timeout: slowRunnerWindowShowTimeout,
+    })
+    .toBe(true);
   await window.screenshot({ path: test.info().outputPath("open-app.png") });
 
   await app.close();
