@@ -31,11 +31,18 @@ module.exports = {
       to: { path: "node_modules/electron/" },
     },
     {
-      name: "renderer-only-core-and-shared",
+      name: "renderer-only-core-reader-bridge-and-shared",
       severity: "error",
-      comment: "The renderer may import @kowhai/core and apps/desktop/src/shared only. Reach everything else through the preload bridge.",
+      comment: "The renderer may import @kowhai/core, @kowhai/reader-bridge and apps/desktop/src/shared only. Reach everything else through the preload bridge.",
       from: { path: "^apps/desktop/src/renderer/" },
-      to: { path: "^(apps/desktop/src/(main|preload)/|packages/(sync|agent-runner|reader-bridge)/|tools/)" },
+      to: { path: "^(apps/desktop/src/(main|preload)/|packages/(sync|agent-runner)/|tools/)" },
+    },
+    {
+      name: "reader-bridge-no-node",
+      severity: "error",
+      comment: "packages/reader-bridge runs inside the sandboxed renderer, so it cannot use Node modules. Do file work in apps/desktop/src/main and pass the bytes in.",
+      from: { path: "^packages/reader-bridge/" },
+      to: { dependencyTypes: ["core"] },
     },
     {
       name: "main-no-renderer",
@@ -103,7 +110,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "(^|/)(out|dist|test-results|playwright-report)/" },
+    exclude: { path: "(^|/)(out|dist|test-results|playwright-report)/|^packages/reader-bridge/public/" },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     enhancedResolveOptions: {

@@ -1,6 +1,6 @@
 # Open the app
 
-The main window appears on launch with the title "Kowhai", a line naming the platform it runs on and a line naming the app version.
+The main window appears on launch with the title "Kowhai", a line naming the platform it runs on and the app version.
 
 ## Sub-features
 

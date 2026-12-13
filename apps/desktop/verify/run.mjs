@@ -31,6 +31,43 @@ const features = {
       screenshots: [screenshot],
     };
   },
+  "read-pdf": async ({ window, evidence }) => {
+    await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+    const reader = window.frameLocator('[data-testid="reader-frame"]');
+    const viewer = reader.frameLocator('iframe[src*="viewer.html"]');
+    const line = viewer.locator(".textLayer span", { hasText: "People and agents read" }).first();
+    const shown = await line.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false);
+    const opened = await evidence.screenshot(window, "read-pdf-opened.png");
+    await reader.locator(".toolbar-button.highlight").click();
+    const box = await line.boundingBox();
+    if (box === null) {
+      throw new Error("The sample line has no position on screen");
+    }
+    const middle = box.y + box.height / 2;
+    await window.mouse.move(box.x + 1, middle);
+    await window.mouse.down();
+    await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+    await window.mouse.up();
+    const events = window.getByTestId("annotation-event");
+    const gotEvent = await events.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const eventText = gotEvent ? await events.first().textContent() : null;
+    const sidebarItems = await reader.locator("#annotations .annotation").count();
+    const drawn = await viewer.locator(".page canvas, .page svg").count();
+    const errors = await window.getByTestId("reader-error").count();
+    const highlightedShot = await evidence.screenshot(window, "read-pdf-highlighted.png");
+    return {
+      checks: [
+        { name: "the PDF text is visible inside zotero/reader", pass: shown },
+        { name: "the file name shows next to the picker", pass: (await window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf" },
+        { name: "one annotation event came back from the reader", pass: (await events.count()) === 1, actual: await events.count() },
+        { name: "the event is a highlight on page 1 quoting the dragged line", pass: eventText?.startsWith("highlight on page 1: People and agents read") === true, actual: eventText },
+        { name: "zotero/reader lists the highlight in its own sidebar", pass: sidebarItems === 1, actual: sidebarItems },
+        { name: "the page is drawn", pass: drawn > 0, actual: drawn },
+        { name: "no reader error is shown", pass: errors === 0, actual: errors },
+      ],
+      screenshots: [opened, highlightedShot],
+    };
+  },
 };
 
 async function waitFor(probe, timeoutMs = 15_000) {

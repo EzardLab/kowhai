@@ -1,0 +1,5 @@
+zotero/reader web build
+Source: https://github.com/zotero/reader.git
+Commit: 3c40b932f7cdce17702a5c0927452b3ea6efa2dd
+Built by packages/reader-bridge/scripts/build-zotero-reader.sh
+License: GNU AGPL v3, see COPYING
