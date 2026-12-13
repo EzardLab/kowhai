@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -88,7 +88,31 @@ test("a second profile gets an edit by itself, without pressing sync", async () 
   const overview = await b.window.evaluate(() => globalThis.kowhai.sync.overview());
   expect(overview).toMatchObject({ autoSync: true, failuresInARow: 0 });
   expect(overview.lastSyncedAt).not.toBeNull();
+  await expect(b.window.getByTestId("sync-schedule")).toContainText("上次同步：剛剛");
+  await expect(b.window.getByTestId("auto-sync")).toBeChecked();
   await a.app.close();
+  await b.app.close();
+});
+
+test("turning automatic sync off stops background syncs and is kept after a restart", async () => {
+  const shared = mkdtempSync(join(tmpdir(), "kowhai-e2e-manual-"));
+  const dirA = mkdtempSync(join(tmpdir(), "kowhai-e2e-manual-a-"));
+  const quick = { KOWHAI_SYNC_INTERVAL_MS: "1000" };
+  const a = await launch(dirA, shared, quick);
+  await a.window.getByTestId("auto-sync").uncheck();
+  await expect(a.window.getByTestId("sync-schedule")).toContainText("自動同步已關閉");
+  await a.app.close();
+
+  const again = await launch(dirA, shared, quick);
+  await expect(again.window.getByTestId("auto-sync")).not.toBeChecked();
+  const b = await launch(mkdtempSync(join(tmpdir(), "kowhai-e2e-manual-b-")), shared, quick);
+  await typeNote(b.window, "typed on B");
+  await expect.poll(() => readdirSync(shared).length).toBeGreaterThanOrEqual(2);
+  await again.window.waitForTimeout(2_500);
+  await expect(again.window.getByTestId("test-note")).toHaveValue("");
+  await syncNow(again.window);
+  await expect(again.window.getByTestId("test-note")).toHaveValue("typed on B");
+  await again.app.close();
   await b.app.close();
 });
 
