@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAgentSelfTestResult, isGoogleAccountStatus, isLibraryChange, isSyncStatus } from "./bridge";
+import { isAgentSelfTestResult, isGoogleAccountStatus, isLibraryChange, isLibraryPapersSnapshot, isSyncStatus } from "./bridge";
 
 describe("isAgentSelfTestResult", () => {
   it("accepts both result shapes", () => {
@@ -54,5 +54,23 @@ describe("isLibraryChange", () => {
     expect(isLibraryChange({ origin: "drive", parts: [] })).toBe(false);
     expect(isLibraryChange({ origin: "local", parts: [1] })).toBe(false);
     expect(isLibraryChange({ origin: "local" })).toBe(false);
+  });
+});
+
+describe("isLibraryPapersSnapshot", () => {
+  const paper = { id: "p1", csl: { type: "article-journal", title: "A" }, doi: "10.1000/a" };
+
+  it("accepts papers with their notes and AI items", () => {
+    expect(isLibraryPapersSnapshot({ papers: [paper], annotations: [{ paperId: "p1" }], claims: [{ paperId: "p1", state: "pending" }] })).toBe(true);
+    expect(isLibraryPapersSnapshot({ papers: [], annotations: [], claims: [] })).toBe(true);
+  });
+
+  it("refuses anything else", () => {
+    expect(isLibraryPapersSnapshot(null)).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [paper], annotations: [] })).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [{ id: "p1", csl: { type: "article" } }], annotations: [], claims: [] })).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [{ ...paper, doi: 7 }], annotations: [], claims: [] })).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [], annotations: [{}], claims: [] })).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [], annotations: [], claims: [{ paperId: "p1", state: "maybe" }] })).toBe(false);
   });
 });

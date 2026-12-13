@@ -7,7 +7,8 @@ import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
-import { broadcastLibraryChanges } from "./library-calls";
+import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
+import { listPapersCall } from "./library-papers";
 import { LibraryHost } from "./library-host";
 
 const syncIntervalMs = 60_000;
@@ -97,6 +98,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   });
   ipcMain.handle(ipcChannels.syncNow, () => host.syncNow());
   ipcMain.handle(ipcChannels.syncStatus, () => host.status);
+  serveLibraryCall(ipcMain, host, listPapersCall);
   broadcastLibraryChanges(host, (channel, change) => {
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(channel, change);

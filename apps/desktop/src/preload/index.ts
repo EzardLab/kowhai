@@ -4,11 +4,13 @@ import {
   isAgentSelfTestResult,
   isGoogleAccountStatus,
   isLibraryChange,
+  isLibraryPapersSnapshot,
   isSyncStatus,
   type AgentSelfTestResult,
   type GoogleAccountStatus,
   type KowhaiBridge,
   type LibraryChange,
+  type LibraryPapersSnapshot,
   type SyncStatus,
 } from "../shared/bridge";
 
@@ -51,6 +53,13 @@ const bridge: KowhaiBridge = {
     },
   },
   library: {
+    listPapers: async (): Promise<LibraryPapersSnapshot> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);
+      if (!isLibraryPapersSnapshot(value)) {
+        throw new Error("Main returned an unexpected list of papers");
+      }
+      return value;
+    },
     getNote: async (): Promise<string> => {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryGetNote);
       if (typeof value !== "string") {
