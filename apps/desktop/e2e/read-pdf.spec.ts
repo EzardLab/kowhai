@@ -1,0 +1,33 @@
+import { join } from "node:path";
+import { _electron as electron, expect, test } from "@playwright/test";
+
+test("opens a PDF in zotero/reader and gets a highlight back as data", async () => {
+  const app = await electron.launch({ args: ["."] });
+  const window = await app.firstWindow();
+
+  await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  const viewer = reader.frameLocator('iframe[src*="viewer.html"]');
+  const line = viewer.locator(".textLayer span", { hasText: "People and agents read" }).first();
+  await expect(line).toBeVisible({ timeout: 30_000 });
+
+  await reader.locator(".toolbar-button.highlight").click();
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error("The sample line has no position on screen");
+  }
+  const middle = box.y + box.height / 2;
+  await window.mouse.move(box.x + 1, middle);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+  await window.mouse.up();
+
+  await expect(window.getByTestId("annotation-event")).toHaveCount(1);
+  await expect(window.getByTestId("annotation-event")).toContainText("highlight on page 1: People and agents read");
+  await expect(window.getByTestId("reader-error")).toHaveCount(0);
+  await window.screenshot({ path: test.info().outputPath("read-pdf.png") });
+
+  await app.close();
+});
