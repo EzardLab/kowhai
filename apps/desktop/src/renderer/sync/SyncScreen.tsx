@@ -1,8 +1,9 @@
 import type { GoogleAccountStatus } from "../../shared/bridge";
 import type { LibraryNote } from "../hooks/use-library-note";
 import { useGoogleAccount } from "../hooks/use-google-account";
+import { useSyncOverview } from "../hooks/use-sync-overview";
 import { Button } from "../ui";
-import { describeSync } from "./sync-status";
+import { describeSchedule, describeSync } from "./sync-status";
 
 function GoogleControls(props: {
   readonly account: GoogleAccountStatus | null;
@@ -36,7 +37,9 @@ function GoogleControls(props: {
 export function SyncScreen({ library }: { readonly library: LibraryNote }) {
   const { note, status, error, setNote, syncNow, refreshStatus } = library;
   const google = useGoogleAccount();
-  const shownError = error ?? google.error;
+  const schedule = useSyncOverview();
+  const shownError = error ?? google.error ?? schedule.error;
+  const scheduleLines = describeSchedule(schedule.overview, schedule.now);
   return (
     <section className="screen sync-screen" aria-label="同步" data-testid="sync-screen">
       <div className="screen-head">
@@ -60,6 +63,25 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
             立即同步
           </Button>
         </div>
+        {scheduleLines.length === 0 ? null : (
+          <div className="sync-schedule sync-muted" data-testid="sync-schedule">
+            {scheduleLines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+        )}
+        <label className="sync-row sync-auto">
+          <input
+            type="checkbox"
+            data-testid="auto-sync"
+            checked={schedule.overview?.autoSync ?? false}
+            disabled={schedule.overview === null || status?.mode === "off"}
+            onChange={(event) => {
+              schedule.setAutoSync(event.target.checked);
+            }}
+          />
+          <span>自動同步：編輯後幾秒內同步，平常每分鐘一次</span>
+        </label>
         <GoogleControls
           account={google.account}
           onSignIn={() => {
@@ -79,7 +101,7 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
         <label className="text-label" htmlFor="test-note">
           測試筆記
         </label>
-        <p className="sync-muted">在這裡打字再按「立即同步」，可以確認兩台電腦會合併同一份筆記。正式的筆記在之後的版本加入。</p>
+        <p className="sync-muted">在這裡打字，幾秒後會自動同步（也可以按「立即同步」），可以確認兩台電腦會合併同一份筆記。正式的筆記在之後的版本加入。</p>
         <textarea
           id="test-note"
           className="sync-note"

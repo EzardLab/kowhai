@@ -3,6 +3,7 @@ import type { ParseResult } from "@kowhai/core";
 import {
   parseDriveFile,
   parseDriveFileList,
+  parseDriveFileMetadata,
   parseDriveFolder,
   parseDriveFolderList,
   type DriveFile,
@@ -65,6 +66,25 @@ export class GoogleDriveStore implements RemoteStore {
       pageToken = page.nextPageToken;
     } while (pageToken !== undefined);
     return files;
+  }
+
+  async get(id: string): Promise<RemoteFile | undefined> {
+    const url = new URL(`${this.#apiBase}/drive/v3/files/${encodeURIComponent(id)}`);
+    url.searchParams.set("fields", `${fileFields},trashed`);
+    try {
+      const found = checked(parseDriveFileMetadata(await this.#text(url, { method: "GET" })), "file");
+      if (found.trashed === true) {
+        this.#folderId = undefined;
+        return undefined;
+      }
+      return { id: found.id, name: found.name, version: found.version };
+    } catch (error) {
+      if (error instanceof RemoteStoreError && error.status === 404) {
+        this.#folderId = undefined;
+        return undefined;
+      }
+      throw error;
+    }
   }
 
   async read(id: string): Promise<Uint8Array> {
@@ -154,7 +174,7 @@ export class GoogleDriveStore implements RemoteStore {
     const detail = (await response.text()).slice(0, 500);
     throw new RemoteStoreError(`Google Drive answered ${response.status}: ${detail}`, {
       status: response.status,
-      retryable: response.status === 429 || response.status >= 500 || response.status === 403 && /rateLimit/i.test(detail),
+      retryable: response.status === 404 || response.status === 429 || response.status >= 500 || response.status === 403 && /rateLimit/i.test(detail),
     });
   }
 

@@ -42,6 +42,7 @@ export class FakeDrive {
   #validToken = "token-1";
   #failures: { status: number; body: string; method: string | undefined }[] = [];
   #offline = false;
+  #trashOnUpload: string | undefined;
 
   constructor(options: FakeDriveOptions = {}) {
     this.#pageSize = options.pageSize ?? 1000;
@@ -85,6 +86,18 @@ export class FakeDrive {
 
   contentOf(name: string): Uint8Array | undefined {
     return [...this.#files.values()].find((file) => file.name === name && !file.trashed)?.content;
+  }
+
+  trash(name: string): void {
+    for (const file of this.#files.values()) {
+      if (file.name === name) {
+        file.trashed = true;
+      }
+    }
+  }
+
+  trashOnNextUpload(name: string): void {
+    this.#trashOnUpload = name;
   }
 
   putRawFile(name: string, content: Uint8Array, appProperties: Readonly<Record<string, string>>): void {
@@ -133,10 +146,18 @@ export class FakeDrive {
       if (!metadata.ok) {
         return new Response(metadata.error, { status: 400 });
       }
+      const trashedParent = (metadata.value.parents ?? []).some((parent) => this.#files.get(parent)?.trashed !== false);
+      if (trashedParent) {
+        return new Response("Parent folder not found", { status: 404 });
+      }
       return json(describe(this.#store({ ...metadata.value, content: parts.content })));
     }
     const mediaMatch = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (method === "PATCH" && mediaMatch?.[1] !== undefined && query["uploadType"] === "media") {
+      if (this.#trashOnUpload !== undefined) {
+        this.trash(this.#trashOnUpload);
+        this.#trashOnUpload = undefined;
+      }
       const file = this.#files.get(decodeURIComponent(mediaMatch[1]));
       if (file === undefined || file.trashed) {
         return new Response("File not found", { status: 404 });
@@ -146,6 +167,13 @@ export class FakeDrive {
       return json(describe(file));
     }
     const fileMatch = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
+    if (method === "GET" && fileMatch?.[1] !== undefined && query["alt"] === undefined) {
+      const file = this.#files.get(decodeURIComponent(fileMatch[1]));
+      if (file === undefined) {
+        return new Response("File not found", { status: 404 });
+      }
+      return json({ ...describe(file), trashed: file.trashed });
+    }
     if (method === "GET" && fileMatch?.[1] !== undefined && query["alt"] === "media") {
       const file = this.#files.get(decodeURIComponent(fileMatch[1]));
       if (file === undefined || file.trashed) {

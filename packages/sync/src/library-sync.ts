@@ -83,6 +83,12 @@ export class LibrarySync {
       const ownFirst = own[0];
       if (ownFirst !== undefined) {
         this.#ownFileId = ownFirst.id;
+      } else if (this.#ownFileId !== undefined) {
+        const stillThere = await this.#store.get(this.#ownFileId);
+        storeCalls += 1;
+        if (stillThere === undefined) {
+          this.#forgetOwnFile();
+        }
       }
       for (const file of files) {
         if (deviceIdFromFileName(file.name) === undefined || this.#seen.get(file.id) === file.version) {
@@ -110,12 +116,23 @@ export class LibrarySync {
         this.#seen.set(written.id, written.version);
       } catch (error) {
         this.#dirty = true;
+        if (error instanceof RemoteStoreError && error.status === 404) {
+          this.#forgetOwnFile();
+        }
         throw error;
       }
       return { ok: true, storeCalls, downloaded, uploaded: true, skipped, uploadBytes: content.length };
     } catch (error) {
       return failure(error, storeCalls, downloaded);
     }
+  }
+
+  #forgetOwnFile(): void {
+    if (this.#ownFileId !== undefined) {
+      this.#seen.delete(this.#ownFileId);
+    }
+    this.#ownFileId = undefined;
+    this.#dirty = true;
   }
 
   #write(content: Uint8Array): Promise<RemoteFile> {
