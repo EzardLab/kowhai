@@ -1,23 +1,24 @@
 # Read a PDF and highlight it
 
-The user picks a PDF with "Open a PDF". It opens in zotero/reader (toolbar, annotation sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows in "Annotations from the reader" on the right.
+The reader screen (閱讀器 in the side bar). The user picks a PDF with "開啟 PDF". It opens in zotero/reader (toolbar, annotation sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows as an annotation card in the "標註" panel on the right.
 
 ## Sub-features
 
-- `open-pdf` is a file picker for PDFs. After a pick, `open-pdf-name` shows the file name.
+- `reader-empty` is shown before any PDF is open; its "選擇 PDF" button and the bar's "開啟 PDF" are both labels for the visually hidden file input `open-pdf`. After a pick, `open-pdf-name` shows the file name and the top bar reads 閱讀器 / file name.
 - `reader-frame` is the iframe that loads `zotero-reader/reader.html` from the app's own files. A new pick makes a new frame.
-- Each annotation the reader saves becomes one `annotation-event` in `annotation-events`, reading `<type> on page <label>: <quoted text>`. Deleting it in the reader removes it from the list.
+- Each annotation the reader saves becomes one `annotation-event` in `annotation-events`, an `AnnotationItem` card with `data-type` (the reader's type, such as `highlight`), `data-page` (the page label) and the quoted text. Deleting it in the reader removes it from the list.
+- The reader screen stays mounted while other screens show, so an open PDF and its annotations survive moving to the library and back.
 - If the reader sends data that does not pass the zod check in `packages/reader-bridge`, `reader-error` shows the error.
 
 ## How to get to it (user POV)
 
-Start Kowhai, click "Choose File" next to "Open a PDF", pick a PDF. Click the highlight tool in the reader's toolbar (the boxed A), then drag across a line of text.
+Start Kowhai, click 閱讀器 in the side bar (or "開啟 PDF" on the library screen), click "選擇 PDF", pick a PDF. Click the highlight tool in the reader's toolbar (the boxed A), then drag across a line of text.
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature read-pdf`. The driver sets `apps/desktop/e2e/fixtures/sample-paper.pdf` on `open-pdf`, waits for the line "People and agents read this sentence together." in the PDF text layer (two nested frames: `reader-frame`, then the reader's `viewer.html` frame), clicks `.toolbar-button.highlight` inside the reader, drags across that line with the mouse, and waits for `annotation-event`.
+`pnpm verify --feature read-pdf`. The driver clicks `nav-reader`, sets `apps/desktop/e2e/fixtures/sample-paper.pdf` on `open-pdf`, waits for the line "People and agents read this sentence together." in the PDF text layer (two nested frames: `reader-frame`, then the reader's `viewer.html` frame), clicks `.toolbar-button.highlight` inside the reader, drags across that line with the mouse, and waits for `annotation-event`.
 
-End state that proves it: seven passing checks, `read-pdf-opened.png` shows the sample page in the reader, `read-pdf-highlighted.png` shows the yellow highlight, the reader's sidebar entry and the matching line on the right.
+End state that proves it: seven passing checks (the event check reads `data-type="highlight"`, `data-page="1"` and the quote), `read-pdf-opened.png` shows the sample page in the reader, `read-pdf-highlighted.png` shows the yellow highlight, the reader's sidebar entry and the matching line on the right.
 
 ## Gotchas
 
