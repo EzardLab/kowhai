@@ -3,10 +3,12 @@ import {
   ipcChannels,
   isAgentSelfTestResult,
   isGoogleAccountStatus,
+  isLibraryChange,
   isSyncStatus,
   type AgentSelfTestResult,
   type GoogleAccountStatus,
   type KowhaiBridge,
+  type LibraryChange,
   type SyncStatus,
 } from "../shared/bridge";
 
@@ -70,6 +72,17 @@ const bridge: KowhaiBridge = {
       ipcRenderer.on(ipcChannels.libraryNoteChanged, handler);
       return () => {
         ipcRenderer.off(ipcChannels.libraryNoteChanged, handler);
+      };
+    },
+    onChanged: (listener: (change: LibraryChange) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, change: unknown): void => {
+        if (isLibraryChange(change)) {
+          listener(change);
+        }
+      };
+      ipcRenderer.on(ipcChannels.libraryChanged, handler);
+      return () => {
+        ipcRenderer.off(ipcChannels.libraryChanged, handler);
       };
     },
   },

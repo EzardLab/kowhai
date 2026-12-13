@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers } from "@kowhai/core";
 import { LocalFolderStore, decodeDeviceFile } from "@kowhai/sync";
 import { describe, expect, it } from "vitest";
+import type { LibraryChange } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
 
 async function tempDir(label: string): Promise<string> {
@@ -126,6 +127,22 @@ describe("LibraryHost", () => {
     expect(listPapers(b.library)).toEqual(listPapers(a.library));
     expect(listMembers(a.library)).toHaveLength(1);
     expect(listMembers(b.library)).toEqual(listMembers(a.library));
+    await a.close();
+    await b.close();
+  });
+
+  it("tells listeners which parts of the library a sync brought in", async () => {
+    const folder = await tempDir("changes-shared");
+    const a = await LibraryHost.open({ dataDir: await tempDir("changes-a"), mode: "folder", store: new LocalFolderStore(folder) });
+    const b = await LibraryHost.open({ dataDir: await tempDir("changes-b"), mode: "folder", store: new LocalFolderStore(folder) });
+    addPaper(a.library, a.owner().id, { csl: { type: "article", title: "From A" } });
+    await a.syncNow();
+    const seen: LibraryChange[] = [];
+    b.onChange((change) => {
+      seen.push(change);
+    });
+    await b.syncNow();
+    expect(seen).toEqual([{ origin: "sync", parts: ["members", "papers"] }]);
     await a.close();
     await b.close();
   });

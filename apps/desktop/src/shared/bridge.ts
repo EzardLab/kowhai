@@ -17,12 +17,18 @@ export interface SyncStatus {
   readonly deviceId: string;
 }
 
+export interface LibraryChange {
+  readonly origin: "local" | "sync";
+  readonly parts: readonly string[];
+}
+
 export interface LibraryBridge {
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
   readonly getSyncStatus: () => Promise<SyncStatus>;
   readonly onNoteChanged: (listener: (note: string) => void) => () => void;
+  readonly onChanged: (listener: (change: LibraryChange) => void) => () => void;
 }
 
 export type GoogleSignInState = "unavailable" | "signed-out" | "signing-in" | "signed-in";
@@ -51,6 +57,7 @@ export const ipcChannels = {
   libraryGetNote: "library:get-note",
   librarySetNote: "library:set-note",
   libraryNoteChanged: "library:note-changed",
+  libraryChanged: "library:changed",
   syncNow: "sync:now",
   syncStatus: "sync:status",
   googleStatus: "google:status",
@@ -95,4 +102,13 @@ export function isGoogleAccountStatus(value: unknown): value is GoogleAccountSta
     return false;
   }
   return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message");
+}
+
+export function isLibraryChange(value: unknown): value is LibraryChange {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const origin: unknown = Reflect.get(value, "origin");
+  const parts: unknown = Reflect.get(value, "parts");
+  return (origin === "local" || origin === "sync") && Array.isArray(parts) && parts.every((part) => typeof part === "string");
 }
