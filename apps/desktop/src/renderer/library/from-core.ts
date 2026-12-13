@@ -3,8 +3,8 @@ import type { LibraryPaper } from "./papers";
 
 export interface CoreLibraryData {
   readonly papers: readonly Paper[];
-  readonly annotations: readonly Annotation[];
-  readonly claims: readonly AnyClaim[];
+  readonly annotations: readonly Pick<Annotation, "paperId">[];
+  readonly claims: readonly Pick<AnyClaim, "paperId" | "state">[];
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
