@@ -58,4 +58,6 @@ Ezard reviews and merges every pull request that touches any of these:
 
 An agent may merge any other pull request itself once CI passes on macOS, Windows and Linux and the pull request carries verify output, then posts a one-line summary. Never enable auto-merge or force-push a shared branch.
 
+Before you ask Ezard to review a pull request, and before you merge one, merge the latest `main` into its branch (merge, never rebase or force-push) and wait for CI to pass on macOS, Windows and Linux on that new commit. The `Update open PRs` workflow does this for every open, non-draft pull request whenever `main` moves. It skips a branch that conflicts with `main` and leaves a comment on the pull request: resolving that conflict is the job of whoever owns the branch.
+
 Never put keys or tokens in the repo. They go in GitHub Actions secrets. Never weaken a check to get a green build.
