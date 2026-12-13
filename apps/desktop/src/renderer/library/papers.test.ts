@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchPapers, samplePapers, summarizeLibrary, type LibraryPaper } from "./papers";
+import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
+import { samplePapers } from "./sample-library";
 
 const paper = (overrides: Partial<LibraryPaper>): LibraryPaper => ({
   id: "p",
