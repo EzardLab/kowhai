@@ -19,10 +19,10 @@ interface Profile {
   readonly window: Page;
 }
 
-async function launch(userDataDir: string, syncFolder: string): Promise<Profile> {
+async function launch(userDataDir: string, syncFolder: string, extraEnv: Record<string, string> = {}): Promise<Profile> {
   const app = await electron.launch({
     args: [".", `--user-data-dir=${userDataDir}`],
-    env: { ...baseEnv(), KOWHAI_SYNC_FOLDER: syncFolder },
+    env: { ...baseEnv(), KOWHAI_SYNC_FOLDER: syncFolder, ...extraEnv },
   });
   const window = await app.firstWindow();
   await expect(window.getByTestId("test-note")).toBeEnabled();
@@ -41,7 +41,8 @@ async function syncNow(window: Page): Promise<void> {
 
 test("two profiles edit the same note offline and end up with both edits", async () => {
   const shared = mkdtempSync(join(tmpdir(), "kowhai-e2e-shared-"));
-  const offline = join(shared, "missing", "offline");
+  const offlineA = join(shared, "offline-a");
+  const offlineB = join(shared, "offline-b");
   const dirA = mkdtempSync(join(tmpdir(), "kowhai-e2e-a-"));
   const dirB = mkdtempSync(join(tmpdir(), "kowhai-e2e-b-"));
 
@@ -55,10 +56,10 @@ test("two profiles edit the same note offline and end up with both edits", async
   await expect(b.window.getByTestId("test-note")).toHaveValue("shared note");
   await b.app.close();
 
-  const aOffline = await launch(dirA, offline);
+  const aOffline = await launch(dirA, offlineA);
   await typeNote(aOffline.window, "A: shared note");
   await aOffline.app.close();
-  const bOffline = await launch(dirB, offline);
+  const bOffline = await launch(dirB, offlineB);
   await typeNote(bOffline.window, "shared note :B");
   await bOffline.app.close();
 
@@ -73,6 +74,21 @@ test("two profiles edit the same note offline and end up with both edits", async
   await aOnline.window.screenshot({ path: test.info().outputPath("sync-folder.png") });
   await aOnline.app.close();
   await bOnline.app.close();
+});
+
+test("a second profile gets an edit by itself, without pressing sync", async () => {
+  const shared = mkdtempSync(join(tmpdir(), "kowhai-e2e-auto-"));
+  const quick = { KOWHAI_SYNC_INTERVAL_MS: "1000" };
+  const a = await launch(mkdtempSync(join(tmpdir(), "kowhai-e2e-auto-a-")), shared, quick);
+  const b = await launch(mkdtempSync(join(tmpdir(), "kowhai-e2e-auto-b-")), shared, quick);
+  await typeNote(a.window, "typed on A only");
+  await expect(b.window.getByTestId("test-note")).toHaveValue("typed on A only", { timeout: 15_000 });
+  await expect(b.window.getByTestId("sync-status")).toHaveAttribute("data-state", "ok");
+  const overview = await b.window.evaluate(() => globalThis.kowhai.sync.overview());
+  expect(overview).toMatchObject({ autoSync: true, failuresInARow: 0 });
+  expect(overview.lastSyncedAt).not.toBeNull();
+  await a.app.close();
+  await b.app.close();
 });
 
 test("sync is off without a sync folder", async () => {
