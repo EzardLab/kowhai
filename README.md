@@ -1,4 +1,4 @@
-# Kowhai
+# Kowhai (conflict test A)
 
 A desktop paper library where people and AI agents read, annotate and review papers together.
 
