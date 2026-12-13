@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAgentSelfTestResult, isGoogleAccountStatus, isLibraryChange, isSyncStatus } from "./bridge";
+import { isAgentSelfTestResult, isGoogleAccountStatus, isLibraryChange, isSyncOverview, isSyncStatus } from "./bridge";
 
 describe("isAgentSelfTestResult", () => {
   it("accepts both result shapes", () => {
@@ -54,5 +54,23 @@ describe("isLibraryChange", () => {
     expect(isLibraryChange({ origin: "drive", parts: [] })).toBe(false);
     expect(isLibraryChange({ origin: "local", parts: [1] })).toBe(false);
     expect(isLibraryChange({ origin: "local" })).toBe(false);
+  });
+});
+
+describe("isSyncOverview", () => {
+  const status = { mode: "folder", state: "ok", message: "Synced.", deviceId: "device" };
+
+  it("accepts an overview with or without times", () => {
+    expect(isSyncOverview({ status, autoSync: true, lastSyncedAt: 1_000, nextSyncAt: 61_000, failuresInARow: 0 })).toBe(true);
+    expect(isSyncOverview({ status, autoSync: false, lastSyncedAt: null, nextSyncAt: null, failuresInARow: 3 })).toBe(true);
+  });
+
+  it("rejects a bad status, time or failure count", () => {
+    expect(isSyncOverview(null)).toBe(false);
+    expect(isSyncOverview({ status: {}, autoSync: true, lastSyncedAt: null, nextSyncAt: null, failuresInARow: 0 })).toBe(false);
+    expect(isSyncOverview({ status, autoSync: "yes", lastSyncedAt: null, nextSyncAt: null, failuresInARow: 0 })).toBe(false);
+    expect(isSyncOverview({ status, autoSync: true, lastSyncedAt: "now", nextSyncAt: null, failuresInARow: 0 })).toBe(false);
+    expect(isSyncOverview({ status, autoSync: true, lastSyncedAt: null, nextSyncAt: Number.NaN, failuresInARow: 0 })).toBe(false);
+    expect(isSyncOverview({ status, autoSync: true, lastSyncedAt: null, nextSyncAt: null, failuresInARow: -1 })).toBe(false);
   });
 });

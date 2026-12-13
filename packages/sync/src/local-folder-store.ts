@@ -24,6 +24,18 @@ export class LocalFolderStore implements RemoteStore {
     return files;
   }
 
+  async get(id: string): Promise<RemoteFile | undefined> {
+    try {
+      const content = await readFile(this.#path(id));
+      return { id, name: id, version: hash(content) };
+    } catch (error) {
+      if (error instanceof Error && Reflect.get(error, "code") === "ENOENT") {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   async read(id: string): Promise<Uint8Array> {
     return new Uint8Array(await readFile(this.#path(id)));
   }
