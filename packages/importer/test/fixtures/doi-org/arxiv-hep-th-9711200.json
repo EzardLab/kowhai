@@ -1,0 +1,9 @@
+{
+  "url": "https://doi.org/10.48550/arxiv.hep-th/9711200",
+  "accept": "application/vnd.citationstyles.csl+json",
+  "status": 200,
+  "contentType": "application/vnd.citationstyles.csl+json",
+  "body": "{\"type\": \"article\", \"id\": \"https://doi.org/10.48550/arxiv.hep-th/9711200\", \"categories\": [\"High Energy Physics - Theory (hep-th)\", \"FOS: Physical sciences\"], \"author\": [{\"family\": \"Maldacena\", \"given\": \"Juan M.\"}], \"issued\": {\"date-parts\": [[1997]]}, \"abstract\": \"We show that the large N limit of certain conformal field theories in various dimensions include in their Hilbert space a sector describing supergravity on the product of Anti-deSitter spacetimes, spheres and other compact manifolds.\", \"DOI\": \"10.48550/ARXIV.HEP-TH/9711200\", \"publisher\": \"arXiv\", \"title\": \"The Large N Limit of Superconformal Field Theories and Supergravity\", \"URL\": \"https://arxiv.org/abs/hep-th/9711200\", \"copyright\": \"Assumed arXiv.org perpetual, non-exclusive license to distribute this article for submissions made before January 2004\"}",
+  "recordedAt": "2026-12-13",
+  "source": "hand-written"
+}
