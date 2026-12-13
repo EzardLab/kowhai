@@ -26,6 +26,7 @@ const stagedPackage = {
   author: { name: "Kowhai contributors" },
   homepage: "https://github.com/EzardShih/kowhai",
   license: desktopPackage.license,
+  desktopName: "kowhai.desktop",
   main: mainEntry.split("\\").join("/"),
 };
 
