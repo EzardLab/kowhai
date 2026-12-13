@@ -1,11 +1,16 @@
 import { join } from "node:path";
 import { LocalFolderStore } from "@kowhai/sync";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
 import { ipcChannels } from "../shared/bridge";
+import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
 import { LibraryHost } from "./library-host";
 
 const syncIntervalMs = 60_000;
+
+function loadAppIcon(): Electron.NativeImage {
+  return nativeImage.createFromPath(appIconPath(app.getAppPath()));
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -13,6 +18,7 @@ function createWindow(): void {
     height: 800,
     show: false,
     title: "Kowhai",
+    icon: loadAppIcon(),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -86,6 +92,9 @@ ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 app
   .whenReady()
   .then(async () => {
+    if (!app.isPackaged) {
+      app.dock?.setIcon(loadAppIcon());
+    }
     serveLibrary(await openLibrary());
     createWindow();
   })
