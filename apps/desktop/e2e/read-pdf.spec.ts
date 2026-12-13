@@ -5,6 +5,8 @@ test("opens a PDF in zotero/reader and gets a highlight back as data", async () 
   const app = await electron.launch({ args: ["."] });
   const window = await app.firstWindow();
 
+  await window.getByTestId("nav-reader").click();
+  await expect(window.getByTestId("reader-empty")).toBeVisible();
   await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
 
@@ -25,7 +27,10 @@ test("opens a PDF in zotero/reader and gets a highlight back as data", async () 
   await window.mouse.up();
 
   await expect(window.getByTestId("annotation-event")).toHaveCount(1);
-  await expect(window.getByTestId("annotation-event")).toContainText("highlight on page 1: People and agents read");
+  const event = window.getByTestId("annotation-event");
+  await expect(event).toHaveAttribute("data-type", "highlight");
+  await expect(event).toHaveAttribute("data-page", "1");
+  await expect(event).toContainText("People and agents read");
   await expect(window.getByTestId("reader-error")).toHaveCount(0);
   await window.screenshot({ path: test.info().outputPath("read-pdf.png") });
 
