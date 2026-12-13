@@ -4,7 +4,7 @@ import { requirePaper } from "./papers";
 import { pendingEntry, readAllReviewed, readOneReviewed, rejection, type ReviewTarget } from "./review";
 import { claimFieldsSchema } from "./schemas";
 import { byTimeThenId, check, fail, insertEntry, ok, transact, type Library } from "./store";
-import type { AnyClaim, Claim, Member, Result, ReviewState, TextQuote } from "./types";
+import type { AnyClaim, Claim, Member, QuoteCheck, Result, ReviewState, TextQuote } from "./types";
 
 const target: ReviewTarget = { name: "claims", missing: "claim-not-found" };
 
@@ -12,6 +12,7 @@ export interface ProposedClaim {
   readonly text: string;
   readonly page: number;
   readonly quote: TextQuote;
+  readonly quoteCheck?: QuoteCheck;
 }
 
 export interface ClaimProposal {
