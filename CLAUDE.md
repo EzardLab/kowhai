@@ -9,10 +9,10 @@ Desktop paper library where people and AI agents read, annotate and review paper
 | `packages/core` | data types, Yjs structures, every write operation, annotation anchors. No files, network, clock or randomness | yjs, zod |
 | `packages/sync` | local and Google Drive change files: read, write, merge, compact | core |
 | `packages/agent-runner` | wraps `claude -p`, work folders, result parsing, quote checking | core |
-| `packages/reader-bridge` | wraps zotero/reader. The only place AGPL code may live | core |
+| `packages/reader-bridge` | wraps zotero/reader (built copy in `public/zotero-reader`, rebuilt by `scripts/build-zotero-reader.sh`). The only place AGPL code may live. Runs in the renderer, so no Node modules | core, zod |
 | `apps/desktop/src/main` | Electron main: windows, files, starting Claude Code, OAuth | all packages |
 | `apps/desktop/src/preload` | the `window.kowhai` bridge | electron, `shared` |
-| `apps/desktop/src/renderer` | React UI. Talks to main only through `window.kowhai` | core, `shared` |
+| `apps/desktop/src/renderer` | React UI. Talks to main only through `window.kowhai` | core, reader-bridge, `shared` |
 | `apps/desktop/src/shared` | types shared by main, preload and renderer | nothing |
 | `tools/library-cli` | CLI for agents and tests: import, query, verify | all packages |
 | `docs/feature-map.md` | every feature: where it is on screen, its `data-testid`, how to verify it |

@@ -27,7 +27,7 @@ const restricted = (...entries) => ["error", ...entries];
 
 export default tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/out/**", "**/dist/**", "**/test-results/**", "**/playwright-report/**", "**/coverage/**"],
+    ignores: ["**/node_modules/**", "**/out/**", "**/dist/**", "**/test-results/**", "**/playwright-report/**", "**/coverage/**", "packages/reader-bridge/public/**"],
   },
   {
     linterOptions: {

@@ -1,1 +1,2 @@
-export const packageName = "@kowhai/reader-bridge";
+export { parseAnnotationIds, parseReaderAnnotations, readerAnnotationTypes, type ReaderAnnotation } from "./annotation";
+export { openReader, zoteroReaderPage, type OpenReaderRequest } from "./open-reader";
