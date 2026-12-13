@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAgentSelfTestResult, isGoogleAccountStatus, isSyncStatus } from "./bridge";
+import { isAgentSelfTestResult, isGoogleAccountStatus, isLibraryChange, isSyncStatus } from "./bridge";
 
 describe("isAgentSelfTestResult", () => {
   it("accepts both result shapes", () => {
@@ -40,5 +40,19 @@ describe("isGoogleAccountStatus", () => {
     expect(isGoogleAccountStatus({ state: "maybe", message: "" })).toBe(false);
     expect(isGoogleAccountStatus({ state: "signed-in" })).toBe(false);
     expect(isGoogleAccountStatus(undefined)).toBe(false);
+  });
+});
+
+describe("isLibraryChange", () => {
+  it("accepts a change from this computer or from sync", () => {
+    expect(isLibraryChange({ origin: "local", parts: ["papers"] })).toBe(true);
+    expect(isLibraryChange({ origin: "sync", parts: [] })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isLibraryChange(null)).toBe(false);
+    expect(isLibraryChange({ origin: "drive", parts: [] })).toBe(false);
+    expect(isLibraryChange({ origin: "local", parts: [1] })).toBe(false);
+    expect(isLibraryChange({ origin: "local" })).toBe(false);
   });
 });

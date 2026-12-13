@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ensureMember, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import { LibrarySync, decodeDeviceFile, encodeDeviceFile, isValidDeviceId, syncOrigin, type RemoteStore } from "@kowhai/sync";
 import * as Y from "yjs";
-import type { SyncMode, SyncStatus } from "../shared/bridge";
+import type { LibraryChange, SyncMode, SyncStatus } from "../shared/bridge";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
@@ -80,6 +80,7 @@ export class LibraryHost {
   #sync: LibrarySync | undefined;
   readonly #saveDelayMs: number;
   readonly #noteListeners = new Set<(note: string) => void>();
+  readonly #changeListeners = new Set<(change: LibraryChange) => void>();
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<void> = Promise.resolve();
   #status: SyncStatus;
@@ -95,6 +96,7 @@ export class LibraryHost {
     this.#sync = options.store === undefined ? undefined : new LibrarySync({ doc, deviceId, store: options.store });
     this.#status = { mode: this.#sync === undefined ? "off" : options.mode, state: "never", message: "", deviceId };
     doc.on("update", this.#onUpdate);
+    doc.on("afterTransaction", this.#afterTransaction);
   }
 
   static async open(options: LibraryHostOptions): Promise<LibraryHost> {
@@ -128,6 +130,13 @@ export class LibraryHost {
     this.#noteListeners.add(listener);
     return () => {
       this.#noteListeners.delete(listener);
+    };
+  }
+
+  onChange(listener: (change: LibraryChange) => void): () => void {
+    this.#changeListeners.add(listener);
+    return () => {
+      this.#changeListeners.delete(listener);
     };
   }
 
@@ -171,6 +180,7 @@ export class LibraryHost {
     await this.flush();
     this.#closed = true;
     this.#doc.off("update", this.#onUpdate);
+    this.#doc.off("afterTransaction", this.#afterTransaction);
     this.#sync?.dispose();
   }
 
@@ -186,6 +196,25 @@ export class LibraryHost {
         this.#saveTimer = undefined;
         this.#queueSave();
       }, this.#saveDelayMs);
+    }
+  };
+
+  readonly #afterTransaction = (transaction: Y.Transaction): void => {
+    if (this.#changeListeners.size === 0) {
+      return;
+    }
+    const parts: string[] = [];
+    for (const [name, type] of this.#doc.share) {
+      if (transaction.changedParentTypes.has(type) || transaction.changed.has(type)) {
+        parts.push(name);
+      }
+    }
+    if (parts.length === 0) {
+      return;
+    }
+    const change: LibraryChange = { origin: transaction.origin === syncOrigin ? "sync" : "local", parts: parts.sort() };
+    for (const listener of this.#changeListeners) {
+      listener(change);
     }
   };
 
