@@ -20,6 +20,10 @@
 
 The build reads `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` from the environment, the same way `pnpm build` does. In CI they come from the Actions secrets and never touch the repository or the logs. A build without them works but offers no Google sign-in. A Google desktop OAuth client value ships inside every copy of the app, so anyone who has an installer can read it; Google treats desktop client secrets as not confidential.
 
+## Building on your own computer
+
+Run `pnpm install`, then `pnpm package`. It makes the installer for the system you are on, in `apps/desktop/dist/installers`. To include Google sign-in, set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in the shell first; never write them into a file in the repository. `pnpm --filter @kowhai/desktop run smoke:packaged` then launches the packaged app and checks it (on Linux, run it under `xvfb-run -a` when there is no screen).
+
 ## Downloading a build
 
 Open the repository's Actions tab, pick a successful `Package` run, and download `kowhai-installer-macOS`, `kowhai-installer-Windows` or `kowhai-installer-Linux` from the Artifacts list. You must be signed in to GitHub. Artifacts are kept for 14 days. The workflow never publishes a GitHub release.
