@@ -6,6 +6,7 @@ export interface RemoteFile {
 
 export interface RemoteStore {
   list(): Promise<readonly RemoteFile[]>;
+  get(id: string): Promise<RemoteFile | undefined>;
   read(id: string): Promise<Uint8Array>;
   create(name: string, content: Uint8Array): Promise<RemoteFile>;
   update(id: string, content: Uint8Array): Promise<RemoteFile>;

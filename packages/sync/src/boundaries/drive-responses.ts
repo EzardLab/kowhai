@@ -7,6 +7,8 @@ const driveFile = z.object({
   version: z.string().min(1),
 });
 
+const driveFileMetadata = driveFile.extend({ trashed: z.boolean().optional() });
+
 const driveFolder = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -31,6 +33,10 @@ export function parseDriveFile(text: string): ParseResult<DriveFile> {
 
 export function parseDriveFileList(text: string): ParseResult<DriveFileList> {
   return parseJson(fileList, text);
+}
+
+export function parseDriveFileMetadata(text: string): ParseResult<z.output<typeof driveFileMetadata>> {
+  return parseJson(driveFileMetadata, text);
 }
 
 export function parseDriveFolder(text: string): ParseResult<DriveFolder> {
