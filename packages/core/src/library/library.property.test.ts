@@ -12,6 +12,7 @@ import {
   listMembers,
   listPaperCandidates,
   listPapers,
+  paperNote,
   proposeClaims,
   proposePapers,
   rejectClaim,
@@ -19,6 +20,7 @@ import {
   removeAnnotation,
   removePaper,
   replyToAnnotation,
+  restoreLibrary,
   startJob,
   updateAnnotation,
   verifyClaim,
@@ -42,6 +44,7 @@ const opKinds = [
   "find-papers",
   "verify-candidate",
   "reject-candidate",
+  "note",
   "sync",
 ] as const;
 
@@ -175,6 +178,13 @@ function run(libraries: readonly Library[], op: Op): void {
         rejectPaperCandidate(library, pendingCandidate, member, op.text);
       }
       return;
+    case "note": {
+      const note = paper === undefined ? undefined : paperNote(library, paper.id);
+      if (note !== undefined) {
+        note.insert(op.pick % (note.length + 1), [new Y.XmlText(op.text)]);
+      }
+      return;
+    }
     case "sync": {
       const target = libraries[op.other];
       if (target !== undefined && target !== library) {
@@ -185,10 +195,17 @@ function run(libraries: readonly Library[], op: Op): void {
   }
 }
 
+function copy(library: Library, index: number): Library {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(library.doc));
+  return openLibrary(doc, { now: () => "2026-12-14T00:00:00Z", newId: () => `copy-${String(index)}` });
+}
+
 function snapshot(library: Library): unknown {
   const members = listMembers(library);
   const papers = listPapers(library);
   return {
+    notes: papers.map((paper) => paperNote(library, paper.id)?.toJSON()),
     members,
     papers,
     annotations: papers.map((paper) => members.map((member) => listAnnotations(library, paper.id, member.id))),
@@ -254,6 +271,48 @@ describe("library merge", () => {
           expect(listClaims(library, { state: "verified" })).toEqual([]);
         }
       }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("restoring a saved version brings back every list, and devices still agree after they sync", () => {
+    fc.assert(
+      fc.property(
+        fc.array(opArbitrary, { minLength: 10, maxLength: 80, size: "max" }),
+        fc.array(opArbitrary, { minLength: 10, maxLength: 80, size: "max" }),
+        (before, after) => {
+          const libraries = [replica(0), replica(1), replica(2)];
+          for (const op of before) {
+            run(libraries, op);
+          }
+          const [device] = libraries;
+          if (device === undefined) {
+            return;
+          }
+          const version = copy(device, 0);
+          const saved = snapshot(version);
+          for (const op of after) {
+            run(libraries, op);
+          }
+          const restored = restoreLibrary(device, version);
+          expect(restored.ok).toBe(true);
+          expect(snapshot(device)).toEqual(saved);
+          for (const name of ["members", "papers", "annotations", "jobs", "claims", "paperCandidates"]) {
+            expect(device.doc.getMap(name).toJSON()).toEqual(version.doc.getMap(name).toJSON());
+          }
+          const again = restoreLibrary(device, version);
+          expect(again).toEqual({ ok: true, value: { added: 0, removed: 0, changed: 0 } });
+          for (const from of libraries) {
+            for (const to of libraries) {
+              sync(from, to);
+            }
+          }
+          const [first, ...rest] = libraries.map(snapshot);
+          for (const other of rest) {
+            expect(other).toEqual(first);
+          }
+        },
+      ),
       { numRuns: 200 },
     );
   });
