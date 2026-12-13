@@ -43,6 +43,7 @@ pstack is installed for this project only, pinned to one reviewed commit in `.cl
 - Use `tdd`, `no-comments`, `typescript-best-practices`, `how` and `why` as needed.
 - Do not use `arena`, `swarm`, Orchestrate, the shipping, autopilot, babysit or worktree-cleanup playbooks, or `statechart`.
 - Do not run `/pstack:setup-pstack`: it writes a user-level rule that changes every project. The skill defaults apply.
+- A Stop hook (`.claude/hooks/verify-before-stop.mjs`) stops a turn from ending when code under `apps/desktop/src` or `packages/*/src` changed after the last passing `pnpm verify`. Run the verify-library skill, or say why it can't run.
 - Agents never merge a pull request, enable auto-merge or force-push a shared branch. Ezard merges.
 
 Never put keys or tokens in the repo. They go in GitHub Actions secrets. Never weaken a check to get a green build.
