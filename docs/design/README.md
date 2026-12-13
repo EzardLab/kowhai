@@ -1,0 +1,41 @@
+# Design system
+
+Colours, type, spacing and components for the Kowhai desktop app. The values live in code, in `apps/desktop/src/renderer/design/tokens.ts`. `installTokens()` writes them into the window as CSS custom properties before React starts, so every stylesheet uses `var(--name)` and never a raw colour.
+
+## Ideas
+
+- **Two flowers, two readers.** Kōwhai gold (`person`) marks what the person did. The agent's flower is ivory on dark and deep green on light (`agent`). Every piece of agent output that waits for a person sits on `agent-soft` with a dashed `agent-line` border until someone confirms it.
+- **Paper, not chrome.** Warm off-white `surface-page`, hairline `line` dividers and almost no shadow. Only menus and popovers use `shadow-popover`.
+- **Brand green for actions.** The primary button is `brand` (deep green on light, leaf green on dark). Gold is never a button colour, so gold always means the person.
+- **Readable Chinese.** Body text is 14 px on 22 px leading. The sans stack lists Traditional Chinese faces before any Simplified fallback, so Chinese text never picks Simplified glyphs. Paper titles and quotes use the serif stack.
+
+## Tokens
+
+| Group | Names |
+|---|---|
+| Surfaces | `surface-page`, `surface-raised`, `surface-sunken`, `surface-hover`, `surface-selected` |
+| Lines | `line` (decorative), `line-strong` (control borders, 3:1) |
+| Text | `ink`, `ink-muted` (4.5:1 on every surface), `ink-faint` (page and raised only) |
+| Actions | `brand`, `brand-hover`, `on-brand`, `focus-ring` |
+| Person and agent | `person`, `person-ink`, `person-soft`, `agent`, `agent-ink`, `agent-soft`, `agent-line` |
+| States | `success-ink`, `success-soft`, `danger-ink`, `danger-soft` |
+| Highlights | `anno-gold` (default), `anno-red`, `anno-green`, `anno-blue`, `anno-purple`, `anno-gray` |
+| Spacing | `space-1` 4 px to `space-7` 48 px |
+| Radius | `radius-sm` 4, `radius-md` 6, `radius-lg` 10, `radius-pill` |
+| Sizes | `control-sm` 28, `control-md` 32, `sidebar-width` 248, `panel-width` 320 |
+| Type classes | `text-display`, `text-title`, `text-heading`, `text-body`, `text-body-strong`, `text-small`, `text-label`, `text-paper-title`, `text-quote`, `text-mono` |
+| Fonts | `--font-sans`, `--font-serif`, `--font-mono` |
+
+## Themes
+
+The window follows the system setting. Setting `data-theme="light"` or `data-theme="dark"` on `<html>` overrides it.
+
+## Rules
+
+`tokens.test.ts` fails the build when:
+
+- a colour has no light or dark value,
+- a text colour drops under 4.5:1 on a surface it is meant for,
+- a control border, focus ring or the agent's dashed border drops under 3:1.
+
+The gold `person` dot is under 3:1 on light surfaces, so it always sits next to a label or a name.
