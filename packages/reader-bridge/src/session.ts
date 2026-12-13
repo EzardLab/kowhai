@@ -26,6 +26,9 @@ export interface AnnotationSession {
   readonly deleted: (readerIds: readonly string[]) => Promise<void>;
   readonly annotations: () => readonly StoredAnnotation[];
   readonly storedIdFor: (readerId: string) => string | undefined;
+  readonly readerIdFor: (storedId: string) => string | undefined;
+  readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
+  readonly discard: (storedId: string) => Promise<void>;
   readonly settled: () => Promise<void>;
 }
 
@@ -47,6 +50,15 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
     });
     queues.set(readerId, next);
     return next;
+  };
+
+  const readerIdFor = (storedId: string): string | undefined => {
+    for (const [readerId, each] of storedIdByReaderId) {
+      if (each === storedId) {
+        return readerId;
+      }
+    }
+    return undefined;
   };
 
   const add = async (readerId: string, draft: AnnotationDraft) => {
@@ -115,6 +127,31 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
     },
     annotations: () => [...current.values()],
     storedIdFor: (readerId) => storedIdByReaderId.get(readerId),
+    readerIdFor,
+    edit: async (storedId, change) => {
+      const result: { updated: StoredAnnotation | undefined } = { updated: undefined };
+      await enqueue(readerIdFor(storedId) ?? storedId, async () => {
+        if (!current.has(storedId) || !hasChange(change)) {
+          result.updated = current.get(storedId);
+          return;
+        }
+        const updated = await options.store.update(storedId, change);
+        current.set(storedId, updated);
+        result.updated = updated;
+      });
+      publish();
+      return result.updated;
+    },
+    discard: async (storedId) => {
+      const readerId = readerIdFor(storedId) ?? storedId;
+      await enqueue(readerId, async () => {
+        storedIdByReaderId.delete(readerId);
+        if (current.has(storedId)) {
+          await remove(storedId);
+        }
+      });
+      publish();
+    },
     settled: async () => {
       await Promise.all(queues.values());
     },
