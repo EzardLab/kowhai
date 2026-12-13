@@ -31,7 +31,17 @@ Nothing is dropped: a claim whose quote fails stays in the list, flagged, for th
 
 - `packages/agent-runner/test/fixtures/claims/<name>/` holds `pages.json`, `stream.jsonl` (the CLI's stream-json lines) and `expected.json` (the check for each claim). A test replays every fixture folder through the fake claude, so CI runs the whole job without calling Claude. New folders are picked up automatically.
 - The first fixture, `synthetic-loop-twin`, is a short paper written for the tests, and its stream is written by hand in the CLI's format (`"recorded": false`). It covers every check, a line-break hyphen, a ligature, curly quotes and an ellipsis.
-- `src/record-claims.test.ts` records a real run. It is skipped unless `KOWHAI_RECORD_PAPER` (a folder of `page-NNN.txt` files) and `KOWHAI_RECORD_OUT` are set, and writes `stream.jsonl`, `result.json` and a `report.md` table of claims and checks to the output folder.
+- `src/record-claims.test.ts` records a real run. It is skipped unless `KOWHAI_RECORD_PAPER` and `KOWHAI_RECORD_OUT` are set, and writes `stream.jsonl`, `result.json` and a `report.md` table of claims and checks to the output folder. `KOWHAI_RECORD_PAPER` is either a folder of `page-NNN.txt` files or one text file from `pdftotext`, whose pages are split on its form feeds (`splitPdfText`).
+
+To record one paper on a computer signed in to Claude Code:
+
+```sh
+pdftotext paper.pdf /tmp/paper.txt
+KOWHAI_RECORD_PAPER=/tmp/paper.txt KOWHAI_RECORD_OUT=/tmp/paper-run \
+  pnpm exec vitest run packages/agent-runner/src/record-claims.test.ts
+```
+
+Then read `/tmp/paper-run/report.md` and spot-check a few claims against the PDF.
 - Only papers whose license allows it (for example CC BY) or synthetic papers go into the repository, because the repository is public.
 
 ## Not yet done

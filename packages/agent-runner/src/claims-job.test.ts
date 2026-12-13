@@ -43,6 +43,7 @@ describe("runClaimsJob", () => {
       return;
     }
     expect(result.claims.map((item) => item.check.kind)).toEqual(fixture.expected.kinds);
+    expect(result.claims.map((item) => item.claim.quoteCheck)).toEqual(fixture.expected.kinds);
     expect(result.job).toMatchObject({ kind: "extract-claims", paperIds: [paperId], outcome: "succeeded", model: "claude-synthetic", sessionId: "3f9c2e1a-synthetic-0001", summary: "7 claims, 3 quotes not matched on their page" });
 
     const stored = listClaims(library);
@@ -95,10 +96,10 @@ describe("toProposedClaim", () => {
 
   it("uses the found page, zero-based, and the passage with its context", () => {
     const proposed = toProposedClaim({ text: "t", page: 1, quote: "the quoted passage is here", check: { kind: "other-page", claimedPage: 1, page: 2, start: 11, end: 37 } }, pages);
-    expect(proposed).toEqual({ text: "t", page: 1, quote: { exact: "the quoted passage is here", prefix: "abcdefghij ", suffix: " klmnop" } });
+    expect(proposed).toEqual({ text: "t", page: 1, quote: { exact: "the quoted passage is here", prefix: "abcdefghij ", suffix: " klmnop" }, quoteCheck: "other-page" });
   });
 
   it("keeps the agent's quote and page when the quote was not found", () => {
-    expect(toProposedClaim({ text: "t", page: 3, quote: "made up", check: { kind: "not-found", claimedPage: 3 } }, pages)).toEqual({ text: "t", page: 2, quote: { exact: "made up", prefix: "", suffix: "" } });
+    expect(toProposedClaim({ text: "t", page: 3, quote: "made up", check: { kind: "not-found", claimedPage: 3 } }, pages)).toEqual({ text: "t", page: 2, quote: { exact: "made up", prefix: "", suffix: "" }, quoteCheck: "not-found" });
   });
 });

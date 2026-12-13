@@ -4,6 +4,7 @@ export { checkClaims, claimsPrompt, claimsTools, extractClaims, pageFileName, wr
 export type { CheckedClaim, ExtractClaimsError, ExtractClaimsOptions, ExtractClaimsResult } from "./claims";
 export { jobSummary, quoteContextLength, runClaimsJob, toProposedClaim } from "./claims-job";
 export type { ClaimsJobError, ClaimsJobInput, ClaimsJobResult, ProposedWithCheck } from "./claims-job";
+export { splitPdfText } from "./page-text";
 export { checkQuote, minQuoteLength, normalizeForQuote } from "./quote-check";
 export type { QuoteCheck } from "./quote-check";
 export { claudeArgs, runClaude } from "./run-claude";

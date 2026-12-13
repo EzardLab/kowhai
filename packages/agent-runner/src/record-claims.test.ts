@@ -1,16 +1,20 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, extname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractClaims, type CheckedClaim } from "./claims";
+import { splitPdfText } from "./page-text";
 
 const source = process.env["KOWHAI_RECORD_PAPER"];
 const out = process.env["KOWHAI_RECORD_OUT"];
 
-function readPages(dir: string): string[] {
-  return readdirSync(dir)
+function readPages(path: string): string[] {
+  if (statSync(path).isFile()) {
+    return splitPdfText(readFileSync(path, "utf8"));
+  }
+  return readdirSync(path)
     .filter((name) => /^page-\d+\.txt$/u.test(name))
     .sort()
-    .map((name) => readFileSync(join(dir, name), "utf8"));
+    .map((name) => readFileSync(join(path, name), "utf8"));
 }
 
 function report(title: string, claims: readonly CheckedClaim[]): string {
@@ -26,9 +30,10 @@ describe.skipIf(source === undefined || out === undefined)("record a real claude
     const dir = source ?? "";
     const target = out ?? "";
     const pages = readPages(dir);
+    const title = process.env["KOWHAI_RECORD_TITLE"] ?? basename(dir, extname(dir));
     const lines: string[] = [];
     const result = await extractClaims({
-      title: process.env["KOWHAI_RECORD_TITLE"] ?? basename(dir),
+      title,
       pages,
       timeoutMs: 15 * 60_000,
       onLine: (line) => {
@@ -39,7 +44,7 @@ describe.skipIf(source === undefined || out === undefined)("record a real claude
     writeFileSync(join(target, "stream.jsonl"), lines.map((line) => `${line}\n`).join(""));
     writeFileSync(join(target, "result.json"), JSON.stringify(result, null, 2));
     if (result.ok) {
-      writeFileSync(join(target, "report.md"), report(process.env["KOWHAI_RECORD_TITLE"] ?? basename(dir), result.claims));
+      writeFileSync(join(target, "report.md"), report(title, result.claims));
     }
     expect(result.ok).toBe(true);
   }, 16 * 60_000);

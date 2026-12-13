@@ -32,9 +32,9 @@ export function toProposedClaim(claim: CheckedClaim, pages: readonly string[]): 
       prefix: text.slice(Math.max(0, check.start - quoteContextLength), check.start),
       suffix: text.slice(check.end, check.end + quoteContextLength),
     };
-    return { text: claim.text, page: check.page - 1, quote };
+    return { text: claim.text, page: check.page - 1, quote, quoteCheck: check.kind };
   }
-  return { text: claim.text, page: Math.max(0, claim.page - 1), quote: { exact: claim.quote, prefix: "", suffix: "" } };
+  return { text: claim.text, page: Math.max(0, claim.page - 1), quote: { exact: claim.quote, prefix: "", suffix: "" }, quoteCheck: check.kind };
 }
 
 export function jobSummary(claims: readonly CheckedClaim[]): string {
