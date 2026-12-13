@@ -1,6 +1,6 @@
 # 0009 The library data model in core
 
-Date: 2026-12-13. Phase 1 #1, first pull request (core types and write functions). Wiring it into Electron main comes next and will be added here.
+Date: 2026-12-13. Phase 1 #1: core types and write functions, then the library in Electron main.
 
 ## Decision
 
@@ -31,6 +31,12 @@ Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `add
 - **Lists are sorted by time, then id.** Yjs map order can differ between devices; the sort makes every device show the same order.
 - **Annotations are people's only in v1.** Agent marks on the page come from claims (page and quote), so the "people only / with agent" switch in the plan does not need agent annotations.
 
+## The library in Electron main
+
+- `LibraryHost` (`apps/desktop/src/main/library-host.ts`) opens the core library on its document as `host.library`, with the real clock and `randomUUID`. Code in main reads and writes through the core functions with it, for example `addPaper(host.library, host.owner().id, ...)`. The renderer still reaches the library only through the preload; each feature adds the calls it needs to `window.kowhai`.
+- `host.owner()` is the person the personal library belongs to: a member with the fixed id `owner`, added the first time it is asked for. Two computers of the same person both add it and end with one member after they sync. Renaming it to the Google account's name comes with sign-in on the real screens.
+- The local file `library.kowhai` is written and read with `encodeDeviceFile` and `decodeDeviceFile` from `packages/sync`, the same code as the Drive device files, as the plan asked.
+
 ## Known edges
 
 - Two devices of the same person that review the same item differently while offline end with one review, the same on both after they sync. If one of them verified a found paper and the other rejected it, the paper stays in the library while the candidate may read as rejected. Two devices verifying the same found paper offline add it twice. Both need the same person to act twice on two offline computers; #2's duplicate check by DOI and arXiv id will catch the second case.
@@ -42,4 +48,5 @@ Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `add
   - Property test, 300 runs: three devices, up to 120 random writes of every kind (members, papers and their removal, annotations with edits, replies and removal, jobs, claims, found papers, verifying and rejecting) mixed with syncs between random pairs, then every device syncs with every other. Every device ends with the same members, papers, annotations as each member sees them, jobs, claims and found papers in the same order; every stored paper, job, claim and found paper reads back; every verified claim names a member. Removing the sort from `listClaims` on purpose makes it fail on the first run.
   - Property test, 200 runs: the same random writes without `verifyClaim` never produce a verified claim.
   - Type tests: pending and rejected items, and a hand-built object with `state: "verified"`, are not accepted as verified; review functions accept only pending items.
+  - `apps/desktop/src/main/library-host.test.ts`: papers and annotations written through core survive a restart and the saved file reads as a device file; two app profiles add a paper each, sync through a shared folder and both end with both papers and one owner.
   - Scenario tests for each write function, including refused input that writes nothing, a second review refused, a finished job that cannot add claims, private annotations, and a verified record without a verifier that is not read as verified.

@@ -1,7 +1,7 @@
 export const packageName = "@kowhai/sync";
 export { RemoteStoreError } from "./remote-store";
 export type { RemoteFile, RemoteStore } from "./remote-store";
-export { deviceFileName, deviceIdFromFileName, isValidDeviceId } from "./device-file";
+export { decodeDeviceFile, deviceFileName, deviceIdFromFileName, encodeDeviceFile, isValidDeviceId } from "./device-file";
 export { LibrarySync, syncOrigin } from "./library-sync";
 export type { LibrarySyncOptions, SkippedFile, SyncFailure, SyncReport, SyncResult } from "./library-sync";
 export { SyncScheduler, defaultSchedule } from "./sync-scheduler";
