@@ -145,7 +145,8 @@ const features = {
   "sync-folder": async ({ evidence }) => {
     const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
     const shared = join(root, "shared");
-    const offline = join(root, "offline");
+    const offlineA = join(root, "offline-a");
+    const offlineB = join(root, "offline-b");
     const dirA = join(root, "a");
     const dirB = join(root, "b");
     const opened = [];
@@ -166,10 +167,10 @@ const features = {
       const b = await open(dirB, shared);
       const bFirst = await syncAndRead(b.window);
       await close(b);
-      const aOff = await open(dirA, offline);
+      const aOff = await open(dirA, offlineA);
       await typeNote(aOff.window, "A: shared note");
       await close(aOff);
-      const bOff = await open(dirB, offline);
+      const bOff = await open(dirB, offlineB);
       await typeNote(bOff.window, "shared note :B");
       await close(bOff);
       const aOn = await open(dirA, shared);
@@ -179,6 +180,13 @@ const features = {
       const bMerged = await syncAndRead(bOn.window);
       const aMerged = await syncAndRead(aOn.window);
       const statusText = await aOn.window.getByTestId("sync-status").textContent();
+      await typeNote(aOn.window, "A: shared note :B, synced by itself");
+      const bAuto = await waitFor(
+        async () => (await bOn.window.getByTestId("test-note").inputValue()) === "A: shared note :B, synced by itself",
+      );
+      const scheduleText = await bOn.window.getByTestId("sync-schedule").textContent();
+      await bOn.window.getByTestId("auto-sync").uncheck();
+      const autoOff = (await bOn.window.evaluate(() => globalThis.kowhai.sync.overview())).autoSync === false;
       const shotA = await evidence.screenshot(aOn.window, "sync-folder-a.png");
       const shotB = await evidence.screenshot(bOn.window, "sync-folder-b.png");
       return {
@@ -188,6 +196,9 @@ const features = {
           { name: "B ends with both offline edits", pass: bMerged === "A: shared note :B", actual: bMerged },
           { name: "A ends with both offline edits", pass: aMerged === "A: shared note :B", actual: aMerged },
           { name: "the status line says it synced", pass: statusText?.startsWith("Synced.") === true, actual: statusText },
+          { name: "B gets A's next edit without pressing sync", pass: bAuto },
+          { name: "the screen says when it last synced", pass: scheduleText?.includes("上次同步") === true, actual: scheduleText },
+          { name: "automatic sync can be turned off", pass: autoOff },
         ],
         screenshots: [shotA, shotB],
       };
@@ -248,7 +259,7 @@ async function launchProfile(userDataDir, syncFolder) {
   const app = await electron.launch({
     args: [appDir, `--user-data-dir=${userDataDir}`],
     cwd: appDir,
-    env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder },
+    env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_SYNC_INTERVAL_MS: "1000" },
   });
   const window = await app.firstWindow();
   await window.getByTestId("nav-sync").click();
