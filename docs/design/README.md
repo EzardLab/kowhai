@@ -39,3 +39,22 @@ The window follows the system setting. Setting `data-theme="light"` or `data-the
 - a control border, focus ring or the agent's dashed border drops under 3:1.
 
 The gold `person` dot is under 3:1 on light surfaces, so it always sits next to a label or a name.
+
+## Adding a screen
+
+The app frame (top bar, side bar, routes) lives in `apps/desktop/src/renderer/App.tsx` and `renderer/shell/`. A new screen does not edit those files. It adds one file in its own folder, `apps/desktop/src/renderer/<folder>/view.tsx`, exporting `view`:
+
+```tsx
+import type { AppView } from "../shell/view-registry";
+import { ImportScreen } from "./ImportScreen";
+
+export const view: AppView = {
+  id: "import", // route #/import, side bar test id nav-import, screen test id view-import
+  label: "匯入", // side bar text and top bar crumb
+  section: "library", // "library" (under 書庫), "work" (under 工作) or "end" (bottom, above 同步)
+  order: 20, // position inside the section, smaller first
+  render: ({ navigate }) => <ImportScreen onDone={() => navigate("library")} />,
+};
+```
+
+The frame picks up every `view.tsx` at build time (`renderer/shell/views.ts`), adds the side bar item and the route, and refuses a duplicate or malformed id when the app starts. The view renders inside the main area, to the right of the side bar; use `screen-head`, `panel` and the components in `renderer/ui`. Built-in ids are `library`, `reader`, `sync` and `design`.
