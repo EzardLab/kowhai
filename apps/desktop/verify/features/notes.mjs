@@ -57,7 +57,15 @@ async function sync(window) {
 
 async function typeAtEnd(window, editor, text) {
   await editor.click();
-  await window.keyboard.press("ControlOrMeta+End");
+  await editor.evaluate((element) => {
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = element.ownerDocument.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await window.waitForTimeout(100);
   await window.keyboard.type(text);
 }
 

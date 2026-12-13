@@ -28,4 +28,4 @@ End state that proves it: seven passing checks and the screenshots above.
 
 - `KOWHAI_SAMPLE_LIBRARY` only adds papers when the library is empty. It goes away once #2 import can fill a test library.
 - The renderer writes notes into its own copy of the library; main accepts the update only if every change is inside a `note:` part (decision 0012). A test that writes anything else from the renderer will see the edit refused.
-- Ctrl+Home does not reliably reach the start of a ProseMirror note under xvfb; the driver types at the end.
+- Keyboard shortcuts to the start or end of a note differ by system (Cmd+End does nothing on macOS) and are unreliable under xvfb. The driver puts the cursor at the end of the note with the DOM selection and types there.
