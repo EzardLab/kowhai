@@ -20,6 +20,11 @@ const features = {
     const expectedVersion = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
     const versionText = await window.getByTestId("app-version").textContent({ timeout: 5_000 }).catch(() => null);
     const screenshot = await evidence.screenshot(window, "open-app.png");
+    const icon = await app.evaluate(({ app: electronApp, nativeImage }) => {
+      const image = nativeImage.createFromPath(`${electronApp.getAppPath()}/build/icon.png`);
+      return { size: image.getSize(), png: image.isEmpty() ? null : image.toPNG().toString("base64") };
+    });
+    const iconShot = icon.png === null ? null : await evidence.file("app-icon.png", Buffer.from(icon.png, "base64"));
     return {
       checks: [
         { name: "a window is visible", pass: visible },
@@ -27,8 +32,46 @@ const features = {
         { name: "window title is Kowhai", pass: title === "Kowhai", actual: title },
         { name: "platform shows the current platform", pass: platformText === process.platform, actual: platformText },
         { name: "version matches the app version", pass: versionText === expectedVersion, actual: versionText },
+        { name: "the app icon loads in Electron at 1024 px", pass: icon.size.width === 1024 && icon.size.height === 1024, actual: icon.size },
       ],
-      screenshots: [screenshot],
+      screenshots: iconShot === null ? [screenshot] : [screenshot, iconShot],
+    };
+  },
+  "read-pdf": async ({ window, evidence }) => {
+    await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+    const reader = window.frameLocator('[data-testid="reader-frame"]');
+    const viewer = reader.frameLocator('iframe[src*="viewer.html"]');
+    const line = viewer.locator(".textLayer span", { hasText: "People and agents read" }).first();
+    const shown = await line.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false);
+    const opened = await evidence.screenshot(window, "read-pdf-opened.png");
+    await reader.locator(".toolbar-button.highlight").click();
+    const box = await line.boundingBox();
+    if (box === null) {
+      throw new Error("The sample line has no position on screen");
+    }
+    const middle = box.y + box.height / 2;
+    await window.mouse.move(box.x + 1, middle);
+    await window.mouse.down();
+    await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+    await window.mouse.up();
+    const events = window.getByTestId("annotation-event");
+    const gotEvent = await events.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const eventText = gotEvent ? await events.first().textContent() : null;
+    const sidebarItems = await reader.locator("#annotations .annotation").count();
+    const drawn = await viewer.locator(".page canvas, .page svg").count();
+    const errors = await window.getByTestId("reader-error").count();
+    const highlightedShot = await evidence.screenshot(window, "read-pdf-highlighted.png");
+    return {
+      checks: [
+        { name: "the PDF text is visible inside zotero/reader", pass: shown },
+        { name: "the file name shows next to the picker", pass: (await window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf" },
+        { name: "one annotation event came back from the reader", pass: (await events.count()) === 1, actual: await events.count() },
+        { name: "the event is a highlight on page 1 quoting the dragged line", pass: eventText?.startsWith("highlight on page 1: People and agents read") === true, actual: eventText },
+        { name: "zotero/reader lists the highlight in its own sidebar", pass: sidebarItems === 1, actual: sidebarItems },
+        { name: "the page is drawn", pass: drawn > 0, actual: drawn },
+        { name: "no reader error is shown", pass: errors === 0, actual: errors },
+      ],
+      screenshots: [opened, highlightedShot],
     };
   },
 };
@@ -88,6 +131,11 @@ async function main() {
     screenshot: async (window, name) => {
       const path = join(outDir, name);
       await window.screenshot({ path });
+      return path;
+    },
+    file: async (name, bytes) => {
+      const path = join(outDir, name);
+      await writeFile(path, bytes);
       return path;
     },
   };

@@ -1,7 +1,12 @@
 import { join } from "node:path";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
 import { ipcChannels } from "../shared/bridge";
+import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
+
+function loadAppIcon(): Electron.NativeImage {
+  return nativeImage.createFromPath(appIconPath(app.getAppPath()));
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -9,6 +14,7 @@ function createWindow(): void {
     height: 800,
     show: false,
     title: "Kowhai",
+    icon: loadAppIcon(),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -32,7 +38,12 @@ function createWindow(): void {
 
 ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
-app.whenReady().then(createWindow).catch((error: unknown) => {
+app.whenReady().then(() => {
+  if (!app.isPackaged) {
+    app.dock?.setIcon(loadAppIcon());
+  }
+  createWindow();
+}).catch((error: unknown) => {
   console.error("Failed to start", error);
   app.exit(1);
 });
