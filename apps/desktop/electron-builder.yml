@@ -1,0 +1,41 @@
+appId: io.github.ezardshih.kowhai
+productName: Kowhai
+copyright: Copyright © 2026 Kowhai contributors
+directories:
+  app: dist/stage
+  output: dist/installers
+  buildResources: build
+files:
+  - out/**
+  - build/icon.png
+  - package.json
+  - "!node_modules{,/**}"
+npmRebuild: false
+publish: null
+artifactName: kowhai-${version}-${os}-${arch}.${ext}
+mac:
+  icon: build/icon.icns
+  category: public.app-category.productivity
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+dmg:
+  writeUpdateInfo: false
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: false
+linux:
+  icon: build/icons
+  category: Office
+  executableName: kowhai
+  target:
+    - target: AppImage
+      arch: [x64]
