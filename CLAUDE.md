@@ -9,6 +9,7 @@ Desktop paper library where people and AI agents read, annotate and review paper
 | `packages/core` | data types, Yjs structures, every write operation, annotation anchors. No files, network, clock or randomness | yjs, zod |
 | `packages/sync` | local and Google Drive change files: read, write, merge, compact | core |
 | `packages/agent-runner` | wraps `claude -p`, work folders, result parsing, quote checking | core |
+| `packages/importer` | Zotero export files (BibTeX, CSL JSON), DOI and arXiv lookups through doi.org, duplicate checks, adding imported papers through core | core, zod, yjs, citation-js |
 | `packages/reader-bridge` | wraps zotero/reader (built copy in `public/zotero-reader`, rebuilt by `scripts/build-zotero-reader.sh`). The only place AGPL code may live. Runs in the renderer, so no Node modules | core, zod |
 | `apps/desktop/src/main` | Electron main: windows, files, starting Claude Code, OAuth | all packages |
 | `apps/desktop/src/preload` | the `window.kowhai` bridge | electron, `shared` |
