@@ -9,6 +9,8 @@ test("opens the app window", async () => {
     .toBe(true);
   await expect(window.getByTestId("app-root")).toBeVisible();
   await expect(window.getByTestId("platform")).toHaveText(process.platform);
+  const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
+  await expect(window.getByTestId("app-version")).toHaveText(version);
   await window.screenshot({ path: test.info().outputPath("open-app.png") });
 
   await app.close();

@@ -4,4 +4,4 @@ One row per feature. A pull request that adds or moves a feature updates its row
 
 | Feature | Where on screen | `data-testid` | How to verify |
 |---|---|---|---|
-| Open the app | Main window on launch: title "Kowhai" and the current platform | `app-root`, `platform` | `pnpm verify --feature open-app` ([detail](../.claude/skills/verify-library/features/open-app.md)); `pnpm e2e` (`apps/desktop/e2e/open-app.spec.ts`) |
+| Open the app | Main window on launch: title "Kowhai", the current platform and the app version | `app-root`, `platform`, `app-version` | `pnpm verify --feature open-app` ([detail](../.claude/skills/verify-library/features/open-app.md)); `pnpm e2e` (`apps/desktop/e2e/open-app.spec.ts`) |

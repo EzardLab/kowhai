@@ -12,6 +12,7 @@ function createWindow(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      additionalArguments: [`--kowhai-version=${app.getVersion()}`],
     },
   });
   window.once("ready-to-show", () => {
