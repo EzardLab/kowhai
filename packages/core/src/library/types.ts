@@ -22,6 +22,7 @@ export type Job = z.infer<typeof jobSchema>;
 export type StoredReview = z.infer<typeof storedReviewSchema>;
 
 export type ReviewState = StoredReview["state"];
+export type QuoteCheck = NonNullable<z.infer<typeof claimFieldsSchema>["quoteCheck"]>;
 
 declare const verifiedByCore: unique symbol;
 
