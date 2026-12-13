@@ -1,0 +1,9 @@
+{
+  "url": "https://doi.org/10.5555/kowhai-server-error",
+  "accept": "application/vnd.citationstyles.csl+json",
+  "status": 503,
+  "contentType": "text/plain",
+  "body": "Service Unavailable",
+  "recordedAt": "2026-12-13",
+  "source": "hand-written"
+}

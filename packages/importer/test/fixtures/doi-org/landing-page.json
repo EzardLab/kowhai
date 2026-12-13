@@ -1,0 +1,9 @@
+{
+  "url": "https://doi.org/10.5555/kowhai-landing-page",
+  "accept": "application/vnd.citationstyles.csl+json",
+  "status": 200,
+  "contentType": "text/html; charset=utf-8",
+  "body": "<!DOCTYPE html>\n<html><head><title>A publisher landing page</title></head><body>No CSL JSON for this record.</body></html>\n",
+  "recordedAt": "2026-12-13",
+  "source": "hand-written"
+}
