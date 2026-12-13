@@ -1,0 +1,96 @@
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { LocalFolderStore } from "@kowhai/sync";
+import { describe, expect, it } from "vitest";
+import { LibraryHost } from "./library-host";
+
+async function tempDir(label: string): Promise<string> {
+  return mkdtemp(join(tmpdir(), `kowhai-host-${label}-`));
+}
+
+describe("LibraryHost", () => {
+  it("keeps one device id and the note across restarts", async () => {
+    const dataDir = await tempDir("restart");
+    const first = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
+    first.setNote("first line");
+    await first.close();
+    const second = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
+    expect(second.deviceId).toBe(first.deviceId);
+    expect(second.note).toBe("first line");
+    expect(second.status).toEqual({ mode: "off", state: "never", message: "", deviceId: first.deviceId });
+    await second.close();
+  });
+
+  it("saves after the delay without a close", async () => {
+    const dataDir = await tempDir("delay");
+    const host = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
+    host.setNote("saved");
+    await new Promise((done) => setTimeout(done, 50));
+    await host.flush();
+    const reopened = await LibraryHost.open({ dataDir, mode: "off", store: undefined });
+    expect(reopened.note).toBe("saved");
+    await host.close();
+    await reopened.close();
+  });
+
+  it("moves an unreadable library file aside and starts empty", async () => {
+    const dataDir = await tempDir("broken");
+    await writeFile(join(dataDir, "library.kowhai"), "not a library");
+    const host = await LibraryHost.open({ dataDir, mode: "off", store: undefined });
+    expect(host.note).toBe("");
+    expect((await readdir(dataDir)).some((name) => name.startsWith("library.kowhai.unreadable-"))).toBe(true);
+    await host.close();
+  });
+
+  it("replaces a bad device id file with a new id", async () => {
+    const dataDir = await tempDir("bad-id");
+    await writeFile(join(dataDir, "device-id"), "../escape\n");
+    const host = await LibraryHost.open({ dataDir, mode: "off", store: undefined });
+    expect(host.deviceId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await readFile(join(dataDir, "device-id"), "utf8")).trim()).toBe(host.deviceId);
+    await host.close();
+  });
+
+  it("merges two offline edits of the same note through a shared folder", async () => {
+    const folder = await tempDir("shared");
+    const a = await LibraryHost.open({ dataDir: await tempDir("a"), mode: "folder", store: new LocalFolderStore(folder) });
+    const b = await LibraryHost.open({ dataDir: await tempDir("b"), mode: "folder", store: new LocalFolderStore(folder) });
+    a.setNote("shared note");
+    expect((await a.syncNow()).state).toBe("ok");
+    const seenByB: string[] = [];
+    b.onNoteChanged((note) => seenByB.push(note));
+    await b.syncNow();
+    expect(b.note).toBe("shared note");
+    expect(seenByB).toEqual(["shared note"]);
+
+    a.setNote("A: shared note");
+    b.setNote("shared note :B");
+    await a.syncNow();
+    await b.syncNow();
+    await a.syncNow();
+    expect(a.note).toBe("A: shared note :B");
+    expect(b.note).toBe("A: shared note :B");
+    expect(b.status).toMatchObject({ mode: "folder", state: "ok" });
+    await a.close();
+    await b.close();
+  });
+
+  it("reports a failed sync and keeps the note", async () => {
+    const dataDir = await tempDir("fail");
+    const store = new LocalFolderStore(join(dataDir, "device-id", "cannot-be-a-folder"));
+    const host = await LibraryHost.open({ dataDir, mode: "folder", store });
+    host.setNote("kept");
+    const status = await host.syncNow();
+    expect(status.state).toBe("failed");
+    expect(status.message).not.toBe("");
+    expect(host.note).toBe("kept");
+    await host.close();
+  });
+
+  it("does nothing on sync when sync is off", async () => {
+    const host = await LibraryHost.open({ dataDir: await tempDir("off"), mode: "folder", store: undefined });
+    expect(await host.syncNow()).toMatchObject({ mode: "off", state: "never" });
+    await host.close();
+  });
+});

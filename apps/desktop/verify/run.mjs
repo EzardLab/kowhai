@@ -74,6 +74,60 @@ const features = {
       screenshots: [opened, highlightedShot],
     };
   },
+  "sync-folder": async ({ evidence }) => {
+    const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
+    const shared = join(root, "shared");
+    const offline = join(root, "offline");
+    const dirA = join(root, "a");
+    const dirB = join(root, "b");
+    const opened = [];
+    const open = async (dir, folder) => {
+      const profile = await launchProfile(dir, folder);
+      opened.push(profile.app);
+      return profile;
+    };
+    const close = async (profile) => {
+      await profile.app.close();
+      opened.splice(opened.indexOf(profile.app), 1);
+    };
+    try {
+      const a = await open(dirA, shared);
+      await typeNote(a.window, "shared note");
+      await syncAndRead(a.window);
+      await close(a);
+      const b = await open(dirB, shared);
+      const bFirst = await syncAndRead(b.window);
+      await close(b);
+      const aOff = await open(dirA, offline);
+      await typeNote(aOff.window, "A: shared note");
+      await close(aOff);
+      const bOff = await open(dirB, offline);
+      await typeNote(bOff.window, "shared note :B");
+      await close(bOff);
+      const aOn = await open(dirA, shared);
+      const aKept = await aOn.window.getByTestId("test-note").inputValue();
+      await syncAndRead(aOn.window);
+      const bOn = await open(dirB, shared);
+      const bMerged = await syncAndRead(bOn.window);
+      const aMerged = await syncAndRead(aOn.window);
+      const statusText = await aOn.window.getByTestId("sync-status").textContent();
+      const shotA = await evidence.screenshot(aOn.window, "sync-folder-a.png");
+      const shotB = await evidence.screenshot(bOn.window, "sync-folder-b.png");
+      return {
+        checks: [
+          { name: "B gets A's first note after one sync", pass: bFirst === "shared note", actual: bFirst },
+          { name: "A's offline edit survives a restart", pass: aKept === "A: shared note", actual: aKept },
+          { name: "B ends with both offline edits", pass: bMerged === "A: shared note :B", actual: bMerged },
+          { name: "A ends with both offline edits", pass: aMerged === "A: shared note :B", actual: aMerged },
+          { name: "the status line says it synced", pass: statusText?.startsWith("Synced.") === true, actual: statusText },
+        ],
+        screenshots: [shotA, shotB],
+      };
+    } finally {
+      await Promise.all(opened.map((app) => app.close().catch(() => app.process().kill())));
+      await rm(root, { recursive: true, force: true });
+    }
+  },
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -121,6 +175,32 @@ const features = {
     };
   },
 };
+
+async function launchProfile(userDataDir, syncFolder) {
+  const app = await electron.launch({
+    args: [appDir, `--user-data-dir=${userDataDir}`],
+    cwd: appDir,
+    env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder },
+  });
+  const window = await app.firstWindow();
+  await window.getByTestId("test-note").waitFor({ state: "visible", timeout: 15_000 });
+  await waitFor(() => window.getByTestId("test-note").isEnabled());
+  return { app, window };
+}
+
+async function typeNote(window, text) {
+  await window.getByTestId("test-note").fill(text);
+  const reached = await waitFor(async () => (await window.evaluate(() => globalThis.kowhai.library.getNote())) === text);
+  if (!reached) {
+    throw new Error(`Main never got the note ${JSON.stringify(text)}`);
+  }
+}
+
+async function syncAndRead(window) {
+  await window.getByTestId("sync-now").click();
+  await waitFor(async () => (await window.getByTestId("sync-status").getAttribute("data-state")) === "ok");
+  return window.getByTestId("test-note").inputValue();
+}
 
 async function waitFor(probe, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;

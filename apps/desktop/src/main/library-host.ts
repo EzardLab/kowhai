@@ -1,0 +1,193 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { replaceText } from "@kowhai/core";
+import { LibrarySync, isValidDeviceId, syncOrigin, type RemoteStore } from "@kowhai/sync";
+import * as Y from "yjs";
+import type { SyncMode, SyncStatus } from "../shared/bridge";
+
+const libraryFile = "library.kowhai";
+const deviceIdFile = "device-id";
+const magic = new Uint8Array([0x4b, 0x57, 0x59, 0x31]);
+const noteName = "test-note";
+
+export interface LibraryHostOptions {
+  readonly dataDir: string;
+  readonly mode: SyncMode;
+  readonly store: RemoteStore | undefined;
+  readonly saveDelayMs?: number;
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && Reflect.get(error, "code") === "ENOENT";
+}
+
+async function readOptional(path: string): Promise<Buffer | undefined> {
+  try {
+    return await readFile(path);
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function writeAtomically(path: string, bytes: Uint8Array | string): Promise<void> {
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  await writeFile(temporary, bytes);
+  await rename(temporary, path);
+}
+
+async function loadDeviceId(dataDir: string): Promise<string> {
+  const path = join(dataDir, deviceIdFile);
+  const saved = (await readOptional(path))?.toString("utf8").trim();
+  if (saved !== undefined && isValidDeviceId(saved)) {
+    return saved;
+  }
+  const created = randomUUID();
+  await writeAtomically(path, `${created}\n`);
+  return created;
+}
+
+function startsWithMagic(bytes: Uint8Array): boolean {
+  return bytes.length >= magic.length && magic.every((value, index) => bytes[index] === value);
+}
+
+async function loadDoc(dataDir: string): Promise<Y.Doc> {
+  const path = join(dataDir, libraryFile);
+  const doc = new Y.Doc();
+  const bytes = await readOptional(path);
+  if (bytes === undefined) {
+    return doc;
+  }
+  if (!startsWithMagic(bytes)) {
+    await rename(path, `${path}.unreadable-${String(Date.now())}`);
+    return doc;
+  }
+  try {
+    Y.applyUpdate(doc, bytes.subarray(magic.length), syncOrigin);
+  } catch {
+    await rename(path, `${path}.unreadable-${String(Date.now())}`);
+    return new Y.Doc();
+  }
+  return doc;
+}
+
+export class LibraryHost {
+  readonly deviceId: string;
+  readonly #dataDir: string;
+  readonly #doc: Y.Doc;
+  readonly #mode: SyncMode;
+  readonly #sync: LibrarySync | undefined;
+  readonly #saveDelayMs: number;
+  readonly #noteListeners = new Set<(note: string) => void>();
+  #saveTimer: ReturnType<typeof setTimeout> | undefined;
+  #saving: Promise<void> = Promise.resolve();
+  #status: SyncStatus;
+  #closed = false;
+
+  private constructor(options: LibraryHostOptions, deviceId: string, doc: Y.Doc) {
+    this.deviceId = deviceId;
+    this.#dataDir = options.dataDir;
+    this.#doc = doc;
+    this.#mode = options.mode;
+    this.#saveDelayMs = options.saveDelayMs ?? 500;
+    this.#sync = options.store === undefined ? undefined : new LibrarySync({ doc, deviceId, store: options.store });
+    this.#status = { mode: this.#sync === undefined ? "off" : options.mode, state: "never", message: "", deviceId };
+    doc.on("update", this.#onUpdate);
+  }
+
+  static async open(options: LibraryHostOptions): Promise<LibraryHost> {
+    await mkdir(options.dataDir, { recursive: true });
+    const deviceId = await loadDeviceId(options.dataDir);
+    const doc = await loadDoc(options.dataDir);
+    return new LibraryHost(options, deviceId, doc);
+  }
+
+  get status(): SyncStatus {
+    return this.#status;
+  }
+
+  get note(): string {
+    return this.#doc.getText(noteName).toJSON();
+  }
+
+  setNote(next: string): void {
+    replaceText(this.#doc.getText(noteName), next);
+  }
+
+  onNoteChanged(listener: (note: string) => void): () => void {
+    this.#noteListeners.add(listener);
+    return () => {
+      this.#noteListeners.delete(listener);
+    };
+  }
+
+  async syncNow(): Promise<SyncStatus> {
+    if (this.#sync === undefined || this.#closed) {
+      return this.#status;
+    }
+    this.#status = { ...this.#status, state: "syncing", message: "" };
+    const result = await this.#sync.sync();
+    this.#status = result.ok
+      ? {
+          mode: this.#mode,
+          state: "ok",
+          message: `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`,
+          deviceId: this.deviceId,
+        }
+      : { mode: this.#mode, state: "failed", message: result.message, deviceId: this.deviceId };
+    return this.#status;
+  }
+
+  async flush(): Promise<void> {
+    if (this.#saveTimer !== undefined) {
+      clearTimeout(this.#saveTimer);
+      this.#saveTimer = undefined;
+      this.#queueSave();
+    }
+    await this.#saving;
+  }
+
+  async close(): Promise<void> {
+    if (this.#closed) {
+      return;
+    }
+    await this.flush();
+    this.#closed = true;
+    this.#doc.off("update", this.#onUpdate);
+    this.#sync?.dispose();
+  }
+
+  readonly #onUpdate = (_update: Uint8Array, origin: unknown): void => {
+    if (origin === syncOrigin) {
+      const note = this.note;
+      for (const listener of this.#noteListeners) {
+        listener(note);
+      }
+    }
+    if (this.#saveTimer === undefined) {
+      this.#saveTimer = setTimeout(() => {
+        this.#saveTimer = undefined;
+        this.#queueSave();
+      }, this.#saveDelayMs);
+    }
+  };
+
+  #queueSave(): void {
+    this.#saving = this.#saving
+      .then(() => this.#save())
+      .catch((error: unknown) => {
+        console.error("Failed to save the library", error);
+      });
+  }
+
+  async #save(): Promise<void> {
+    const update = Y.encodeStateAsUpdate(this.#doc);
+    const bytes = new Uint8Array(magic.length + update.length);
+    bytes.set(magic, 0);
+    bytes.set(update, magic.length);
+    await writeAtomically(join(this.#dataDir, libraryFile), bytes);
+  }
+}
