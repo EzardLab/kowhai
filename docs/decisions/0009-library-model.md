@@ -12,7 +12,7 @@ The whole library is the one Yjs document that sync already moves between device
 | map `papers` | papers in the library | `id`, CSL JSON `csl` (needs `type` and `title`), optional `doi`, `arxivId`, `sha256`, `driveFileId`, `pageCount`, `addedBy`, `addedAt`, and `fromCandidate` when an agent found it |
 | map `annotations` | highlights, underlines and notes on a page | `id`, `paperId`, `kind`, `page`, `rects` (PDF points), optional `quote` (W3C TextQuoteSelector: `exact`, `prefix`, `suffix`), `color`, `comment`, `visibility` (`team` or `private`), `authorId`, times, `replies` |
 | map `jobs` | agent work | `id`, `kind` (`find-papers`, `extract-claims`, `summarize`), `paperIds`, optional `topic`, `requestedBy`, `startedAt`, and when it ends `finishedAt`, `outcome`, `model`, `claudeVersion`, `sessionId`, `summary` |
-| map `claims` | claims an agent pulled from a paper | `id`, `paperId`, `jobId`, `text`, `page`, `quote`, `proposedAt`, `review` |
+| map `claims` | claims an agent pulled from a paper | `id`, `paperId`, `jobId`, `text`, `page`, `quote`, optional `quoteCheck` (`matched`, `other-page`, `not-found`, `too-short`: the agent runner's quote check, for the review screen; older claims without it still read), `proposedAt`, `review` |
 | map `paperCandidates` | papers an agent found on a topic | `id`, `jobId`, `csl`, `doi` or `arxivId`, `reason`, `proposedAt`, `review` |
 | XML fragment `note:<paperId>` | the paper's note, for the Tiptap binding in #4 | rich text |
 
