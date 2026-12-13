@@ -5,6 +5,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Feature | Driver | Detail |
 |---|---|---|
 | Open the app | `open-app` | [open-app.md](open-app.md) |
+| App shell and navigation | `app-shell` | [app-shell.md](app-shell.md) |
 | Read a PDF and highlight it | `read-pdf` | [read-pdf.md](read-pdf.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
