@@ -2,6 +2,7 @@ export { claimsJsonSchema, maxClaims, parseClaimsOutput } from "./boundaries/cla
 export type { ClaimsParse, RawClaim } from "./boundaries/claims-output";
 export { checkClaims, claimsPrompt, claimsTools, extractClaims, pageFileName, writeWorkFolder } from "./claims";
 export type { CheckedClaim, ExtractClaimsError, ExtractClaimsOptions, ExtractClaimsResult } from "./claims";
+export { splitPdfText } from "./page-text";
 export { checkQuote, minQuoteLength, normalizeForQuote } from "./quote-check";
 export type { QuoteCheck } from "./quote-check";
 export { claudeArgs, runClaude } from "./run-claude";
