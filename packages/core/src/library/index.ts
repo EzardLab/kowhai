@@ -6,8 +6,8 @@ export { getClaim, isPendingClaim, listClaims, proposeClaims, rejectClaim, verif
 export type { ClaimEdit, ClaimFilter, ClaimProposal, ProposedClaim } from "./claims";
 export { finishJob, getJob, listJobs, startJob } from "./jobs";
 export type { JobEnd, NewJob } from "./jobs";
-export { addMember, getMember, listMembers } from "./members";
-export type { NewMember } from "./members";
+export { addMember, ensureMember, getMember, listMembers } from "./members";
+export type { KnownMember, NewMember } from "./members";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { openLibrary } from "./store";

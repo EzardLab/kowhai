@@ -19,6 +19,26 @@ export function addMember(library: Library, input: NewMember): Result<Member> {
   return ok(member);
 }
 
+export interface KnownMember extends NewMember {
+  readonly id: string;
+}
+
+export function ensureMember(library: Library, input: KnownMember): Result<Member> {
+  const existing = getMember(library, input.id);
+  if (existing !== undefined) {
+    return ok(existing);
+  }
+  const checked = check(memberSchema, { id: input.id, name: input.name, color: input.color, addedAt: library.now() });
+  if (!checked.ok) {
+    return checked;
+  }
+  const member = checked.value;
+  transact(library, () => {
+    insertEntry(library, "members", member.id, member);
+  });
+  return ok(member);
+}
+
 export function getMember(library: Library, id: string): Member | undefined {
   const parsed = memberSchema.safeParse(readEntry(library, "members", id));
   return parsed.success ? parsed.data : undefined;

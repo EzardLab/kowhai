@@ -16,7 +16,7 @@ The whole library is the one Yjs document that sync already moves between device
 | map `paperCandidates` | papers an agent found on a topic | `id`, `jobId`, `csl`, `doi` or `arxivId`, `reason`, `proposedAt`, `review` |
 | XML fragment `note:<paperId>` | the paper's note, for the Tiptap binding in #4 | rich text |
 
-Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `addMember`, `addPaper`, `setPaperFile`, `removePaper`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `replyToAnnotation`, `startJob`, `finishJob`, `proposeClaims`, `verifyClaim`, `rejectClaim`, `proposePapers`, `verifyPaperCandidate`, `rejectPaperCandidate`. Read functions: `listMembers`, `listPapers`, `listAnnotations` (private ones only for their author), `listJobs`, `listClaims`, `listPaperCandidates` and a `get` for each, plus `paperNote` for the editor binding.
+Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `addMember`, `ensureMember` (a member with a known id, such as the owner of a personal library; two devices adding it end with one), `addPaper`, `setPaperFile`, `removePaper`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `replyToAnnotation`, `startJob`, `finishJob`, `proposeClaims`, `verifyClaim`, `rejectClaim`, `proposePapers`, `verifyPaperCandidate`, `rejectPaperCandidate`. Read functions: `listMembers`, `listPapers`, `listAnnotations` (private ones only for their author), `listJobs`, `listClaims`, `listPaperCandidates` and a `get` for each, plus `paperNote` for the editor binding.
 
 ## Why each choice
 

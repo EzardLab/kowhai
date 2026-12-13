@@ -4,6 +4,7 @@ import {
   addAnnotation,
   addMember,
   addPaper,
+  ensureMember,
   finishJob,
   getClaim,
   getPaper,
@@ -60,6 +61,19 @@ describe("members and papers", () => {
     const { library, ezard, paperId } = seeded();
     expect(listMembers(library)).toEqual([ezard]);
     expect(getPaper(library, paperId)).toMatchObject({ csl, addedBy: ezard.id, addedAt: "2026-12-13T00:00:01.000Z" });
+  });
+
+  it("ensureMember adds a member with a known id once, and two devices that both add it agree", () => {
+    const a = testLibrary("a");
+    const b = testLibrary("b");
+    const owner = { id: "owner", name: "Ezard", color: "#F2B705" };
+    const first = value(ensureMember(a, owner));
+    expect(value(ensureMember(a, { ...owner, name: "Renamed" }))).toEqual(first);
+    value(ensureMember(b, owner));
+    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc));
+    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc));
+    expect(listMembers(a)).toHaveLength(1);
+    expect(listMembers(a)).toEqual(listMembers(b));
   });
 
   it("refuses a paper from someone who is not a member", () => {
