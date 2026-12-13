@@ -25,6 +25,12 @@ export interface LibraryBridge {
   readonly onNoteChanged: (listener: (note: string) => void) => () => void;
 }
 
+export interface LibraryDocBridge {
+  readonly state: () => Promise<Uint8Array>;
+  readonly applyNoteEdit: (update: Uint8Array) => Promise<boolean>;
+  readonly onUpdate: (listener: (update: Uint8Array) => void) => () => void;
+}
+
 export type GoogleSignInState = "unavailable" | "signed-out" | "signing-in" | "signed-in";
 
 export interface GoogleAccountStatus {
@@ -43,6 +49,7 @@ export interface KowhaiBridge {
   readonly version: string;
   readonly agent: AgentBridge;
   readonly library: LibraryBridge;
+  readonly libraryDoc: LibraryDocBridge;
   readonly google: GoogleBridge;
 }
 
@@ -51,6 +58,9 @@ export const ipcChannels = {
   libraryGetNote: "library:get-note",
   librarySetNote: "library:set-note",
   libraryNoteChanged: "library:note-changed",
+  libraryDocState: "library-doc:state",
+  libraryDocApplyNoteEdit: "library-doc:apply-note-edit",
+  libraryDocUpdate: "library-doc:update",
   syncNow: "sync:now",
   syncStatus: "sync:status",
   googleStatus: "google:status",

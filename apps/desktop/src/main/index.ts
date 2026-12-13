@@ -8,6 +8,8 @@ import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { LibraryHost } from "./library-host";
+import { LibraryMirror } from "./library-mirror";
+import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 
 const syncIntervalMs = 60_000;
 
@@ -94,6 +96,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     }
     host.setNote(note);
   });
+  serveLibraryDoc(host);
   ipcMain.handle(ipcChannels.syncNow, () => host.syncNow());
   ipcMain.handle(ipcChannels.syncStatus, () => host.status);
   host.onNoteChanged((note) => {
@@ -124,6 +127,20 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
       .finally(() => {
         app.quit();
       });
+  });
+}
+
+function serveLibraryDoc(host: LibraryHost): void {
+  if (process.env[sampleLibraryEnv] === "1") {
+    addSampleLibrary(host.library, host.owner());
+  }
+  const mirror = new LibraryMirror(host.library.doc);
+  ipcMain.handle(ipcChannels.libraryDocState, () => mirror.state());
+  ipcMain.handle(ipcChannels.libraryDocApplyNoteEdit, (_event, update: unknown) => mirror.applyNoteEdit(update));
+  mirror.onUpdate((update) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send(ipcChannels.libraryDocUpdate, update);
+    }
   });
 }
 
