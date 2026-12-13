@@ -3,7 +3,20 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  font-family: system-ui, sans-serif;
+}
+
+body {
+  background: var(--surface-page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 main {
@@ -14,13 +27,27 @@ main {
 
 header {
   display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0 1rem;
+  align-items: center;
+  gap: var(--space-3);
+  height: 44px;
+  padding: 0 var(--space-4);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
 }
 
 header h1 {
-  font-size: 1.25rem;
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+header p {
+  margin: 0 0 0 auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .reader-pane {
@@ -32,10 +59,47 @@ header h1 {
 
 .reader-bar {
   display: flex;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid #ddd;
-  border-bottom: 1px solid #ddd;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  background: var(--surface-page);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.reader-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.reader-bar input[type="file"] {
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+.reader-bar input[type="file"]::file-selector-button {
+  height: var(--control-sm);
+  margin-right: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reader-bar [role="alert"] {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
 }
 
 .reader-body {
@@ -47,17 +111,36 @@ header h1 {
 .reader-body iframe {
   flex: 1;
   border: 0;
+  background: var(--surface-sunken);
 }
 
 .reader-body aside {
-  width: 260px;
+  width: var(--panel-width);
   overflow: auto;
-  padding: 0 1rem;
-  border-left: 1px solid #ddd;
+  padding: 0 var(--space-4);
+  background: var(--surface-raised);
+  border-left: 1px solid var(--line);
 }
 
 .reader-body aside h2 {
-  font-size: 1rem;
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.reader-body aside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-body aside li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
 }
 
 .sync-panel {
