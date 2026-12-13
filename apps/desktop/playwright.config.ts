@@ -5,6 +5,7 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   timeout: 60_000,
   retries: 0,
+  workers: 1,
   reporter: [["list"]],
   outputDir: "test-results",
   use: {
