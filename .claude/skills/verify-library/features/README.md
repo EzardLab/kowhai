@@ -1,0 +1,7 @@
+# Feature map index
+
+The index of features is `docs/feature-map.md` at the repo root, one row per feature with its `data-testid`. This folder holds one detail file per row, named after the feature's driver in `apps/desktop/verify/run.mjs`.
+
+| Feature | Driver | Detail |
+|---|---|---|
+| Open the app | `open-app` | [open-app.md](open-app.md) |
