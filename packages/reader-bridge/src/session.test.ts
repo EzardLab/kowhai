@@ -169,8 +169,15 @@ describe("createAnnotationSession", () => {
       fc.record({ type: fc.constant("delete" as const), reader: fc.constantFrom("R1", "R2", "R3") }),
     );
     await fc.assert(
-      fc.asyncProperty(fc.array(event, { maxLength: 30 }), fc.boolean(), async (events, awaitEach) => {
-        const { store, rows } = fakeStore(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      fc.asyncProperty(fc.array(event, { maxLength: 30 }), fc.boolean(), fc.array(fc.nat(4), { minLength: 1, maxLength: 20 }), async (events, awaitEach, waits) => {
+        let call = 0;
+        const { store, rows } = fakeStore(async () => {
+          const hops = waits[call % waits.length] ?? 0;
+          call += 1;
+          for (let hop = 0; hop < hops; hop += 1) {
+            await Promise.resolve();
+          }
+        });
         const { session, seen } = open(store);
         const shown = new Map<string, ReaderAnnotation>();
         const running: Promise<void>[] = [];
