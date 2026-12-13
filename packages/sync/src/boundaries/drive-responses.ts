@@ -1,0 +1,42 @@
+import { parseJson, type ParseResult } from "@kowhai/core";
+import { z } from "zod";
+
+const driveFile = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  version: z.string().min(1),
+});
+
+const driveFolder = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+});
+
+const fileList = z.object({
+  files: z.array(driveFile),
+  nextPageToken: z.string().optional(),
+});
+
+const folderList = z.object({
+  files: z.array(driveFolder),
+});
+
+export type DriveFile = z.output<typeof driveFile>;
+export type DriveFileList = z.output<typeof fileList>;
+export type DriveFolder = z.output<typeof driveFolder>;
+
+export function parseDriveFile(text: string): ParseResult<DriveFile> {
+  return parseJson(driveFile, text);
+}
+
+export function parseDriveFileList(text: string): ParseResult<DriveFileList> {
+  return parseJson(fileList, text);
+}
+
+export function parseDriveFolder(text: string): ParseResult<DriveFolder> {
+  return parseJson(driveFolder, text);
+}
+
+export function parseDriveFolderList(text: string): ParseResult<{ readonly files: readonly DriveFolder[] }> {
+  return parseJson(folderList, text);
+}
