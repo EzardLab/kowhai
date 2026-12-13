@@ -1,0 +1,14 @@
+{
+  "startedAt": "2026-12-13T06:55:04.708Z",
+  "platform": "linux",
+  "outDir": "/home/claude/kowhai/verify-artifacts/2026-12-13T06-55-04Z",
+  "doctor": {
+    "pid": 2082,
+    "electron": "45.7.0",
+    "userData": "/tmp/kowhai-verify-iXMY2o",
+    "isolated": true
+  },
+  "features": [],
+  "passed": true,
+  "finishedAt": "2026-12-13T06:55:04.947Z"
+}

@@ -1,0 +1,42 @@
+{
+  "startedAt": "2026-12-13T07:06:05.967Z",
+  "platform": "linux",
+  "outDir": "/home/claude/kowhai/verify-artifacts/2026-12-13T07-06-05Z",
+  "doctor": {
+    "pid": 6325,
+    "electron": "45.7.0",
+    "userData": "/tmp/kowhai-verify-dqwBS9",
+    "isolated": true
+  },
+  "features": [
+    {
+      "name": "open-app",
+      "checks": [
+        {
+          "name": "a window is visible",
+          "pass": true
+        },
+        {
+          "name": "app-root is visible",
+          "pass": true
+        },
+        {
+          "name": "window title is Kowhai",
+          "pass": true,
+          "actual": "Kowhai"
+        },
+        {
+          "name": "platform shows the current platform",
+          "pass": true,
+          "actual": "linux"
+        }
+      ],
+      "screenshots": [
+        "/home/claude/kowhai/verify-artifacts/2026-12-13T07-06-05Z/open-app.png"
+      ],
+      "pass": true
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-12-13T07:06:06.531Z"
+}

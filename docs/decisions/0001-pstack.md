@@ -21,7 +21,7 @@ Install the official Claude Code version of pstack (Lauren Tan, MIT) for this pr
 
 Use: `poteto-mode` for features, bugs and refactors; `create-verification-skill` and `maintain-verification-skill`; `tdd`, `no-comments`, `typescript-best-practices`, `how`, `why`.
 
-Skip: `arena`, `swarm`, Orchestrate, the shipping and autopilot playbooks (they merge PRs and force-push), babysit, worktree-cleanup, `statechart`, and anything that needs cursor-team-kit. Community ports are not installed.
+Skip: `arena`, `swarm`, Orchestrate, the shipping and autopilot playbooks (they merge PRs on their own rules and force-push; our merge rule is in CLAUDE.md), babysit, worktree-cleanup, `statechart`, and anything that needs cursor-team-kit. Community ports are not installed.
 
 `setup-pstack` is not run, because it writes `~/.claude/rules/pstack-models.md`, a user-level rule. Without it the skill defaults apply: Opus at xhigh for code and judgment, Fable and Opus at high for review panels.
 
