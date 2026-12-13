@@ -9,6 +9,7 @@ Desktop paper library where people and AI agents read, annotate and review paper
 | `packages/core` | data types, Yjs structures, every write operation, annotation anchors. No files, network, clock or randomness | yjs, zod |
 | `packages/sync` | local and Google Drive change files: read, write, merge, compact | core |
 | `packages/agent-runner` | wraps `claude -p`, work folders, result parsing, quote checking | core |
+| `packages/importer` | Zotero export files (BibTeX, CSL JSON), DOI and arXiv lookups through doi.org, duplicate checks, adding imported papers through core | core, zod, yjs, citation-js |
 | `packages/reader-bridge` | wraps zotero/reader (built copy in `public/zotero-reader`, rebuilt by `scripts/build-zotero-reader.sh`). The only place AGPL code may live. Runs in the renderer, so no Node modules | core, zod |
 | `apps/desktop/src/main` | Electron main: windows, files, starting Claude Code, OAuth | all packages |
 | `apps/desktop/src/preload` | the `window.kowhai` bridge | electron, `shared` |
@@ -35,6 +36,15 @@ Desktop paper library where people and AI agents read, annotate and review paper
 5. Open a small pull request with one purpose. Attach the evidence: test output and screenshots.
 6. Ezard reviews the evidence and the types and interfaces, not every line.
 7. Every correction becomes a lint rule, test or type. Use the `correction-to-rule` skill.
+
+## Parallel work
+
+Up to ten lanes may run at once, each on its own branch. Open a lane only where what it needs has merged and it will not fight another lane over the same files or keep everyone merging `main`. The current lanes and their order are in `docs/decisions/0008-phase-1-order.md`.
+
+- Only the data model lane (phase 1 #1) changes `packages/core`. It lands each core change as a small pull request of its own, before the work that uses it. Another lane that needs a core change gets it through that lane, and merges `main` once it lands.
+- The app shell lane owns the renderer frame (window layout, navigation) and gives a way to register views. Other lanes add their screens as registered views and do not edit the frame.
+- Every other lane works in its own package or folder. In shared files (`docs/feature-map.md`, `docs/rules.md`, the verify harness) a lane adds only its own rows and drivers.
+- Keep pull requests small and merge often.
 
 ## pstack
 
