@@ -17,6 +17,7 @@ Desktop paper library where people and AI agents read, annotate and review paper
 | `tools/library-cli` | CLI for agents and tests: import, query, verify | all packages |
 | `docs/feature-map.md` | every feature: where it is on screen, its `data-testid`, how to verify it |
 | `docs/rules.md` | every enforced rule and where it is enforced |
+| `docs/decisions/` | decisions with their reasons, one file each |
 
 ## Commands
 
@@ -34,5 +35,15 @@ Desktop paper library where people and AI agents read, annotate and review paper
 5. Open a small pull request with one purpose. Attach the evidence: test output and screenshots.
 6. Ezard reviews the evidence and the types and interfaces, not every line.
 7. Every correction becomes a lint rule, test or type. Use the `correction-to-rule` skill.
+
+## pstack
+
+pstack is installed for this project only, pinned to one reviewed commit in `.claude/settings.json` (see `docs/decisions/0001-pstack.md`). Commands take the `pstack:` prefix.
+
+- New features, bugs and refactors: `/pstack:poteto-mode`. Copy edits and style tweaks: just do them.
+- Use `tdd`, `no-comments`, `typescript-best-practices`, `how` and `why` as needed.
+- Do not use `arena`, `swarm`, Orchestrate, the shipping, autopilot, babysit or worktree-cleanup playbooks, or `statechart`.
+- Do not run `/pstack:setup-pstack`: it writes a user-level rule that changes every project. The skill defaults apply.
+- Agents never merge a pull request, enable auto-merge or force-push a shared branch. Ezard merges.
 
 Never put keys or tokens in the repo. They go in GitHub Actions secrets. Never weaken a check to get a green build.
