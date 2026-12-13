@@ -1,0 +1,105 @@
+name: Update open PRs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-prs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: update open PRs with ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BASE: ${{ github.ref_name }}
+      BASE_SHA: ${{ github.sha }}
+    steps:
+      - name: Merge the base branch into every open PR that is behind, then re-run CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker='<!-- update-prs -->'
+
+          note() {
+            local pr="$1" body="$2" id
+            id=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" \
+              --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$marker
+          $body" > /dev/null
+            else
+              gh api -X POST "repos/$REPO/issues/$pr/comments" -f body="$marker
+          $body" > /dev/null
+            fi
+          }
+
+          clear_note() {
+            local pr="$1" id
+            id=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" \
+              --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+            if [ -n "$id" ]; then
+              gh api -X DELETE "repos/$REPO/issues/comments/$id" > /dev/null
+            fi
+          }
+
+          gh api "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" \
+            --jq ".[] | select(.draft | not) | select(.head.repo.full_name == \"$REPO\") | [.number, .head.ref, .head.sha] | @tsv" \
+          | while IFS=$'\t' read -r pr branch sha; do
+            if ! behind=$(gh api "repos/$REPO/compare/$BASE_SHA...$sha" --jq .behind_by); then
+              echo "::warning::#$pr ($branch) could not be compared with $BASE"
+              continue
+            fi
+            if [ "$behind" = "0" ]; then
+              echo "#$pr ($branch) is up to date"
+              clear_note "$pr"
+              continue
+            fi
+
+            mergeable=$(gh api "repos/$REPO/pulls/$pr" --jq '.mergeable')
+            if [ "$mergeable" = "false" ]; then
+              echo "::warning::#$pr ($branch) conflicts with $BASE, not updated"
+              note "$pr" "This branch conflicts with \`$BASE\` at ${BASE_SHA:0:7} and was not updated automatically. Merge \`$BASE\` into it, resolve the conflicts and push; CI then runs again."
+              continue
+            fi
+
+            if ! out=$(gh api -X PUT "repos/$REPO/pulls/$pr/update-branch" -f expected_head_sha="$sha" 2>&1); then
+              echo "::warning::#$pr ($branch) not updated: $out"
+              if grep -qi conflict <<<"$out"; then
+                note "$pr" "This branch conflicts with \`$BASE\` at ${BASE_SHA:0:7} and was not updated automatically. Merge \`$BASE\` into it, resolve the conflicts and push; CI then runs again."
+              else
+                note "$pr" "This branch is $behind commit(s) behind \`$BASE\` and could not be updated automatically (GitHub said: $out). Merge \`$BASE\` into it and push; CI then runs again."
+              fi
+              continue
+            fi
+
+            new=""
+            for _ in $(seq 1 30); do
+              new=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.sha')
+              [ "$new" != "$sha" ] && break
+              sleep 4
+            done
+            if [ "$new" = "$sha" ]; then
+              echo "::warning::#$pr ($branch) update was accepted but the branch did not move"
+              continue
+            fi
+
+            if ! gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$branch"; then
+              echo "::warning::#$pr ($branch) was updated but CI could not be started"
+              note "$pr" "This branch was updated with \`$BASE\` at ${BASE_SHA:0:7}, but CI could not be started automatically. Push any commit or re-run CI by hand."
+              continue
+            fi
+            clear_note "$pr"
+            echo "#$pr ($branch) merged $BASE ${BASE_SHA:0:7}: ${sha:0:7} -> ${new:0:7}, CI started"
+          done
