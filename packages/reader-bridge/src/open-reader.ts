@@ -1,15 +1,25 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
+import { readPageText } from "./boundaries/page-text";
 import { zoteroReaderWindow } from "./boundaries/reader-window";
+import { storedToReader, type StoredAnnotation } from "./convert";
+import { annotationsNeedingRelocation } from "./relocate";
+import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
 export const zoteroReaderPage = "./zotero-reader/reader.html";
 
 export interface OpenReaderRequest {
   readonly pdf: Uint8Array;
   readonly authorName: string;
-  readonly annotations: readonly ReaderAnnotation[];
+  readonly annotations: readonly unknown[];
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
+}
+
+export interface ReaderHandle {
+  readonly setAnnotations: (annotations: readonly unknown[]) => void;
+  readonly unsetAnnotations: (ids: readonly string[]) => void;
+  readonly pageText: (page: number) => Promise<string | undefined>;
 }
 
 const ignore = (): void => undefined;
@@ -44,9 +54,9 @@ function guard<T>(parse: (value: unknown) => T, deliver: (parsed: T) => void, on
   };
 }
 
-export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest): void {
+export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest): ReaderHandle {
   const target = zoteroReaderWindow(frame);
-  target.createReader({
+  const reader = target.createReader({
     ...Object.fromEntries(unusedCallbacks.map((name) => [name, ignore])),
     type: "pdf",
     data: { buf: request.pdf, url: frame.ownerDocument.location.href },
@@ -61,4 +71,69 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     onDeleteAnnotations: guard(parseAnnotationIds, request.onAnnotationsDeleted, request.onError),
     onConfirm: (title: string, text: string) => frame.ownerDocument.defaultView?.confirm(`${title}\n\n${text}`) ?? false,
   });
+  const texts = new Map<number, Promise<string | undefined>>();
+  return {
+    setAnnotations: (annotations) => {
+      reader.setAnnotations(annotations);
+    },
+    unsetAnnotations: (ids) => {
+      reader.unsetAnnotations(ids);
+    },
+    pageText: (page) => {
+      const known = texts.get(page);
+      if (known !== undefined) {
+        return known;
+      }
+      const reading = readPageText(frame, page).catch(() => undefined);
+      texts.set(page, reading);
+      return reading;
+    },
+  };
+}
+
+export interface OpenAnnotatedReaderRequest {
+  readonly pdf: Uint8Array;
+  readonly authorName: string;
+  readonly authorNameOf: (authorId: string) => string;
+  readonly stored: readonly StoredAnnotation[];
+  readonly store: AnnotationStore;
+  readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
+  readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
+  readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
+  readonly onError: (error: unknown) => void;
+}
+
+export interface AnnotatedReader {
+  readonly session: AnnotationSession;
+  readonly handle: ReaderHandle;
+}
+
+export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnotatedReaderRequest): AnnotatedReader {
+  const pending: { session: AnnotationSession | undefined } = { session: undefined };
+  const handle = openReader(frame, {
+    pdf: request.pdf,
+    authorName: request.authorName,
+    annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
+    onAnnotationsSaved: (annotations) => {
+      void pending.session?.saved(annotations);
+    },
+    onAnnotationsDeleted: (ids) => {
+      void pending.session?.deleted(ids);
+    },
+    onError: request.onError,
+  });
+  const session = createAnnotationSession({
+    store: request.store,
+    stored: request.stored,
+    pageText: handle.pageText,
+    onChange: request.onChange,
+    onUnsupported: (annotations) => {
+      handle.unsetAnnotations(annotations.map((annotation) => annotation.readerId));
+      request.onUnsupported(annotations);
+    },
+    onError: request.onError,
+  });
+  pending.session = session;
+  annotationsNeedingRelocation(request.stored, handle.pageText).then(request.onNeedsRelocation, request.onError);
+  return { session, handle };
 }
