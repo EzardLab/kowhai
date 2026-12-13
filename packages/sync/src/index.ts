@@ -7,3 +7,13 @@ export type { LibrarySyncOptions, SkippedFile, SyncFailure, SyncReport, SyncResu
 export { GoogleDriveStore, defaultDriveApiBase, driveFileScope } from "./google-drive-store";
 export type { AccessTokenProvider, GoogleDriveStoreOptions } from "./google-drive-store";
 export { LocalFolderStore } from "./local-folder-store";
+export {
+  GoogleSignInError,
+  GoogleTokenSource,
+  googleAuthorizeUrl,
+  googleRevokeUrl,
+  googleTokenUrl,
+  revokeGoogleToken,
+  signInWithGoogle,
+} from "./google-oauth";
+export type { GoogleOAuthClient, GoogleSignInErrorReason, GoogleTokenSourceOptions, GoogleTokens, SignInOptions } from "./google-oauth";

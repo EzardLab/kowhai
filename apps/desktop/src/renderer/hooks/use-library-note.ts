@@ -7,6 +7,7 @@ export interface LibraryNote {
   readonly error: string | null;
   readonly setNote: (note: string) => void;
   readonly syncNow: () => void;
+  readonly refreshStatus: () => void;
 }
 
 export function useLibraryNote(): LibraryNote {
@@ -53,5 +54,14 @@ export function useLibraryNote(): LibraryNote {
       });
   }, []);
 
-  return { note, status, error, setNote, syncNow };
+  const refreshStatus = useCallback(() => {
+    window.kowhai.library
+      .getSyncStatus()
+      .then(setStatus)
+      .catch((reason: unknown) => {
+        setError(String(reason));
+      });
+  }, []);
+
+  return { note, status, error, setNote, syncNow, refreshStatus };
 }

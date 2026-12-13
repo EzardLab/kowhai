@@ -78,8 +78,8 @@ export class LibraryHost {
   readonly deviceId: string;
   readonly #dataDir: string;
   readonly #doc: Y.Doc;
-  readonly #mode: SyncMode;
-  readonly #sync: LibrarySync | undefined;
+  #mode: SyncMode;
+  #sync: LibrarySync | undefined;
   readonly #saveDelayMs: number;
   readonly #noteListeners = new Set<(note: string) => void>();
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -122,6 +122,13 @@ export class LibraryHost {
     return () => {
       this.#noteListeners.delete(listener);
     };
+  }
+
+  useStore(mode: SyncMode, store: RemoteStore | undefined): void {
+    this.#sync?.dispose();
+    this.#sync = store === undefined || this.#closed ? undefined : new LibrarySync({ doc: this.#doc, deviceId: this.deviceId, store });
+    this.#mode = this.#sync === undefined ? "off" : mode;
+    this.#status = { mode: this.#mode, state: "never", message: "", deviceId: this.deviceId };
   }
 
   async syncNow(): Promise<SyncStatus> {

@@ -2,8 +2,10 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import {
   ipcChannels,
   isAgentSelfTestResult,
+  isGoogleAccountStatus,
   isSyncStatus,
   type AgentSelfTestResult,
+  type GoogleAccountStatus,
   type KowhaiBridge,
   type SyncStatus,
 } from "../shared/bridge";
@@ -22,6 +24,14 @@ async function invokeStatus(channel: string): Promise<SyncStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isSyncStatus(value)) {
     throw new Error("Main returned an unexpected sync status");
+  }
+  return value;
+}
+
+async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
+  const value: unknown = await ipcRenderer.invoke(channel);
+  if (!isGoogleAccountStatus(value)) {
+    throw new Error("Main returned an unexpected Google sign-in status");
   }
   return value;
 }
@@ -62,6 +72,11 @@ const bridge: KowhaiBridge = {
         ipcRenderer.off(ipcChannels.libraryNoteChanged, handler);
       };
     },
+  },
+  google: {
+    status: () => invokeGoogle(ipcChannels.googleStatus),
+    signIn: () => invokeGoogle(ipcChannels.googleSignIn),
+    signOut: () => invokeGoogle(ipcChannels.googleSignOut),
   },
 };
 

@@ -6,7 +6,7 @@ export interface AgentBridge {
   readonly selfTest: () => Promise<AgentSelfTestResult>;
 }
 
-export type SyncMode = "off" | "folder";
+export type SyncMode = "off" | "folder" | "drive";
 
 export type SyncState = "never" | "syncing" | "ok" | "failed";
 
@@ -25,11 +25,25 @@ export interface LibraryBridge {
   readonly onNoteChanged: (listener: (note: string) => void) => () => void;
 }
 
+export type GoogleSignInState = "unavailable" | "signed-out" | "signing-in" | "signed-in";
+
+export interface GoogleAccountStatus {
+  readonly state: GoogleSignInState;
+  readonly message: string;
+}
+
+export interface GoogleBridge {
+  readonly status: () => Promise<GoogleAccountStatus>;
+  readonly signIn: () => Promise<GoogleAccountStatus>;
+  readonly signOut: () => Promise<GoogleAccountStatus>;
+}
+
 export interface KowhaiBridge {
   readonly platform: string;
   readonly version: string;
   readonly agent: AgentBridge;
   readonly library: LibraryBridge;
+  readonly google: GoogleBridge;
 }
 
 export const ipcChannels = {
@@ -39,6 +53,9 @@ export const ipcChannels = {
   libraryNoteChanged: "library:note-changed",
   syncNow: "sync:now",
   syncStatus: "sync:status",
+  googleStatus: "google:status",
+  googleSignIn: "google:sign-in",
+  googleSignOut: "google:sign-out",
 } as const;
 
 function hasString(value: object, key: string): boolean {
@@ -56,7 +73,7 @@ export function isAgentSelfTestResult(value: unknown): value is AgentSelfTestRes
   return ok === false && hasString(value, "reason") && hasString(value, "message");
 }
 
-const syncModes: readonly unknown[] = ["off", "folder"];
+const syncModes: readonly unknown[] = ["off", "folder", "drive"];
 const syncStates: readonly unknown[] = ["never", "syncing", "ok", "failed"];
 
 export function isSyncStatus(value: unknown): value is SyncStatus {
@@ -69,4 +86,13 @@ export function isSyncStatus(value: unknown): value is SyncStatus {
     hasString(value, "message") &&
     hasString(value, "deviceId")
   );
+}
+
+const googleStates: readonly unknown[] = ["unavailable", "signed-out", "signing-in", "signed-in"];
+
+export function isGoogleAccountStatus(value: unknown): value is GoogleAccountStatus {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message");
 }

@@ -27,3 +27,4 @@ End state that proves it: both profiles show "A: shared note :B", the status sta
 
 - The driver ignores the app started by the harness and launches its own profiles, so the harness's isolated user data check says nothing about this feature.
 - Main saves half a second after an edit and again on quit. Closing with Playwright's `app.close()` goes through `before-quit`, so the save happens.
+- With `KOWHAI_SYNC_FOLDER` set, the Google sign-in row is hidden. Google sign-in itself has no verify driver: it needs a real account and a browser, so it is checked by unit tests and by the manual steps in `docs/decisions/0004-drive-sync.md`.
