@@ -104,6 +104,8 @@ export const storedReviewSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
+export const quoteChecks = ["matched", "other-page", "not-found", "too-short"] as const;
+
 export const claimFieldsSchema = z.object({
   id: idSchema,
   paperId: idSchema,
@@ -111,6 +113,7 @@ export const claimFieldsSchema = z.object({
   text: z.string().min(1),
   page: pageSchema,
   quote: textQuoteSchema,
+  quoteCheck: z.enum(quoteChecks).optional(),
   proposedAt: timestampSchema,
 });
 
