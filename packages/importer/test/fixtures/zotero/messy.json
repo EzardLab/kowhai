@@ -1,0 +1,6 @@
+[
+  { "id": "a", "type": "article-journal", "title": "  A title\n with a line break  ", "DOI": "doi:10.5555/KOWHAI.MESSY", "issued": { "date-parts": [["2021", "13x"]] } },
+  { "id": "b", "type": "journal-article", "author": [{ "family": "Untitled" }] },
+  { "id": "c", "type": "something-new", "title": "Unknown type", "ISSN": ["1234-5678", "8765-4321"], "author": [{ "given": "Only Given" }, "not a name"] },
+  "not an object"
+]
