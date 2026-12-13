@@ -1,0 +1,2 @@
+export { parseJson } from "./boundaries/parse-json";
+export type { ParseResult } from "./boundaries/parse-json";

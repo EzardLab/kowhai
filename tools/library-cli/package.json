@@ -1,0 +1,19 @@
+{
+  "name": "@kowhai/library-cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "library-cli": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node src/index.ts"
+  },
+  "dependencies": {
+    "@kowhai/agent-runner": "workspace:*",
+    "@kowhai/core": "workspace:*",
+    "@kowhai/reader-bridge": "workspace:*",
+    "@kowhai/sync": "workspace:*"
+  }
+}
