@@ -115,6 +115,31 @@ describe("createAnnotationSession", () => {
     expect(rows.get("core-1")?.color).toBe("#5fb236");
   });
 
+  it("changes colour and comment from the app's list and keeps the reader mapping", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session, seen } = open(store);
+    await session.saved([fromReader("R1")]);
+    expect(session.readerIdFor("core-1")).toBe("R1");
+    const updated = await session.edit("core-1", { color: "#5fb236", comment: "check" });
+    expect(updated).toMatchObject({ id: "core-1", color: "#5fb236", comment: "check" });
+    expect(rows.get("core-1")).toMatchObject({ color: "#5fb236" });
+    expect(seen.changes.at(-1)?.[0]?.color).toBe("#5fb236");
+    await session.saved([fromReader("R1", { color: "#5fb236", comment: "check" })]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "update"]);
+  });
+
+  it("removes from the app's list and ignores the reader's echo of the delete", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session, seen } = open(store);
+    await session.saved([fromReader("R1")]);
+    await session.discard("core-1");
+    await session.deleted(["R1"]);
+    expect(rows.size).toBe(0);
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove"]);
+    expect(seen.errors).toEqual([]);
+    expect(await session.edit("core-1", { color: "#5fb236" })).toBeUndefined();
+  });
+
   it("removes the stored annotation when the reader deletes it", async () => {
     const { store, rows } = fakeStore();
     const { session } = open(store);

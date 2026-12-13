@@ -1,7 +1,7 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { readPageText } from "./boundaries/page-text";
 import { zoteroReaderWindow } from "./boundaries/reader-window";
-import { storedToReader, type StoredAnnotation } from "./convert";
+import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
@@ -106,6 +106,8 @@ export interface OpenAnnotatedReaderRequest {
 export interface AnnotatedReader {
   readonly session: AnnotationSession;
   readonly handle: ReaderHandle;
+  readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
+  readonly remove: (storedId: string) => Promise<void>;
 }
 
 export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnotatedReaderRequest): AnnotatedReader {
@@ -135,5 +137,23 @@ export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnot
   });
   pending.session = session;
   annotationsNeedingRelocation(request.stored, handle.pageText).then(request.onNeedsRelocation, request.onError);
-  return { session, handle };
+  return {
+    session,
+    handle,
+    edit: async (storedId, change) => {
+      const readerId = session.readerIdFor(storedId);
+      const updated = await session.edit(storedId, change);
+      if (updated !== undefined && readerId !== undefined) {
+        handle.setAnnotations([{ ...storedToReader(updated, request.authorNameOf(updated.authorId)), id: readerId }]);
+      }
+      return updated;
+    },
+    remove: async (storedId) => {
+      const readerId = session.readerIdFor(storedId);
+      await session.discard(storedId);
+      if (readerId !== undefined) {
+        handle.unsetAnnotations([readerId]);
+      }
+    },
+  };
 }
