@@ -1,5 +1,7 @@
 import { join } from "node:path";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
+import { ipcChannels } from "../shared/bridge";
+import { runSelfTest } from "./agent-self-test";
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -27,6 +29,8 @@ function createWindow(): void {
     app.exit(1);
   });
 }
+
+ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
 app.whenReady().then(createWindow).catch((error: unknown) => {
   console.error("Failed to start", error);

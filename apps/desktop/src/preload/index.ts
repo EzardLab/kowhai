@@ -1,5 +1,5 @@
-import { contextBridge } from "electron";
-import type { KowhaiBridge } from "../shared/bridge";
+import { contextBridge, ipcRenderer } from "electron";
+import { ipcChannels, isAgentSelfTestResult, type AgentSelfTestResult, type KowhaiBridge } from "../shared/bridge";
 
 const versionFlag = "--kowhai-version=";
 
@@ -14,6 +14,15 @@ function readVersion(argv: readonly string[]): string {
 const bridge: KowhaiBridge = {
   platform: process.platform,
   version: readVersion(process.argv),
+  agent: {
+    selfTest: async (): Promise<AgentSelfTestResult> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.agentSelfTest);
+      if (!isAgentSelfTestResult(value)) {
+        throw new Error("Main returned an unexpected agent self-test result");
+      }
+      return value;
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld("kowhai", bridge);
