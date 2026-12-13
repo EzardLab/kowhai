@@ -17,6 +17,20 @@ export interface SyncStatus {
   readonly deviceId: string;
 }
 
+export interface SyncOverview {
+  readonly status: SyncStatus;
+  readonly autoSync: boolean;
+  readonly lastSyncedAt: number | null;
+  readonly nextSyncAt: number | null;
+  readonly failuresInARow: number;
+}
+
+export interface SyncBridge {
+  readonly overview: () => Promise<SyncOverview>;
+  readonly setAutoSync: (on: boolean) => Promise<SyncOverview>;
+  readonly onChanged: (listener: (overview: SyncOverview) => void) => () => void;
+}
+
 export interface LibraryChange {
   readonly origin: "local" | "sync";
   readonly parts: readonly string[];
@@ -72,6 +86,7 @@ export interface KowhaiBridge {
   readonly agent: AgentBridge;
   readonly library: LibraryBridge;
   readonly google: GoogleBridge;
+  readonly sync: SyncBridge;
 }
 
 export const ipcChannels = {
@@ -83,6 +98,9 @@ export const ipcChannels = {
   libraryListPapers: "library:list-papers",
   syncNow: "sync:now",
   syncStatus: "sync:status",
+  syncOverview: "sync:overview",
+  syncSetAuto: "sync:set-auto",
+  syncChanged: "sync:changed",
   googleStatus: "google:status",
   googleSignIn: "google:sign-in",
   googleSignOut: "google:sign-out",
@@ -176,5 +194,25 @@ export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersS
     annotations.every((each) => isObject(each) && hasString(each, "paperId")) &&
     Array.isArray(claims) &&
     claims.every((each) => isObject(each) && hasString(each, "paperId") && claimStates.includes(Reflect.get(each, "state")))
+  );
+}
+
+function isTimeOrNull(value: unknown): boolean {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+export function isSyncOverview(value: unknown): value is SyncOverview {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const failures: unknown = Reflect.get(value, "failuresInARow");
+  return (
+    isSyncStatus(Reflect.get(value, "status")) &&
+    typeof Reflect.get(value, "autoSync") === "boolean" &&
+    isTimeOrNull(Reflect.get(value, "lastSyncedAt")) &&
+    isTimeOrNull(Reflect.get(value, "nextSyncAt")) &&
+    typeof failures === "number" &&
+    Number.isInteger(failures) &&
+    failures >= 0
   );
 }

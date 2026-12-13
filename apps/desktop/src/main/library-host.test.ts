@@ -3,12 +3,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers } from "@kowhai/core";
 import { LocalFolderStore, decodeDeviceFile } from "@kowhai/sync";
-import { describe, expect, it } from "vitest";
-import type { LibraryChange } from "../shared/bridge";
+import { describe, expect, it, vi } from "vitest";
+import type { LibraryChange, SyncOverview } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
 
 async function tempDir(label: string): Promise<string> {
   return mkdtemp(join(tmpdir(), `kowhai-host-${label}-`));
+}
+
+const quick = { afterEditMs: 5, intervalMs: 40, firstRetryMs: 10, longestRetryMs: 1_000 } as const;
+
+async function autoHost(label: string, folder: string, autoSync: boolean): Promise<LibraryHost> {
+  return LibraryHost.open({
+    dataDir: await tempDir(label),
+    mode: "folder",
+    store: new LocalFolderStore(folder),
+    saveDelayMs: 5,
+    autoSync,
+    schedule: quick,
+  });
 }
 
 describe("LibraryHost", () => {
@@ -145,5 +158,83 @@ describe("LibraryHost", () => {
     expect(seen).toEqual([{ origin: "sync", parts: ["members", "papers"] }]);
     await a.close();
     await b.close();
+  });
+
+  describe("background sync", () => {
+    it("syncs a local edit soon after it, and the other device picks it up on its own", async () => {
+      const folder = await tempDir("auto-shared");
+      const a = await autoHost("auto-a", folder, true);
+      const b = await autoHost("auto-b", folder, true);
+      a.setNote("written on A");
+      await vi.waitFor(() => {
+        expect(b.note).toBe("written on A");
+      });
+      expect(a.overview).toMatchObject({ autoSync: true, failuresInARow: 0 });
+      expect(a.overview.lastSyncedAt).not.toBeNull();
+      await a.close();
+      await b.close();
+    });
+
+    it("does not sync by itself when automatic sync is off, and starts when it is turned on", async () => {
+      const folder = await tempDir("manual-shared");
+      const a = await autoHost("manual-a", folder, false);
+      a.setNote("not yet");
+      await new Promise((done) => setTimeout(done, 80));
+      expect(await readdir(folder)).toEqual([]);
+      expect(a.overview).toMatchObject({ autoSync: false, nextSyncAt: null, lastSyncedAt: null });
+      const turnedOn = a.setAutoSync(true);
+      expect(turnedOn.autoSync).toBe(true);
+      await vi.waitFor(async () => {
+        expect(await readdir(folder)).toHaveLength(1);
+      });
+      a.setAutoSync(false);
+      expect(a.overview).toMatchObject({ autoSync: false, nextSyncAt: null });
+      await a.close();
+    });
+
+    it("tells listeners when a sync starts and ends", async () => {
+      const a = await autoHost("events", await tempDir("events-shared"), false);
+      const seen: SyncOverview[] = [];
+      a.onSyncChanged((overview) => {
+        seen.push(overview);
+      });
+      await a.syncNow();
+      expect(seen.map((overview) => overview.status.state)).toEqual(["syncing", "ok"]);
+      expect(seen.at(-1)?.status).toEqual(a.status);
+      await a.close();
+    });
+
+    it("retries a failed sync later and counts the failures", async () => {
+      const dataDir = await tempDir("retry");
+      const host = await LibraryHost.open({
+        dataDir,
+        mode: "folder",
+        store: new LocalFolderStore(join(dataDir, "device-id", "cannot-be-a-folder")),
+        autoSync: true,
+        schedule: quick,
+      });
+      await vi.waitFor(() => {
+        expect(host.overview.failuresInARow).toBeGreaterThanOrEqual(2);
+      });
+      expect(host.status.state === "failed" || host.status.state === "syncing").toBe(true);
+      host.networkBack();
+      await host.close();
+      expect(host.overview.nextSyncAt).toBeNull();
+    });
+
+    it("starts again with the new store after a store change", async () => {
+      const first = await tempDir("switch-first");
+      const second = await tempDir("switch-second");
+      const host = await autoHost("switch", first, true);
+      host.setNote("goes to the second folder");
+      host.useStore("folder", new LocalFolderStore(second));
+      expect(host.overview).toMatchObject({ lastSyncedAt: null, failuresInARow: 0 });
+      await vi.waitFor(async () => {
+        expect(await readdir(second)).toHaveLength(1);
+      });
+      host.useStore("off", undefined);
+      expect(host.overview).toMatchObject({ status: { mode: "off" }, nextSyncAt: null });
+      await host.close();
+    });
   });
 });

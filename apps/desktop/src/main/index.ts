@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { LocalFolderStore, googleAuthorizeUrl } from "@kowhai/sync";
-import { app, BrowserWindow, ipcMain, nativeImage, safeStorage, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
@@ -10,8 +10,7 @@ import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { LibraryHost } from "./library-host";
-
-const syncIntervalMs = 60_000;
+import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
   return nativeImage.createFromPath(appIconPath(app.getAppPath()));
@@ -63,6 +62,11 @@ async function openGoogleSignInPage(url: string): Promise<void> {
   await shell.openExternal(url);
 }
 
+function testSchedule(intervalMs: string | undefined): { readonly intervalMs?: number } {
+  const parsed = Number(intervalMs);
+  return Number.isInteger(parsed) && parsed > 0 ? { intervalMs: parsed } : {};
+}
+
 async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly account: GoogleAccount }> {
   const dataDir = app.getPath("userData");
   const folder = process.env["KOWHAI_SYNC_FOLDER"];
@@ -71,6 +75,8 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
     dataDir,
     mode: "folder",
     store: useFolder ? new LocalFolderStore(folder) : undefined,
+    autoSync: await loadAutoSync(dataDir),
+    schedule: useFolder ? testSchedule(process.env["KOWHAI_SYNC_INTERVAL_MS"]) : {},
   });
   const account = new GoogleAccount({
     client: useFolder ? undefined : builtGoogleOAuthClient(),
@@ -85,6 +91,31 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
   return { host, account };
 }
 
+function sendToWindows(channel: string, value: unknown): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(channel, value);
+  }
+}
+
+function serveSync(host: LibraryHost): void {
+  ipcMain.handle(ipcChannels.syncNow, () => host.syncNow());
+  ipcMain.handle(ipcChannels.syncStatus, () => host.status);
+  ipcMain.handle(ipcChannels.syncOverview, () => host.overview);
+  ipcMain.handle(ipcChannels.syncSetAuto, async (_event, on: unknown) => {
+    if (typeof on !== "boolean") {
+      throw new TypeError("Automatic sync must be on or off");
+    }
+    await saveAutoSync(app.getPath("userData"), on);
+    return host.setAutoSync(on);
+  });
+  host.onSyncChanged((overview) => {
+    sendToWindows(ipcChannels.syncChanged, overview);
+  });
+  powerMonitor.on("resume", () => {
+    host.networkBack();
+  });
+}
+
 function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
@@ -96,26 +127,11 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     }
     host.setNote(note);
   });
-  ipcMain.handle(ipcChannels.syncNow, () => host.syncNow());
-  ipcMain.handle(ipcChannels.syncStatus, () => host.status);
+  serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
-  broadcastLibraryChanges(host, (channel, change) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send(channel, change);
-    }
-  });
+  broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send(ipcChannels.libraryNoteChanged, note);
-    }
-  });
-  const timer = setInterval(() => {
-    if (host.status.mode !== "off" && host.status.state !== "syncing") {
-      void host.syncNow();
-    }
-  }, syncIntervalMs);
-  app.on("before-quit", () => {
-    clearInterval(timer);
+    sendToWindows(ipcChannels.libraryNoteChanged, note);
   });
   let closing = false;
   app.on("before-quit", (event) => {
