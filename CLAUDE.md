@@ -53,7 +53,7 @@ Ezard reviews and merges every pull request that touches any of these:
 - CI, lint or dependency-boundary rules
 - Electron main, preload, OAuth or secrets
 - new dependencies or licenses
-- `CLAUDE.md`, agent rules, skills or hooks
+- `CLAUDE.md`
 
 An agent may merge any other pull request itself once CI passes on macOS, Windows and Linux and the pull request carries verify output, then posts a one-line summary. Never enable auto-merge or force-push a shared branch.
 
