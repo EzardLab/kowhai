@@ -59,3 +59,25 @@ header h1 {
 .reader-body aside h2 {
   font-size: 1rem;
 }
+
+.sync-panel {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #ddd;
+}
+
+.sync-panel h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.sync-panel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}

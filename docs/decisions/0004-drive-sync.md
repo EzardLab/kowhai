@@ -49,4 +49,11 @@ A list returns up to 1,000 files per page, so a personal library with a handful 
 ## Not yet tested
 
 - Real Google Drive. Unchecked: that `drive.file` lets the same OAuth client see files it created on another computer (Google's documentation says access is per app; to be confirmed with two real computers), that `appProperties` queries behave like the fake, and Drive's request quotas.
-- Sign-in, token storage and running sync from the app: next pull requests.
+- Sign-in, token storage and Drive sync from the app: next pull request.
+
+## Running sync in the app
+
+- Electron main owns the library. `LibraryHost` keeps one Yjs document in the user data folder as `library.kowhai` (the same 4-byte header and full state as a device file), saves half a second after an edit and again on quit, and keeps a random device id in `device-id`. An unreadable library file is moved aside, not overwritten.
+- The renderer reaches it only through the preload: `window.kowhai.library` gets and sets a test note, syncs now, reads the status and hears about notes changed by a sync. Edits are sent as the smallest changed span, through `replaceText` in `packages/core`, so two devices editing different parts of the same note keep both edits.
+- Until sign-in exists, `KOWHAI_SYNC_FOLDER` points main at a folder through `LocalFolderStore`, which is how the e2e test and `pnpm verify --feature sync-folder` run two profiles against one library. Without it, sync is off. Main also syncs every 60 seconds while sync is on.
+- Tested: two app profiles with their own user data folders edit the same note while pointed at different folders (offline), restart, sync through the shared folder and both end with both edits; the note survives a restart; a failed sync keeps the note and shows the error.

@@ -6,14 +6,39 @@ export interface AgentBridge {
   readonly selfTest: () => Promise<AgentSelfTestResult>;
 }
 
+export type SyncMode = "off" | "folder";
+
+export type SyncState = "never" | "syncing" | "ok" | "failed";
+
+export interface SyncStatus {
+  readonly mode: SyncMode;
+  readonly state: SyncState;
+  readonly message: string;
+  readonly deviceId: string;
+}
+
+export interface LibraryBridge {
+  readonly getNote: () => Promise<string>;
+  readonly setNote: (note: string) => Promise<void>;
+  readonly syncNow: () => Promise<SyncStatus>;
+  readonly getSyncStatus: () => Promise<SyncStatus>;
+  readonly onNoteChanged: (listener: (note: string) => void) => () => void;
+}
+
 export interface KowhaiBridge {
   readonly platform: string;
   readonly version: string;
   readonly agent: AgentBridge;
+  readonly library: LibraryBridge;
 }
 
 export const ipcChannels = {
   agentSelfTest: "agent:self-test",
+  libraryGetNote: "library:get-note",
+  librarySetNote: "library:set-note",
+  libraryNoteChanged: "library:note-changed",
+  syncNow: "sync:now",
+  syncStatus: "sync:status",
 } as const;
 
 function hasString(value: object, key: string): boolean {
@@ -29,4 +54,19 @@ export function isAgentSelfTestResult(value: unknown): value is AgentSelfTestRes
     return hasString(value, "reply") && hasString(value, "claudePath");
   }
   return ok === false && hasString(value, "reason") && hasString(value, "message");
+}
+
+const syncModes: readonly unknown[] = ["off", "folder"];
+const syncStates: readonly unknown[] = ["never", "syncing", "ok", "failed"];
+
+export function isSyncStatus(value: unknown): value is SyncStatus {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    syncModes.includes(Reflect.get(value, "mode")) &&
+    syncStates.includes(Reflect.get(value, "state")) &&
+    hasString(value, "message") &&
+    hasString(value, "deviceId")
+  );
 }
