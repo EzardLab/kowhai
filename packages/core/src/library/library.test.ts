@@ -201,6 +201,13 @@ describe("agent claims", () => {
     expect(getClaim(library, claim.id)?.state).toBe("pending");
   });
 
+  it("keeps the quote check result, and reads claims stored without one", () => {
+    const { library, paperId, jobId } = withClaim();
+    const [checked] = value(proposeClaims(library, { jobId, paperId, claims: [{ text: "Checked", page: 1, quote, quoteCheck: "other-page" }] }));
+    expect(getClaim(library, checked?.id ?? "")).toMatchObject({ quoteCheck: "other-page" });
+    expect(listClaims(library).filter((claim) => claim.quoteCheck === undefined)).toHaveLength(1);
+  });
+
   it("a finished job cannot add claims", () => {
     const { library, paperId, jobId } = withClaim();
     value(finishJob(library, jobId, { outcome: "succeeded", model: "test-model" }));
