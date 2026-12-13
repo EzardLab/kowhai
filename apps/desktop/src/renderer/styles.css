@@ -434,6 +434,15 @@ input:focus-visible + .reader-pick {
   color: var(--ink-muted);
 }
 
+.sync-schedule {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sync-auto {
+  cursor: pointer;
+}
+
 .sync-error {
   margin: 0;
   padding: var(--space-2) var(--space-3);
