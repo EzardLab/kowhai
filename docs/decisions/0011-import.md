@@ -34,3 +34,7 @@ Every paper passes through `cleanCslItem`, which keeps only variables defined by
 ## What was tested
 
 `pnpm test` (`packages/importer/src/*.test.ts`): written forms of DOIs and arXiv ids (property tests: every form gives the same id back, arXiv ids survive the DOI round trip, every DOI in running text is found); CSL cleaning (property test: any JSON input gives a CSL item with a type and a title, or a refusal); both Zotero formats give the same 20 papers; a broken BibTeX entry is reported and the rest import; title and DOI round trips through BibTeX and CSL JSON (property tests); every doi.org answer, including network failure (property test: the lookup never throws); duplicates (property test: each paper is added once, whatever the order); and the 20 papers written into a core library, with a second import of the BibTeX copy adding nothing.
+
+## Checking an export by hand
+
+`pnpm --filter @kowhai/library-cli start import-check <full path to export.bib or .json>` reads a Zotero export without touching any library and prints how many papers it read, how many have a DOI or an arXiv id, how many repeat, and which entries it could not read. This is how Ezard's 20-paper export gets its first check.
