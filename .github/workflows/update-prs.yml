@@ -39,8 +39,8 @@ jobs:
           BASE_SHA=$(gh api "repos/$REPO/commits/$BASE" --jq .sha)
 
           release_held_ci() {
-            local pr="$1" sha="$2" branch="$3" line="" run="" status="" conclusion=""
-            for _ in $(seq 1 20); do
+            local pr="$1" sha="$2" branch="$3" tries="${4:-20}" line="" run="" status="" conclusion=""
+            for _ in $(seq 1 "$tries"); do
               line=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=20" \
                 --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")][0] // empty | "\(.id) \(.status) \(.conclusion)"' 2>/dev/null || true)
               read -r run status conclusion <<<"$line" || true
@@ -102,6 +102,11 @@ jobs:
             if [ "$behind" = "0" ]; then
               echo "#$pr ($branch) is up to date"
               clear_note "$pr"
+              held=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=20" \
+                --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")][0].conclusion // empty' 2>/dev/null || true)
+              if [ "$held" = "action_required" ]; then
+                release_held_ci "$pr" "$sha" "$branch" 1 || echo "::warning::#$pr: could not release its held CI run"
+              fi
               continue
             fi
 
