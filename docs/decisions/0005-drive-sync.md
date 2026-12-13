@@ -1,4 +1,4 @@
-# 0004 Sync the library through Google Drive, one file per device
+# 0005 Sync the library through Google Drive, one file per device
 
 Date: 2026-12-13. Phase 0.5, sync engine part. Google sign-in and the Electron main wiring come in later pull requests and will be added here.
 
