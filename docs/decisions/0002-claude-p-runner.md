@@ -37,7 +37,13 @@ Date: 2026-12-13. Phase 0.4, launch part.
 
 - A signed-in run with real output. The field name `structured_output` for `--json-schema` results is taken from the CLI build, not from a successful run.
 - The real CLI on macOS and Windows, a packaged app opened from Finder, and an npm `claude.cmd` install.
-- Calling `runClaude` from the Electron main process. That wiring (IPC, what the renderer may ask for) touches Electron main, so Ezard reviews it separately.
+
+## Wired into Electron main
+
+- The renderer can ask for exactly one thing: `window.kowhai.agent.selfTest()`, over the IPC channel `agent:self-test`. It cannot send a prompt, tools or a folder. Main runs `claude -p` with the fixed prompt `Reply with exactly: OK`, `--max-turns 1`, no tools, a 60 s timeout and a new empty temp folder as the working directory, which it removes afterwards.
+- The answer is a plain object, `{ ok: true, reply, claudePath }` or `{ ok: false, reason, message }`, where `reason` is the runner's error kind. Preload checks the shape before handing it to the page.
+- `KOWHAI_CLAUDE_PATH` in the environment overrides where claude is looked for. The e2e test uses it to point the app at the fake claude; a person can use it if their claude is somewhere unusual.
+- e2e (`apps/desktop/e2e/agent-self-test.spec.ts`, all three systems in CI): the real app calls the bridge and gets the fixed prompt and `--max-turns 1` echoed back by the fake claude, Claude's own error as `claude-error`, and a missing path as `not-installed`.
 
 ## Still to do in phase 0.4
 
