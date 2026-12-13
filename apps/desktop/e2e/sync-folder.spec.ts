@@ -25,6 +25,7 @@ async function launch(userDataDir: string, syncFolder: string, extraEnv: Record<
     env: { ...baseEnv(), KOWHAI_SYNC_FOLDER: syncFolder, ...extraEnv },
   });
   const window = await app.firstWindow();
+  await window.getByTestId("nav-sync").click();
   await expect(window.getByTestId("test-note")).toBeEnabled();
   return { app, window };
 }
@@ -97,7 +98,9 @@ test("sync is off without a sync folder", async () => {
     env: Object.fromEntries(Object.entries(baseEnv()).filter(([key]) => key !== "KOWHAI_SYNC_FOLDER")),
   });
   const window = await app.firstWindow();
-  await expect(window.getByTestId("sync-status")).toHaveText("Sync is off");
+  await expect(window.getByTestId("app-sync-status")).toHaveText("同步已關閉");
+  await window.getByTestId("nav-sync").click();
+  await expect(window.getByTestId("sync-status")).toHaveText("同步已關閉");
   await expect(window.getByTestId("sync-now")).toBeDisabled();
   await app.close();
 });
