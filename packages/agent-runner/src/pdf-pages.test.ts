@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPdfPages, joinPieces, type TextPiece } from "./pdf-pages";
+import { extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, type TextPiece } from "./pdf-pages";
 import { checkQuote } from "./quote-check";
 import { tinyPdf } from "./testing/tiny-pdf";
 
@@ -46,6 +46,20 @@ describe("extractPdfPages", () => {
     const copy = bytes.slice();
     await extractPdfPages(bytes);
     expect(bytes).toEqual(copy);
+  });
+});
+
+describe("extractPageTexts", () => {
+  it("returns the page texts", async () => {
+    const pages = await extractPageTexts(tinyPdf([[{ text: "only page", x: 72, y: 720 }]]));
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain("only page");
+  });
+
+  it("throws a failure that carries the reason", async () => {
+    const thrown = await extractPageTexts(new TextEncoder().encode("nope")).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(PdfPagesFailure);
+    expect(thrown).toMatchObject({ reason: { kind: "unreadable" } });
   });
 });
 

@@ -45,7 +45,7 @@ Then read `/tmp/paper-run/report.md` and spot-check a few claims against the PDF
 
 ## Page text from a PDF
 
-`extractPdfPages()` reads a PDF's text one page at a time with pdf.js (`pdfjs-dist`, Apache-2.0, the same library the reader uses inside `zotero/reader`), in Electron main or Node, without a worker or fonts. It keeps the line ends the PDF reports, starts a new line when the next piece of text sits lower, and puts a space between pieces on one line that sit apart. It refuses a PDF with a password and one over 2,000 pages, and never changes the bytes it is given. #2 import can use it for search text.
+`extractPdfPages()` reads a PDF's text one page at a time with pdf.js (`pdfjs-dist`, Apache-2.0, the same library the reader uses inside `zotero/reader`), in Electron main or Node, without a worker or fonts. It keeps the line ends the PDF reports, starts a new line when the next piece of text sits lower, and puts a space between pieces on one line that sit apart. It refuses a PDF with a password and one over 2,000 pages, and never changes the bytes it is given. `extractPageTexts()` is the same read for callers that want plain page texts and a thrown `PdfPagesFailure`; #2 import and #3 reading use it instead of their own PDF text code.
 
 ## Not yet done
 

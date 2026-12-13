@@ -5,7 +5,7 @@ export type { CheckedClaim, ExtractClaimsError, ExtractClaimsOptions, ExtractCla
 export { jobSummary, quoteContextLength, runClaimsJob, toProposedClaim } from "./claims-job";
 export type { ClaimsJobError, ClaimsJobInput, ClaimsJobResult, ProposedWithCheck } from "./claims-job";
 export { splitPdfText } from "./page-text";
-export { extractPdfPages, joinPieces, maxPdfPages } from "./pdf-pages";
+export { extractPageTexts, extractPdfPages, joinPieces, maxPdfPages, PdfPagesFailure } from "./pdf-pages";
 export type { PdfPagesError, PdfPagesResult, TextPiece } from "./pdf-pages";
 export { checkQuote, minQuoteLength, normalizeForQuote } from "./quote-check";
 export type { QuoteCheck } from "./quote-check";

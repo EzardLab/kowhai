@@ -104,3 +104,21 @@ export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): P
     await task.destroy();
   }
 }
+
+export class PdfPagesFailure extends Error {
+  readonly reason: PdfPagesError;
+
+  constructor(reason: PdfPagesError) {
+    super(reason.kind === "unreadable" ? `Could not read the PDF: ${reason.message}` : `Could not read the PDF: ${reason.kind}`);
+    this.name = "PdfPagesFailure";
+    this.reason = reason;
+  }
+}
+
+export async function extractPageTexts(bytes: Uint8Array): Promise<string[]> {
+  const result = await extractPdfPages(bytes);
+  if (!result.ok) {
+    throw new PdfPagesFailure(result.error);
+  }
+  return result.pages;
+}
