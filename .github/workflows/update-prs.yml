@@ -2,7 +2,7 @@ name: Update open PRs
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/update-prs-base]
   workflow_dispatch:
 
 permissions: {}
