@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      pr:
+        description: Only update this pull request number (empty updates all)
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -13,7 +18,7 @@ concurrency:
 
 jobs:
   update:
-    name: update open PRs with ${{ github.ref_name }}
+    name: update open PRs with ${{ github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -23,14 +28,44 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      BASE: ${{ github.ref_name }}
-      BASE_SHA: ${{ github.sha }}
+      BASE: ${{ github.event.repository.default_branch }}
+      ONLY_PR: ${{ inputs.pr }}
     steps:
       - name: Merge the base branch into every open PR that is behind, then re-run CI
         shell: bash
         run: |
           set -euo pipefail
           marker='<!-- update-prs -->'
+          BASE_SHA=$(gh api "repos/$REPO/commits/$BASE" --jq .sha)
+
+          release_held_ci() {
+            local pr="$1" sha="$2" branch="$3" line="" run="" status="" conclusion=""
+            for _ in $(seq 1 20); do
+              line=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=20" \
+                --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")][0] // empty | "\(.id) \(.status) \(.conclusion)"' 2>/dev/null || true)
+              read -r run status conclusion <<<"$line" || true
+              if [ "$conclusion" = "action_required" ] || [ "$status" = "in_progress" ]; then
+                break
+              fi
+              sleep 4
+            done
+            if [ "$conclusion" = "action_required" ]; then
+              if out=$(gh api -X POST "repos/$REPO/actions/runs/$run/approve" 2>&1); then
+                echo "#$pr: approved the held CI run $run"
+                return 0
+              fi
+              echo "#$pr: could not approve the held CI run $run: $out"
+              if out=$(gh api -X DELETE "repos/$REPO/actions/runs/$run" 2>&1); then
+                echo "#$pr: deleted the held CI run $run"
+              else
+                echo "::warning::#$pr: could not delete the held CI run $run: $out"
+              fi
+            elif [ "$status" = "in_progress" ]; then
+              echo "#$pr: CI run $run is already running on the new commit"
+              return 0
+            fi
+            gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$branch"
+          }
 
           note() {
             local pr="$1" body="$2" id
@@ -57,6 +92,9 @@ jobs:
           gh api "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" \
             --jq ".[] | select(.draft | not) | select(.head.repo.full_name == \"$REPO\") | [.number, .head.ref, .head.sha] | @tsv" \
           | while IFS=$'\t' read -r pr branch sha; do
+            if [ -n "$ONLY_PR" ] && [ "$pr" != "$ONLY_PR" ]; then
+              continue
+            fi
             if ! behind=$(gh api "repos/$REPO/compare/$BASE_SHA...$sha" --jq .behind_by); then
               echo "::warning::#$pr ($branch) could not be compared with $BASE"
               continue
@@ -95,7 +133,7 @@ jobs:
               continue
             fi
 
-            if ! gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$branch"; then
+            if ! release_held_ci "$pr" "$new" "$branch"; then
               echo "::warning::#$pr ($branch) was updated but CI could not be started"
               note "$pr" "This branch was updated with \`$BASE\` at ${BASE_SHA:0:7}, but CI could not be started automatically. Push any commit or re-run CI by hand."
               continue
