@@ -20,6 +20,11 @@ const features = {
     const expectedVersion = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
     const versionText = await window.getByTestId("app-version").textContent({ timeout: 5_000 }).catch(() => null);
     const screenshot = await evidence.screenshot(window, "open-app.png");
+    const icon = await app.evaluate(({ app: electronApp, nativeImage }) => {
+      const image = nativeImage.createFromPath(`${electronApp.getAppPath()}/build/icon.png`);
+      return { size: image.getSize(), png: image.isEmpty() ? null : image.toPNG().toString("base64") };
+    });
+    const iconShot = icon.png === null ? null : await evidence.file("app-icon.png", Buffer.from(icon.png, "base64"));
     return {
       checks: [
         { name: "a window is visible", pass: visible },
@@ -27,8 +32,9 @@ const features = {
         { name: "window title is Kowhai", pass: title === "Kowhai", actual: title },
         { name: "platform shows the current platform", pass: platformText === process.platform, actual: platformText },
         { name: "version matches the app version", pass: versionText === expectedVersion, actual: versionText },
+        { name: "the app icon loads in Electron at 1024 px", pass: icon.size.width === 1024 && icon.size.height === 1024, actual: icon.size },
       ],
-      screenshots: [screenshot],
+      screenshots: iconShot === null ? [screenshot] : [screenshot, iconShot],
     };
   },
   "read-pdf": async ({ window, evidence }) => {
@@ -197,6 +203,11 @@ async function main() {
     screenshot: async (window, name) => {
       const path = join(outDir, name);
       await window.screenshot({ path });
+      return path;
+    },
+    file: async (name, bytes) => {
+      const path = join(outDir, name);
+      await writeFile(path, bytes);
       return path;
     },
   };
