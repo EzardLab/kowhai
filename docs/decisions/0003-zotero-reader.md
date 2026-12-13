@@ -1,4 +1,4 @@
-# 0002 zotero/reader is the PDF reader (go, no PDF.js fallback needed)
+# 0003 zotero/reader is the PDF reader (go, no PDF.js fallback needed)
 
 Date: 2026-12-13. Ezard chose zotero/reader first, with plain PDF.js as the fallback if it could not be made to work. Phase 0.3 checked it.
 
