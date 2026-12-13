@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const mode = process.env["FAKE_CLAUDE_MODE"] ?? "success";
 const args = process.argv.slice(2);
@@ -65,6 +65,16 @@ if (mode === "success") {
   process.exitCode = 3;
 } else if (mode === "garbage") {
   process.stdout.write("this is not json\n");
+} else if (mode === "replay") {
+  const seen = process.env["FAKE_CLAUDE_SEEN_FILE"];
+  if (seen !== undefined) {
+    const pagesDir = "pages";
+    const pages = existsSync(pagesDir)
+      ? readdirSync(pagesDir).sort().map((name) => ({ name, text: readFileSync(`${pagesDir}/${name}`, "utf8") }))
+      : [];
+    writeFileSync(seen, JSON.stringify({ prompt, args, pages }));
+  }
+  process.stdout.write(readFileSync(process.env["FAKE_CLAUDE_REPLAY"] ?? "", "utf8"));
 } else if (mode === "no-result") {
   line({ type: "system", subtype: "init", session_id: sessionId });
 }
