@@ -1,2 +1,30 @@
 export { parseAnnotationIds, parseReaderAnnotations, readerAnnotationTypes, type ReaderAnnotation } from "./annotation";
-export { openReader, zoteroReaderPage, type OpenReaderRequest } from "./open-reader";
+export {
+  changeBetween,
+  keptKinds,
+  movedOnPage,
+  normalizeColor,
+  readerToDraft,
+  sortIndexFor,
+  storedToReader,
+  type AnnotationChange,
+  type AnnotationDraft,
+  type DraftResult,
+  type KeptKind,
+  type PlacedAnnotation,
+  type ReaderAnnotationInput,
+  type Rect,
+  type StoredAnnotation,
+} from "./convert";
+export {
+  openAnnotatedReader,
+  openReader,
+  zoteroReaderPage,
+  type AnnotatedReader,
+  type OpenAnnotatedReaderRequest,
+  type OpenReaderRequest,
+  type ReaderHandle,
+} from "./open-reader";
+export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
+export { annotationsNeedingRelocation } from "./relocate";
+export { createAnnotationSession, type AnnotationSession, type AnnotationSessionOptions, type AnnotationStore, type UnsupportedAnnotation } from "./session";
