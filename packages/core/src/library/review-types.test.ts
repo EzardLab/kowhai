@@ -1,0 +1,29 @@
+import { describe, expectTypeOf, it } from "vitest";
+import type { proposeClaims, rejectClaim, verifyClaim, verifyPaperCandidate } from "./index";
+import type { AnyClaim, Claim, PaperCandidate, Result } from "./types";
+
+describe("review state types", () => {
+  it("a pending or rejected claim is not a verified claim", () => {
+    expectTypeOf<Claim<"pending">>().not.toExtend<Claim<"verified">>();
+    expectTypeOf<Claim<"rejected">>().not.toExtend<Claim<"verified">>();
+    expectTypeOf<PaperCandidate<"pending">>().not.toExtend<PaperCandidate<"verified">>();
+  });
+
+  it("a plain object with state verified is not a verified claim", () => {
+    type Forged = Omit<Claim<"pending">, "state"> & { state: "verified"; verifiedBy: string; verifiedAt: string };
+    expectTypeOf<Forged>().not.toExtend<Claim<"verified">>();
+  });
+
+  it("agent output comes back pending, and only review functions return verified", () => {
+    expectTypeOf<ReturnType<typeof proposeClaims>>().toEqualTypeOf<Result<Claim<"pending">[]>>();
+    expectTypeOf<ReturnType<typeof verifyClaim>>().toEqualTypeOf<Result<Claim<"verified">>>();
+    expectTypeOf<ReturnType<typeof rejectClaim>>().toEqualTypeOf<Result<Claim<"rejected">>>();
+  });
+
+  it("review functions accept only pending items", () => {
+    expectTypeOf<Claim<"verified">>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
+    expectTypeOf<Claim<"rejected">>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
+    expectTypeOf<AnyClaim>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
+    expectTypeOf<PaperCandidate<"verified">>().not.toExtend<Parameters<typeof verifyPaperCandidate>[1]>();
+  });
+});

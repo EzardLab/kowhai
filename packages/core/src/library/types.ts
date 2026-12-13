@@ -1,0 +1,56 @@
+import type { z } from "zod";
+import type {
+  annotationSchema,
+  candidateFieldsSchema,
+  claimFieldsSchema,
+  cslItemSchema,
+  jobSchema,
+  memberSchema,
+  paperSchema,
+  replySchema,
+  storedReviewSchema,
+  textQuoteSchema,
+} from "./schemas";
+
+export type Member = z.infer<typeof memberSchema>;
+export type Paper = z.infer<typeof paperSchema>;
+export type CslItem = z.infer<typeof cslItemSchema>;
+export type TextQuote = z.infer<typeof textQuoteSchema>;
+export type Annotation = z.infer<typeof annotationSchema>;
+export type Reply = z.infer<typeof replySchema>;
+export type Job = z.infer<typeof jobSchema>;
+export type StoredReview = z.infer<typeof storedReviewSchema>;
+
+export type ReviewState = StoredReview["state"];
+export type QuoteCheck = NonNullable<z.infer<typeof claimFieldsSchema>["quoteCheck"]>;
+
+declare const verifiedByCore: unique symbol;
+
+export interface VerifiedMark {
+  readonly [verifiedByCore]: true;
+}
+
+export type Review<S extends ReviewState> = S extends "verified"
+  ? Extract<StoredReview, { state: "verified" }> & VerifiedMark
+  : Extract<StoredReview, { state: S }>;
+
+export type Claim<S extends ReviewState> = z.infer<typeof claimFieldsSchema> & Review<S>;
+export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
+
+export type PaperCandidate<S extends ReviewState> = z.infer<typeof candidateFieldsSchema> & Review<S>;
+export type AnyPaperCandidate = PaperCandidate<"pending"> | PaperCandidate<"verified"> | PaperCandidate<"rejected">;
+
+export type LibraryError =
+  | "invalid-input"
+  | "member-not-found"
+  | "paper-not-found"
+  | "annotation-not-found"
+  | "job-not-found"
+  | "job-finished"
+  | "claim-not-found"
+  | "candidate-not-found"
+  | "already-reviewed";
+
+export type Result<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: LibraryError; readonly message: string };
