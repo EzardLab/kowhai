@@ -1,1 +1,9 @@
 export const packageName = "@kowhai/sync";
+export { RemoteStoreError } from "./remote-store";
+export type { RemoteFile, RemoteStore } from "./remote-store";
+export { deviceFileName, deviceIdFromFileName, isValidDeviceId } from "./device-file";
+export { LibrarySync, syncOrigin } from "./library-sync";
+export type { LibrarySyncOptions, SkippedFile, SyncFailure, SyncReport, SyncResult } from "./library-sync";
+export { GoogleDriveStore, defaultDriveApiBase, driveFileScope } from "./google-drive-store";
+export type { AccessTokenProvider, GoogleDriveStoreOptions } from "./google-drive-store";
+export { LocalFolderStore } from "./local-folder-store";
