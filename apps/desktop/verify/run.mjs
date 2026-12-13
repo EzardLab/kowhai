@@ -62,6 +62,7 @@ const features = {
     const library = window.getByTestId("library-screen");
     await library.waitFor({ state: "visible", timeout: 15_000 });
     const emptyShown = await window.getByTestId("library-empty").isVisible();
+    const libraryError = await window.getByTestId("library-error").isVisible();
     const emptySummary = await window.getByTestId("library-summary").textContent();
     await both("library-empty");
     await window.getByTestId("library-empty").getByRole("button").click();
@@ -89,6 +90,7 @@ const features = {
     return {
       checks: [
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
+        { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
         { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
         { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
