@@ -11,6 +11,7 @@ Each rule is enforced by a check, not by asking. When a review correction become
 | sync, agent-runner and reader-bridge do not import each other or apps/tools | One-way dependency tree | dependency-cruiser `packages-only-core`, `packages-no-apps-or-tools` |
 | zotero/reader (AGPL) only in `packages/reader-bridge` | Keep AGPL code in one place | dependency-cruiser `agpl-only-in-reader-bridge`; the built reader lives in `packages/reader-bridge/public/zotero-reader/` and is rebuilt only by `packages/reader-bridge/scripts/build-zotero-reader.sh` |
 | No `any`; type assertions only in `boundaries/` | Types must catch mistakes | ESLint `@typescript-eslint/no-explicit-any`, `consistent-type-assertions` |
+| Agent output is pending until a member verifies it; only `verifyClaim` and `verifyPaperCandidate` return a verified item | An agent's result can never count as confirmed by mistake (decision 0007, 0009) | Types in `packages/core/src/library/types.ts` (the verified mark is added only in `library/boundaries/reviewed.ts`); `review-types.test.ts`; property test in `library.property.test.ts` |
 | `JSON.parse` only in `boundaries/` parse helpers | External data always goes through zod | ESLint `no-restricted-syntax` |
 | `useEffect` only in `apps/desktop/src/renderer/hooks/` | Effects hide data flow | ESLint `no-restricted-syntax` |
 | No comments; a TODO must name an issue: `// TODO(#123): ...` | Comments go stale | ESLint `kowhai/no-comments`; inline `eslint-disable` is turned off |
