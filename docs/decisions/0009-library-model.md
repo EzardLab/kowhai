@@ -1,0 +1,45 @@
+# 0009 The library data model in core
+
+Date: 2026-12-13. Phase 1 #1, first pull request (core types and write functions). Wiring it into Electron main comes next and will be added here.
+
+## Decision
+
+The whole library is the one Yjs document that sync already moves between devices ([0005](0005-drive-sync.md)). `packages/core/src/library` owns its layout, its types and every write to it. Nothing outside core writes to the document's library parts.
+
+| Part of the document | Holds | Each entry |
+|---|---|---|
+| map `members` | people in the library (only Ezard in v1) | `id`, `name`, `color`, `addedAt` |
+| map `papers` | papers in the library | `id`, CSL JSON `csl` (needs `type` and `title`), optional `doi`, `arxivId`, `sha256`, `driveFileId`, `pageCount`, `addedBy`, `addedAt`, and `fromCandidate` when an agent found it |
+| map `annotations` | highlights, underlines and notes on a page | `id`, `paperId`, `kind`, `page`, `rects` (PDF points), optional `quote` (W3C TextQuoteSelector: `exact`, `prefix`, `suffix`), `color`, `comment`, `visibility` (`team` or `private`), `authorId`, times, `replies` |
+| map `jobs` | agent work | `id`, `kind` (`find-papers`, `extract-claims`, `summarize`), `paperIds`, optional `topic`, `requestedBy`, `startedAt`, and when it ends `finishedAt`, `outcome`, `model`, `claudeVersion`, `sessionId`, `summary` |
+| map `claims` | claims an agent pulled from a paper | `id`, `paperId`, `jobId`, `text`, `page`, `quote`, `proposedAt`, `review` |
+| map `paperCandidates` | papers an agent found on a topic | `id`, `jobId`, `csl`, `doi` or `arxivId`, `reason`, `proposedAt`, `review` |
+| XML fragment `note:<paperId>` | the paper's note, for the Tiptap binding in #4 | rich text |
+
+Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `addMember`, `ensureMember` (a member with a known id, such as the owner of a personal library; two devices adding it end with one), `addPaper`, `setPaperFile`, `removePaper`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `replyToAnnotation`, `startJob`, `finishJob`, `proposeClaims`, `verifyClaim`, `rejectClaim`, `proposePapers`, `verifyPaperCandidate`, `rejectPaperCandidate`. Read functions: `listMembers`, `listPapers`, `listAnnotations` (private ones only for their author), `listJobs`, `listClaims`, `listPaperCandidates` and a `get` for each, plus `paperNote` for the editor binding.
+
+## Why each choice
+
+- **"Pending" is a type, not a flag** (as [0007](0007-v1-scope.md) asked). `Claim<"pending">`, `Claim<"verified">` and `Claim<"rejected">` are different types, and so are the three `PaperCandidate` types. A verified item carries a mark that only `packages/core/src/library/boundaries/reviewed.ts` can add, so outside core no code can build one. `proposeClaims` and `proposePapers` return pending items only. `verifyClaim(library, claim, member)` and `verifyPaperCandidate(library, candidate, member)` take only a pending item and a member, record who and when, and are the only functions that return a verified item. `review-types.test.ts` checks this at type level.
+- **A review happens once.** Verifying or rejecting checks the stored state first and refuses an item that is no longer pending. A rejection needs a reason and is kept, so later agent work can see what was turned down. Verifying with an edit keeps the agent's text as `originalText`.
+- **A verified found paper becomes a library paper in the same step.** The new paper points back to its candidate with `fromCandidate`.
+- **The review is one value.** `review` is stored whole (`pending`, or `verified` with `verifiedBy` and `verifiedAt`, or `rejected` with `rejectedBy`, `rejectedAt` and `reason`), so a merge can never mix a verifier from one device with a reason from another. A record that does not read as one of the three states is skipped, not shown as verified.
+- **One Yjs map per entry, one field per key.** Two devices that change different fields of the same annotation keep both changes. Ids come from the injected `newId`, so two devices never create the same key.
+- **Notes are top-level fragments named by paper.** Creating a nested Yjs type under the same key on two devices loses one of them; a top-level type with the same name merges instead.
+- **Time and ids are injected.** Core never reads the clock or makes random numbers; `openLibrary` takes `now` and `newId`. Electron main passes the real clock and `randomUUID`; tests pass counters.
+- **Everything read from the document goes through zod.** Another device may run an older or newer build, so lists skip entries they cannot read. Writes check their input with the same schemas and write nothing when it fails. Errors are values: every write returns `{ ok: true, value }` or `{ ok: false, error, message }`.
+- **Lists are sorted by time, then id.** Yjs map order can differ between devices; the sort makes every device show the same order.
+- **Annotations are people's only in v1.** Agent marks on the page come from claims (page and quote), so the "people only / with agent" switch in the plan does not need agent annotations.
+
+## Known edges
+
+- Two devices of the same person that review the same item differently while offline end with one review, the same on both after they sync. If one of them verified a found paper and the other rejected it, the paper stays in the library while the candidate may read as rejected. Two devices verifying the same found paper offline add it twice. Both need the same person to act twice on two offline computers; #2's duplicate check by DOI and arXiv id will catch the second case.
+- An annotation or claim added on one device while another removes its paper stays in the document without a paper and is not shown.
+
+## What was tested
+
+- `pnpm test` (`packages/core/src/library/*.test.ts`):
+  - Property test, 300 runs: three devices, up to 120 random writes of every kind (members, papers and their removal, annotations with edits, replies and removal, jobs, claims, found papers, verifying and rejecting) mixed with syncs between random pairs, then every device syncs with every other. Every device ends with the same members, papers, annotations as each member sees them, jobs, claims and found papers in the same order; every stored paper, job, claim and found paper reads back; every verified claim names a member. Removing the sort from `listClaims` on purpose makes it fail on the first run.
+  - Property test, 200 runs: the same random writes without `verifyClaim` never produce a verified claim.
+  - Type tests: pending and rejected items, and a hand-built object with `state: "verified"`, are not accepted as verified; review functions accept only pending items.
+  - Scenario tests for each write function, including refused input that writes nothing, a second review refused, a finished job that cannot add claims, private annotations, and a verified record without a verifier that is not read as verified.
