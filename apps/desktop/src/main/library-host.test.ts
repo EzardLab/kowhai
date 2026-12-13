@@ -1,7 +1,8 @@
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LocalFolderStore } from "@kowhai/sync";
+import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers } from "@kowhai/core";
+import { LocalFolderStore, decodeDeviceFile } from "@kowhai/sync";
 import { describe, expect, it } from "vitest";
 import { LibraryHost } from "./library-host";
 
@@ -92,5 +93,40 @@ describe("LibraryHost", () => {
     const host = await LibraryHost.open({ dataDir: await tempDir("off"), mode: "folder", store: undefined });
     expect(await host.syncNow()).toMatchObject({ mode: "off", state: "never" });
     await host.close();
+  });
+
+  it("keeps papers and annotations written through core across a restart, in the device file format", async () => {
+    const dataDir = await tempDir("model");
+    const first = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
+    const me = first.owner();
+    const paper = addPaper(first.library, me.id, { csl: { type: "article-journal", title: "A reactor twin" }, doi: "10.1000/twin" });
+    if (!paper.ok) {
+      throw new Error(paper.message);
+    }
+    addAnnotation(first.library, me.id, { paperId: paper.value.id, kind: "highlight", page: 0, rects: [[1, 2, 3, 4]], color: "#F2B705" });
+    await first.close();
+    expect(decodeDeviceFile(await readFile(join(dataDir, "library.kowhai")))).toBeDefined();
+    const second = await LibraryHost.open({ dataDir, mode: "off", store: undefined });
+    expect(listPapers(second.library)).toEqual([paper.value]);
+    expect(listAnnotations(second.library, paper.value.id, me.id)).toHaveLength(1);
+    expect(second.owner()).toEqual(me);
+    await second.close();
+  });
+
+  it("two devices of one person share papers and end with one owner", async () => {
+    const folder = await tempDir("model-shared");
+    const a = await LibraryHost.open({ dataDir: await tempDir("model-a"), mode: "folder", store: new LocalFolderStore(folder) });
+    const b = await LibraryHost.open({ dataDir: await tempDir("model-b"), mode: "folder", store: new LocalFolderStore(folder) });
+    addPaper(a.library, a.owner().id, { csl: { type: "article", title: "From A" } });
+    addPaper(b.library, b.owner().id, { csl: { type: "article", title: "From B" } });
+    await a.syncNow();
+    await b.syncNow();
+    await a.syncNow();
+    expect(listPapers(a.library).map((paper) => paper.csl.title).sort()).toEqual(["From A", "From B"]);
+    expect(listPapers(b.library)).toEqual(listPapers(a.library));
+    expect(listMembers(a.library)).toHaveLength(1);
+    expect(listMembers(b.library)).toEqual(listMembers(a.library));
+    await a.close();
+    await b.close();
   });
 });
