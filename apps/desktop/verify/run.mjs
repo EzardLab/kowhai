@@ -17,6 +17,8 @@ const features = {
     await root.waitFor({ state: "visible", timeout: 15_000 });
     const title = await window.title();
     const platformText = await window.getByTestId("platform").textContent();
+    const expectedVersion = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
+    const versionText = await window.getByTestId("app-version").textContent({ timeout: 5_000 }).catch(() => null);
     const screenshot = await evidence.screenshot(window, "open-app.png");
     return {
       checks: [
@@ -24,6 +26,7 @@ const features = {
         { name: "app-root is visible", pass: await root.isVisible() },
         { name: "window title is Kowhai", pass: title === "Kowhai", actual: title },
         { name: "platform shows the current platform", pass: platformText === process.platform, actual: platformText },
+        { name: "version matches the app version", pass: versionText === expectedVersion, actual: versionText },
       ],
       screenshots: [screenshot],
     };
