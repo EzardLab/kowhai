@@ -1,0 +1,17 @@
+# Enforced rules
+
+Each rule is enforced by a check, not by asking. When a review correction becomes a new rule, add its row here in the same pull request.
+
+| Rule | Why | Enforced by |
+|---|---|---|
+| Renderer cannot import Node modules, electron, main, preload or packages other than core | Electron security, clear process boundary | dependency-cruiser `renderer-no-node`, `renderer-no-electron`, `renderer-only-core-and-shared`; renderer tsconfig has no Node types |
+| Main does not import renderer or preload; preload imports only electron and `shared`; `shared` imports nothing | Process boundary | dependency-cruiser `main-no-renderer`, `preload-only-shared`, `shared-is-leaf`, `shared-no-node` |
+| `packages/core` has no files, network, process, clock or randomness | Testable and replayable | dependency-cruiser `core-no-node`, `core-only-yjs-zod`; ESLint `no-restricted-globals`, `no-restricted-properties`, `no-restricted-syntax` |
+| sync, agent-runner and reader-bridge do not import each other or apps/tools | One-way dependency tree | dependency-cruiser `packages-only-core`, `packages-no-apps-or-tools` |
+| zotero/reader (AGPL) only in `packages/reader-bridge` | Keep AGPL code in one place | dependency-cruiser `agpl-only-in-reader-bridge` |
+| No `any`; type assertions only in `boundaries/` | Types must catch mistakes | ESLint `@typescript-eslint/no-explicit-any`, `consistent-type-assertions` |
+| `JSON.parse` only in `boundaries/` parse helpers | External data always goes through zod | ESLint `no-restricted-syntax` |
+| `useEffect` only in `apps/desktop/src/renderer/hooks/` | Effects hide data flow | ESLint `no-restricted-syntax` |
+| No comments; a TODO must name an issue: `// TODO(#123): ...` | Comments go stale | ESLint `kowhai/no-comments`; inline `eslint-disable` is turned off |
+| No circular imports; every import resolves | Clear dependency order | dependency-cruiser `no-circular`, `not-to-unresolvable` |
+| Every pull request passes typecheck, lint, boundaries, unit, property and Electron tests on macOS, Windows and Linux | Catch errors before merge | `.github/workflows/ci.yml` |
