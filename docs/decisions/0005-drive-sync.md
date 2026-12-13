@@ -49,7 +49,7 @@ A list returns up to 1,000 files per page, so a personal library with a handful 
 ## Not yet tested
 
 - Real Google Drive. Unchecked: that `drive.file` lets the same OAuth client see files it created on another computer (Google's documentation says access is per app; to be confirmed with two real computers), that `appProperties` queries behave like the fake, and Drive's request quotas.
-- Sign-in, token storage and Drive sync from the app: next pull request.
+- Sign-in with a real Google account, and Drive sync between two real computers: Ezard's steps are in "Trying it with a real Google account" below.
 
 ## Running sync in the app
 
@@ -57,3 +57,27 @@ A list returns up to 1,000 files per page, so a personal library with a handful 
 - The renderer reaches it only through the preload: `window.kowhai.library` gets and sets a test note, syncs now, reads the status and hears about notes changed by a sync. Edits are sent as the smallest changed span, through `replaceText` in `packages/core`, so two devices editing different parts of the same note keep both edits.
 - Until sign-in exists, `KOWHAI_SYNC_FOLDER` points main at a folder through `LocalFolderStore`, which is how the e2e test and `pnpm verify --feature sync-folder` run two profiles against one library. Without it, sync is off. Main also syncs every 60 seconds while sync is on.
 - Tested: two app profiles with their own user data folders edit the same note while pointed at different folders (offline), restart, sync through the shared folder and both end with both edits; the note survives a restart; a failed sync keeps the note and shows the error.
+
+## Google sign-in
+
+- Desktop loopback flow with PKCE (S256): main listens on `127.0.0.1` on a free port, opens Google's consent page in the system browser, and takes back only a callback that carries the `state` it sent. Anything else on that port gets a 404. Sign-in gives up after five minutes or when cancelled.
+- Kowhai asks only for `drive.file`. If Google grants anything else, or does not grant `drive.file`, Kowhai revokes the grant and keeps nothing.
+- The refresh token is the only thing kept, sealed with Electron `safeStorage` (Keychain on macOS, DPAPI on Windows, the desktop keyring on Linux) in `google-sign-in.bin` in the user data folder. Where the system cannot seal it (Linux with no keyring, where Electron falls back to `basic_text`), Kowhai keeps it in memory only and says the user will sign in again next start. Access tokens stay in memory and are refreshed a minute before they expire; one refresh serves overlapping callers.
+- Signing out revokes the refresh token at Google, deletes the file and turns sync off. If Google answers `invalid_grant` during a sync (the user removed Kowhai in their Google Account, or the token expired), Kowhai signs out by itself and shows why.
+- The client id and secret come from the GitHub Actions secrets `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`, put into the main bundle at build time. They are never in the repo. A built app does contain them: Google treats a desktop client's secret as not confidential, and PKCE is what protects the code. CI checks only that both are set and shaped right, never prints them.
+- Every device syncs the library `default` in a Drive folder named `Kowhai`. One library per Google account for now.
+- Main opens only a URL that starts with Google's authorize address. `KOWHAI_SYNC_FOLDER` still wins over Google, for tests.
+- Tested in CI: the whole sign-in against a local fake of Google's consent redirect and token endpoint (PKCE verifier matches the challenge, wrong `state` ignored, refusal, timeout, cancel, browser that will not open, extra scopes refused and revoked, missing refresh token, error bodies not echoed), token refresh and revoke, sealed storage, and sign-in through to a sync on the fake Drive, sign-out, and the automatic sign-out on `invalid_grant`.
+
+## Trying it with a real Google account
+
+Only Ezard can do this, on his own computers.
+
+1. Build with the client on the computer: set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in the shell (copied from the Google Cloud console, not from the repo), then `pnpm install && pnpm build && pnpm --filter @kowhai/desktop exec electron .`.
+2. Press "Sign in with Google", pick the account added as a test user on the consent screen, and allow access. The browser tab says it can be closed; the app shows "Sign out of Google".
+3. Type in the test note and press "Sync now". In Google Drive, a folder named `Kowhai` holds one `device-….kowhai` file.
+4. Do the same on the second computer (or a second profile: add `--user-data-dir=<another folder>` to the start command). Press "Sync now" on both: both show the same note.
+5. Offline test: turn off the network on both, edit different parts of the note on each, turn the network back on, press "Sync now" on each, then once more on the first. Both should show both edits.
+6. Press "Sign out of Google" on one: the app turns sync off, and Kowhai disappears from the Google Account's third-party access list.
+
+Results go below, with the date and the systems used.

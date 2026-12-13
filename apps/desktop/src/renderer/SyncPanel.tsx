@@ -1,4 +1,5 @@
-import type { SyncStatus } from "../shared/bridge";
+import type { GoogleAccountStatus, SyncStatus } from "../shared/bridge";
+import { useGoogleAccount } from "./hooks/use-google-account";
 import { useLibraryNote } from "./hooks/use-library-note";
 
 function describe(status: SyncStatus | null): string {
@@ -9,7 +10,7 @@ function describe(status: SyncStatus | null): string {
     return "Sync is off";
   }
   if (status.state === "never") {
-    return "Not synced yet";
+    return status.mode === "drive" ? "Signed in to Google Drive, not synced yet" : "Not synced yet";
   }
   if (status.state === "syncing") {
     return "Syncing";
@@ -17,8 +18,35 @@ function describe(status: SyncStatus | null): string {
   return status.state === "ok" ? status.message : `Sync failed: ${status.message}`;
 }
 
+function GoogleControls(props: {
+  readonly account: GoogleAccountStatus | null;
+  readonly onSignIn: () => void;
+  readonly onSignOut: () => void;
+}) {
+  const { account } = props;
+  if (account === null || account.state === "unavailable") {
+    return null;
+  }
+  return (
+    <div className="sync-row" data-testid="google-account" data-state={account.state}>
+      {account.state === "signed-in" ? (
+        <button type="button" data-testid="google-sign-out" onClick={props.onSignOut}>
+          Sign out of Google
+        </button>
+      ) : (
+        <button type="button" data-testid="google-sign-in" disabled={account.state === "signing-in"} onClick={props.onSignIn}>
+          Sign in with Google
+        </button>
+      )}
+      {account.message === "" ? null : <span data-testid="google-message">{account.message}</span>}
+    </div>
+  );
+}
+
 export function SyncPanel() {
-  const { note, status, error, setNote, syncNow } = useLibraryNote();
+  const { note, status, error, setNote, syncNow, refreshStatus } = useLibraryNote();
+  const google = useGoogleAccount();
+  const shownError = error ?? google.error;
   return (
     <section className="sync-panel" aria-label="Sync test note">
       <h2>Test note</h2>
@@ -40,13 +68,22 @@ export function SyncPanel() {
         >
           Sync now
         </button>
-        <span data-testid="sync-status" data-state={status?.state ?? "loading"}>
+        <span data-testid="sync-status" data-state={status?.state ?? "loading"} data-mode={status?.mode ?? "loading"}>
           {describe(status)}
         </span>
       </div>
-      {error === null ? null : (
+      <GoogleControls
+        account={google.account}
+        onSignIn={() => {
+          void google.signIn().then(refreshStatus);
+        }}
+        onSignOut={() => {
+          void google.signOut().then(refreshStatus);
+        }}
+      />
+      {shownError === null ? null : (
         <p role="alert" data-testid="sync-error">
-          {error}
+          {shownError}
         </p>
       )}
     </section>

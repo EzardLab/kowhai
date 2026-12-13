@@ -1,9 +1,12 @@
 import { join } from "node:path";
-import { LocalFolderStore } from "@kowhai/sync";
-import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
+import { LocalFolderStore, googleAuthorizeUrl } from "@kowhai/sync";
+import { app, BrowserWindow, ipcMain, nativeImage, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
+import { builtGoogleOAuthClient } from "./built-google-oauth-client";
+import { GoogleAccount } from "./google-account";
+import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { LibraryHost } from "./library-host";
 
 const syncIntervalMs = 60_000;
@@ -40,13 +43,50 @@ function createWindow(): void {
   });
 }
 
-async function openLibrary(): Promise<LibraryHost> {
-  const folder = process.env["KOWHAI_SYNC_FOLDER"];
-  const store = folder === undefined || folder === "" ? undefined : new LocalFolderStore(folder);
-  return LibraryHost.open({ dataDir: app.getPath("userData"), mode: "folder", store });
+const systemCipher: SecretCipher = {
+  available: async () =>
+    (await safeStorage.isAsyncEncryptionAvailable()) &&
+    (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"),
+  encrypt: (plain) => safeStorage.encryptStringAsync(plain),
+  decrypt: async (sealed) => {
+    const opened = await safeStorage.decryptStringAsync(sealed);
+    return { value: opened.result, shouldReEncrypt: opened.shouldReEncrypt };
+  },
+};
+
+async function openGoogleSignInPage(url: string): Promise<void> {
+  if (!url.startsWith(`${googleAuthorizeUrl}?`)) {
+    throw new Error("Refusing to open a sign-in page that is not Google's");
+  }
+  await shell.openExternal(url);
 }
 
-function serveLibrary(host: LibraryHost): void {
+async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly account: GoogleAccount }> {
+  const dataDir = app.getPath("userData");
+  const folder = process.env["KOWHAI_SYNC_FOLDER"];
+  const useFolder = folder !== undefined && folder !== "";
+  const host = await LibraryHost.open({
+    dataDir,
+    mode: "folder",
+    store: useFolder ? new LocalFolderStore(folder) : undefined,
+  });
+  const account = new GoogleAccount({
+    client: useFolder ? undefined : builtGoogleOAuthClient(),
+    tokens: new GoogleTokenStore(dataDir, systemCipher),
+    host,
+    openUrl: openGoogleSignInPage,
+    unavailableMessage: useFolder
+      ? "Syncing through a test folder instead of Google Drive."
+      : "This build has no Google sign-in client.",
+  });
+  await account.start();
+  return { host, account };
+}
+
+function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
+  ipcMain.handle(ipcChannels.googleStatus, () => account.status);
+  ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
+  ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
   ipcMain.handle(ipcChannels.libraryGetNote, () => host.note);
   ipcMain.handle(ipcChannels.librarySetNote, (_event, note: unknown) => {
     if (typeof note !== "string") {
@@ -61,14 +101,14 @@ function serveLibrary(host: LibraryHost): void {
       window.webContents.send(ipcChannels.libraryNoteChanged, note);
     }
   });
-  if (host.status.mode !== "off") {
-    const timer = setInterval(() => {
+  const timer = setInterval(() => {
+    if (host.status.mode !== "off" && host.status.state !== "syncing") {
       void host.syncNow();
-    }, syncIntervalMs);
-    app.on("before-quit", () => {
-      clearInterval(timer);
-    });
-  }
+    }
+  }, syncIntervalMs);
+  app.on("before-quit", () => {
+    clearInterval(timer);
+  });
   let closing = false;
   app.on("before-quit", (event) => {
     if (closing) {
@@ -95,7 +135,8 @@ app
     if (!app.isPackaged) {
       app.dock?.setIcon(loadAppIcon());
     }
-    serveLibrary(await openLibrary());
+    const { host, account } = await openLibrary();
+    serveLibrary(host, account);
     createWindow();
   })
   .catch((error: unknown) => {

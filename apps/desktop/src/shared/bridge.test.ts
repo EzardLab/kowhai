@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAgentSelfTestResult, isSyncStatus } from "./bridge";
+import { isAgentSelfTestResult, isGoogleAccountStatus, isSyncStatus } from "./bridge";
 
 describe("isAgentSelfTestResult", () => {
   it("accepts both result shapes", () => {
@@ -23,8 +23,22 @@ describe("isSyncStatus", () => {
 
   it("rejects anything else", () => {
     expect(isSyncStatus(null)).toBe(false);
-    expect(isSyncStatus({ mode: "drive", state: "ok", message: "", deviceId: "a" })).toBe(false);
+    expect(isSyncStatus({ mode: "cloud", state: "ok", message: "", deviceId: "a" })).toBe(false);
     expect(isSyncStatus({ mode: "off", state: "done", message: "", deviceId: "a" })).toBe(false);
     expect(isSyncStatus({ mode: "off", state: "ok", deviceId: "a" })).toBe(false);
+  });
+});
+
+describe("isGoogleAccountStatus", () => {
+  it("accepts every state", () => {
+    for (const state of ["unavailable", "signed-out", "signing-in", "signed-in"]) {
+      expect(isGoogleAccountStatus({ state, message: "" })).toBe(true);
+    }
+  });
+
+  it("rejects anything else", () => {
+    expect(isGoogleAccountStatus({ state: "maybe", message: "" })).toBe(false);
+    expect(isGoogleAccountStatus({ state: "signed-in" })).toBe(false);
+    expect(isGoogleAccountStatus(undefined)).toBe(false);
   });
 });
