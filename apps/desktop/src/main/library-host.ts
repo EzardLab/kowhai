@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { replaceText } from "@kowhai/core";
-import { LibrarySync, isValidDeviceId, syncOrigin, type RemoteStore } from "@kowhai/sync";
+import { ensureMember, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
+import { LibrarySync, decodeDeviceFile, encodeDeviceFile, isValidDeviceId, syncOrigin, type RemoteStore } from "@kowhai/sync";
 import * as Y from "yjs";
 import type { SyncMode, SyncStatus } from "../shared/bridge";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
-const magic = new Uint8Array([0x4b, 0x57, 0x59, 0x31]);
 const noteName = "test-note";
+const owner = { id: "owner", name: "Owner", color: "#F2B705" } as const;
 
 export interface LibraryHostOptions {
   readonly dataDir: string;
@@ -50,10 +50,6 @@ async function loadDeviceId(dataDir: string): Promise<string> {
   return created;
 }
 
-function startsWithMagic(bytes: Uint8Array): boolean {
-  return bytes.length >= magic.length && magic.every((value, index) => bytes[index] === value);
-}
-
 async function loadDoc(dataDir: string): Promise<Y.Doc> {
   const path = join(dataDir, libraryFile);
   const doc = new Y.Doc();
@@ -61,12 +57,13 @@ async function loadDoc(dataDir: string): Promise<Y.Doc> {
   if (bytes === undefined) {
     return doc;
   }
-  if (!startsWithMagic(bytes)) {
+  const update = decodeDeviceFile(bytes);
+  if (update === undefined) {
     await rename(path, `${path}.unreadable-${String(Date.now())}`);
     return doc;
   }
   try {
-    Y.applyUpdate(doc, bytes.subarray(magic.length), syncOrigin);
+    Y.applyUpdate(doc, update, syncOrigin);
   } catch {
     await rename(path, `${path}.unreadable-${String(Date.now())}`);
     return new Y.Doc();
@@ -76,6 +73,7 @@ async function loadDoc(dataDir: string): Promise<Y.Doc> {
 
 export class LibraryHost {
   readonly deviceId: string;
+  readonly library: Library;
   readonly #dataDir: string;
   readonly #doc: Y.Doc;
   #mode: SyncMode;
@@ -91,6 +89,7 @@ export class LibraryHost {
     this.deviceId = deviceId;
     this.#dataDir = options.dataDir;
     this.#doc = doc;
+    this.library = openLibrary(doc, { now: () => new Date().toISOString(), newId: randomUUID });
     this.#mode = options.mode;
     this.#saveDelayMs = options.saveDelayMs ?? 500;
     this.#sync = options.store === undefined ? undefined : new LibrarySync({ doc, deviceId, store: options.store });
@@ -107,6 +106,14 @@ export class LibraryHost {
 
   get status(): SyncStatus {
     return this.#status;
+  }
+
+  owner(): Member {
+    const member = ensureMember(this.library, owner);
+    if (!member.ok) {
+      throw new Error(member.message);
+    }
+    return member.value;
   }
 
   get note(): string {
@@ -191,10 +198,6 @@ export class LibraryHost {
   }
 
   async #save(): Promise<void> {
-    const update = Y.encodeStateAsUpdate(this.#doc);
-    const bytes = new Uint8Array(magic.length + update.length);
-    bytes.set(magic, 0);
-    bytes.set(update, magic.length);
-    await writeAtomically(join(this.#dataDir, libraryFile), bytes);
+    await writeAtomically(join(this.#dataDir, libraryFile), encodeDeviceFile(Y.encodeStateAsUpdate(this.#doc)));
   }
 }
