@@ -37,7 +37,69 @@ const features = {
       screenshots: iconShot === null ? [screenshot] : [screenshot, iconShot],
     };
   },
+  "app-shell": async ({ window, evidence }) => {
+    const shots = [];
+    const setTheme = (theme) =>
+      window.evaluate((value) => {
+        if (value === null) {
+          delete globalThis.document.documentElement.dataset["theme"];
+        } else {
+          globalThis.document.documentElement.dataset["theme"] = value;
+        }
+      }, theme);
+    const go = (hash) =>
+      window.evaluate((value) => {
+        globalThis.location.hash = value;
+      }, hash);
+    const both = async (name) => {
+      for (const theme of ["light", "dark"]) {
+        await setTheme(theme);
+        shots.push(await evidence.screenshot(window, `${name}-${theme}.png`));
+      }
+      await setTheme(null);
+    };
+    await go("#/library");
+    const library = window.getByTestId("library-screen");
+    await library.waitFor({ state: "visible", timeout: 15_000 });
+    const emptyShown = await window.getByTestId("library-empty").isVisible();
+    const emptySummary = await window.getByTestId("library-summary").textContent();
+    await both("library-empty");
+    await window.getByTestId("library-empty").getByRole("button").click();
+    const readerShown = await window.getByTestId("reader-empty").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
+    const readerCrumb = await window.getByTestId("app-crumb").textContent();
+    await both("reader-empty");
+    await window.getByTestId("nav-sync").click();
+    const syncShown = await window.getByTestId("sync-screen").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
+    const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
+    await both("sync");
+    await go("#/library?sample");
+    const rows = window.getByTestId("library-rows").locator(".k-paper-row");
+    await rows.first().waitFor({ state: "visible", timeout: 5_000 });
+    const rowCount = await rows.count();
+    await rows.nth(0).click();
+    const detail = await window.getByTestId("paper-detail").textContent();
+    await both("library-sample");
+    await window.getByTestId("library-search").fill("鉛");
+    const filtered = await rows.count();
+    await window.evaluate(() => {
+      globalThis.location.hash = "";
+      globalThis.location.reload();
+    });
+    await window.getByTestId("library-empty").waitFor({ state: "visible", timeout: 15_000 });
+    return {
+      checks: [
+        { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
+        { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
+        { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
+        { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
+        { name: "selecting a paper shows it in the side panel", pass: detail?.includes("反應器數位分身") === true, actual: detail },
+        { name: "searching narrows the list", pass: filtered === 1, actual: filtered },
+      ],
+      screenshots: shots,
+    };
+  },
   "read-pdf": async ({ window, evidence }) => {
+    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
     const viewer = reader.frameLocator('iframe[src*="viewer.html"]');
@@ -57,6 +119,8 @@ const features = {
     const events = window.getByTestId("annotation-event");
     const gotEvent = await events.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     const eventText = gotEvent ? await events.first().textContent() : null;
+    const eventType = gotEvent ? await events.first().getAttribute("data-type") : null;
+    const eventPage = gotEvent ? await events.first().getAttribute("data-page") : null;
     const sidebarItems = await reader.locator("#annotations .annotation").count();
     const drawn = await viewer.locator(".page canvas, .page svg").count();
     const errors = await window.getByTestId("reader-error").count();
@@ -66,7 +130,11 @@ const features = {
         { name: "the PDF text is visible inside zotero/reader", pass: shown },
         { name: "the file name shows next to the picker", pass: (await window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf" },
         { name: "one annotation event came back from the reader", pass: (await events.count()) === 1, actual: await events.count() },
-        { name: "the event is a highlight on page 1 quoting the dragged line", pass: eventText?.startsWith("highlight on page 1: People and agents read") === true, actual: eventText },
+        {
+          name: "the event is a highlight on page 1 quoting the dragged line",
+          pass: eventType === "highlight" && eventPage === "1" && eventText?.includes("People and agents read") === true,
+          actual: { eventType, eventPage, eventText },
+        },
         { name: "zotero/reader lists the highlight in its own sidebar", pass: sidebarItems === 1, actual: sidebarItems },
         { name: "the page is drawn", pass: drawn > 0, actual: drawn },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
@@ -183,6 +251,7 @@ async function launchProfile(userDataDir, syncFolder) {
     env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder },
   });
   const window = await app.firstWindow();
+  await window.getByTestId("nav-sync").click();
   await window.getByTestId("test-note").waitFor({ state: "visible", timeout: 15_000 });
   await waitFor(() => window.getByTestId("test-note").isEnabled());
   return { app, window };
