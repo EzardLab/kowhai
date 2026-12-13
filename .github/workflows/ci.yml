@@ -49,8 +49,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm test
 
+      - name: Check Google OAuth secrets
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: node tools/check-google-oauth-env.mjs
+
       - name: Build desktop app
         if: ${{ !cancelled() }}
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: pnpm build
 
       - name: Allow the Electron sandbox on Ubuntu
