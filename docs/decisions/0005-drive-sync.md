@@ -25,6 +25,12 @@ The library is a Yjs document. Each device keeps one file in Google Drive, `devi
 - **Errors are values.** `sync()` never rejects. A failure returns `ok: false` with the HTTP status and whether a retry can help (429, 5xx, 403 rate limits and lost connections are retryable; a token Google still rejects after one refresh is not). Overlapping `sync()` calls run one after another.
 - **Token handling stays outside.** `GoogleDriveStore` takes `getAccessToken({ forceRefresh })`. On a 401 it asks once for a fresh token and retries. Sign-in and refresh live in Electron main.
 
+## Background sync and lost files (phase 1 #7)
+
+- `SyncScheduler` (`packages/sync/src/sync-scheduler.ts`) decides when to sync: once at start, 3 seconds after the last local edit (quick edits fold into one sync), and every 60 seconds otherwise. After a failure that can be retried it waits 5, 10, 20 seconds and so on up to 5 minutes; after one that cannot, 5 minutes. An edit does not cut a retry wait short; the network coming back does. An edit made during a sync gets its own sync 3 seconds after. Timers are injected, so the tests run on a manual clock.
+- If this device's own file is gone from Drive (the person deleted it or the `Kowhai` folder), the next sync notices, writes the whole library to a new file and, for a deleted folder, makes a new folder. It checks with one extra request (`get` by id) before doing so, because Drive can list a new file late, and a second file for the same device would be wrong. An upload answered with 404 is retried the same way.
+- Conflicts in the real library are tested in `library-conflicts.test.ts` with core's write functions on the fake Drive: both computers adding the owner, papers and annotations added offline on both, different fields of one annotation (both kept), the same field (one value, the same on both), a paper removed while the other computer annotates it, one claim verified on one computer and rejected on the other (one review, the same on both), paper file details set on both, and a new computer after a device file was deleted.
+
 ## Drive requests per sync
 
 Measured against the fake Drive, which answers the same REST routes Drive does:
