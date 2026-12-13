@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { EmptyState } from "../shell/EmptyState";
+import { Button, PaperRow, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
+
+export interface LibraryScreenProps {
+  readonly papers: readonly LibraryPaper[];
+  readonly onOpenReader: () => void;
+}
+
+function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | undefined; readonly onOpenReader: () => void }) {
+  if (paper === undefined) {
+    return <p className="panel-empty">選一篇論文，這裡會顯示它的資料、標註和待確認的 AI 擷取。</p>;
+  }
+  const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+  return (
+    <div className="paper-detail" data-testid="paper-detail">
+      <p className="text-paper-title paper-detail-title">{paper.title}</p>
+      <p className="paper-detail-source">{source}</p>
+      {paper.doi === undefined ? null : <p className="text-mono paper-detail-doi">{paper.doi}</p>}
+      {paper.tags.length === 0 ? null : (
+        <div className="paper-detail-row">
+          {paper.tags.map((tag) => (
+            <Tag key={tag}>{tag}</Tag>
+          ))}
+        </div>
+      )}
+      <div className="paper-detail-row">
+        <Button variant="primary" size="sm" onClick={onOpenReader}>
+          開始閱讀
+        </Button>
+      </div>
+      <p className="text-label">標註</p>
+      <div className="paper-detail-row">
+        <ReaderMark reader="person" label={`我 ${paper.personCount} 個`} />
+        <ReaderMark reader="agent" label={`AI ${paper.agentCount} 個`} />
+      </div>
+      {paper.pendingCount === 0 ? null : (
+        <div className="paper-detail-row">
+          <ReviewBadge state="pending">{`${paper.pendingCount} 筆 AI 擷取待確認`}</ReviewBadge>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LibraryScreen({ papers, onOpenReader }: LibraryScreenProps) {
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const shown = matchPapers(papers, query);
+  const selected = papers.find((paper) => paper.id === selectedId);
+
+  return (
+    <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
+      <div className="library-list">
+        <div className="screen-head">
+          <div className="screen-head-top">
+            <div className="screen-head-grow">
+              <h1 className="text-title">全部論文</h1>
+              <p className="screen-head-summary" data-testid="library-summary">
+                {summarizeLibrary(papers)}
+              </p>
+            </div>
+            <Button variant="primary" data-testid="library-open-pdf" onClick={onOpenReader}>
+              開啟 PDF
+            </Button>
+          </div>
+          {papers.length === 0 ? null : (
+            <TextField
+              label="搜尋"
+              placeholder="標題、作者、DOI 或標籤"
+              value={query}
+              data-testid="library-search"
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+            />
+          )}
+        </div>
+        {papers.length === 0 ? (
+          <div className="library-empty">
+            <EmptyState
+              title="書庫還沒有論文"
+              testId="library-empty"
+              actions={
+                <Button variant="primary" onClick={onOpenReader}>
+                  開啟 PDF 來讀
+                </Button>
+              }
+            >
+              之後可以用 DOI、arXiv 編號、PDF 或 Zotero 匯出檔把論文加進來。現在可以先開一個 PDF 來讀和標註。
+            </EmptyState>
+          </div>
+        ) : shown.length === 0 ? (
+          <p className="library-no-match" data-testid="library-no-match">
+            沒有符合「{query.trim()}」的論文。
+          </p>
+        ) : (
+          <div className="library-rows" data-testid="library-rows">
+            {shown.map((paper) => (
+              <PaperRow
+                key={paper.id}
+                title={paper.title}
+                authors={paper.authors}
+                {...(paper.venue === undefined ? {} : { venue: paper.venue })}
+                {...(paper.year === undefined ? {} : { year: paper.year })}
+                tags={paper.tags}
+                personCount={paper.personCount}
+                agentCount={paper.agentCount}
+                pendingCount={paper.pendingCount}
+                pendingLabel={(count) => `${count} 筆待確認`}
+                selected={paper.id === selectedId}
+                onSelect={() => {
+                  setSelectedId(paper.id);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      <aside className="panel" aria-label="選中的論文">
+        <div className="panel-head">
+          <span className="text-label">選中的論文</span>
+        </div>
+        <div className="panel-body">
+          <PaperDetail paper={selected} onOpenReader={onOpenReader} />
+        </div>
+      </aside>
+    </section>
+  );
+}
