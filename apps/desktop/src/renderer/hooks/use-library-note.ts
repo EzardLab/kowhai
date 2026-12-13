@@ -21,6 +21,9 @@ export function useLibraryNote(): LibraryNote {
     const unsubscribe = library.onNoteChanged((next) => {
       setLocalNote(next);
     });
+    const stopSync = window.kowhai.sync.onChanged((overview) => {
+      setStatus(overview.status);
+    });
     Promise.all([library.getNote(), library.getSyncStatus()])
       .then(([loadedNote, loadedStatus]) => {
         if (active) {
@@ -34,6 +37,7 @@ export function useLibraryNote(): LibraryNote {
     return () => {
       active = false;
       unsubscribe();
+      stopSync();
     };
   }, []);
 

@@ -41,6 +41,14 @@ Write functions, all in `@kowhai/core`: `openLibrary(doc, { now, newId })`, `add
 - `host.owner()` is the person the personal library belongs to: a member with the fixed id `owner`, added the first time it is asked for. Two computers of the same person both add it and end with one member after they sync. Renaming it to the Google account's name comes with sign-in on the real screens.
 - The local file `library.kowhai` is written and read with `encodeDeviceFile` and `decodeDeviceFile` from `packages/sync`, the same code as the Drive device files, as the plan asked.
 
+## Reading and writing the library from other features
+
+The library lane in Electron main (phase 1 #7) owns loading, saving and syncing the document. Features reach it like this:
+
+- **In main:** take the `LibraryHost` and call core's functions with `host.library` and `host.owner()`. Nothing else holds the document.
+- **A call from the renderer:** in the feature's own file in `apps/desktop/src/main/`, call `serveLibraryCall(ipcMain, host, { channel, parse, run })` (`library-calls.ts`). `parse` turns the unknown input into the feature's type or `undefined`; unexpected input is refused before `run`, and `run` gets the host. Register it from `main/index.ts` with one line, add the channel to `ipcChannels` and the typed function to `window.kowhai` in the preload.
+- **Knowing when to read again:** `host.onChange(listener)` in main, and `window.kowhai.library.onChanged(listener)` in the renderer, report every write once, after it is done, as `{ origin: "local" | "sync", parts }`. `parts` names the top-level parts of the document that changed (`members`, `papers`, `annotations`, `jobs`, `claims`, `paperCandidates`, `note:<paperId>`), so a screen reloads only when its part changed. `origin` is `sync` when the change came from another computer.
+
 ## Known edges
 
 - Two devices of the same person that review the same item differently while offline end with one review, the same on both after they sync. If one of them verified a found paper and the other rejected it, the paper stays in the library while the candidate may read as rejected. Two devices verifying the same found paper offline add it twice. Both need the same person to act twice on two offline computers; #2's duplicate check by DOI and arXiv id will catch the second case.
