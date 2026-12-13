@@ -92,17 +92,17 @@ const features = {
     };
     try {
       const a = await open(dirA, shared);
-      await a.window.getByTestId("test-note").fill("shared note");
+      await typeNote(a.window, "shared note");
       await syncAndRead(a.window);
       await close(a);
       const b = await open(dirB, shared);
       const bFirst = await syncAndRead(b.window);
       await close(b);
       const aOff = await open(dirA, offline);
-      await aOff.window.getByTestId("test-note").fill("A: shared note");
+      await typeNote(aOff.window, "A: shared note");
       await close(aOff);
       const bOff = await open(dirB, offline);
-      await bOff.window.getByTestId("test-note").fill("shared note :B");
+      await typeNote(bOff.window, "shared note :B");
       await close(bOff);
       const aOn = await open(dirA, shared);
       const aKept = await aOn.window.getByTestId("test-note").inputValue();
@@ -140,6 +140,14 @@ async function launchProfile(userDataDir, syncFolder) {
   await window.getByTestId("test-note").waitFor({ state: "visible", timeout: 15_000 });
   await waitFor(() => window.getByTestId("test-note").isEnabled());
   return { app, window };
+}
+
+async function typeNote(window, text) {
+  await window.getByTestId("test-note").fill(text);
+  const reached = await waitFor(async () => (await window.evaluate(() => globalThis.kowhai.library.getNote())) === text);
+  if (!reached) {
+    throw new Error(`Main never got the note ${JSON.stringify(text)}`);
+  }
 }
 
 async function syncAndRead(window) {
