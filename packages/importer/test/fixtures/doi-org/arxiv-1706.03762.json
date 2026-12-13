@@ -1,0 +1,9 @@
+{
+  "url": "https://doi.org/10.48550/arxiv.1706.03762",
+  "accept": "application/vnd.citationstyles.csl+json",
+  "status": 200,
+  "contentType": "application/vnd.citationstyles.csl+json; charset=utf-8",
+  "body": "{\"type\": \"article\", \"id\": \"https://doi.org/10.48550/arxiv.1706.03762\", \"categories\": [\"Computation and Language (cs.CL)\", \"Machine Learning (cs.LG)\", \"FOS: Computer and information sciences\"], \"author\": [{\"family\": \"Vaswani\", \"given\": \"Ashish\"}, {\"family\": \"Shazeer\", \"given\": \"Noam\"}, {\"family\": \"Parmar\", \"given\": \"Niki\"}, {\"family\": \"Uszkoreit\", \"given\": \"Jakob\"}, {\"family\": \"Jones\", \"given\": \"Llion\"}, {\"family\": \"Gomez\", \"given\": \"Aidan N.\"}, {\"family\": \"Kaiser\", \"given\": \"Lukasz\"}, {\"family\": \"Polosukhin\", \"given\": \"Illia\"}], \"issued\": {\"date-parts\": [[2017]]}, \"abstract\": \"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks in an encoder-decoder configuration. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.\", \"DOI\": \"10.48550/ARXIV.1706.03762\", \"publisher\": \"arXiv\", \"title\": \"Attention Is All You Need\", \"URL\": \"https://arxiv.org/abs/1706.03762\", \"copyright\": \"arXiv.org perpetual, non-exclusive license\", \"version\": \"7\"}",
+  "recordedAt": "2026-12-13",
+  "source": "hand-written"
+}

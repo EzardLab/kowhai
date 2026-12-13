@@ -21,6 +21,7 @@ import {
   removeAnnotation,
   removePaper,
   replyToAnnotation,
+  restoreLibrary,
   setPaperFile,
   startJob,
   updateAnnotation,
@@ -271,5 +272,27 @@ describe("papers found by an agent", () => {
   it("a found paper needs a DOI or an arXiv id", () => {
     const { library, jobId } = withCandidates();
     expect(proposePapers(library, jobId, [{ csl, reason: "no id" }])).toMatchObject({ ok: false, error: "invalid-input" });
+  });
+});
+
+describe("restoring a version", () => {
+  it("brings back removed items, drops new ones, undoes edits and counts each", () => {
+    const { library, ezard, paperId } = seeded();
+    const annotation = value(addAnnotation(library, ezard.id, { paperId, kind: "highlight", page: 0, rects: [], color: "#F2B705" }));
+    paperNote(library, paperId)?.insert(0, [new Y.XmlText("saved note")]);
+    const versionDoc = new Y.Doc();
+    Y.applyUpdate(versionDoc, Y.encodeStateAsUpdate(library.doc));
+    const version = testLibrary("v", versionDoc);
+    value(updateAnnotation(library, annotation.id, { comment: "later" }));
+    value(replyToAnnotation(library, ezard.id, annotation.id, "later reply"));
+    value(addPaper(library, ezard.id, { csl: { type: "article", title: "Added later" } }));
+    value(removeAnnotation(library, annotation.id));
+    paperNote(library, paperId)?.insert(0, [new Y.XmlText("later ")]);
+    expect(value(restoreLibrary(library, version))).toEqual({ added: 1, removed: 1, changed: 1 });
+    expect(listPapers(library)).toEqual(listPapers(version));
+    expect(listAnnotations(library, paperId, ezard.id)).toEqual([annotation]);
+    expect(paperNote(library, paperId)?.toJSON()).toBe("saved note");
+    value(replyToAnnotation(library, ezard.id, annotation.id, "after restore"));
+    expect(listAnnotations(library, paperId, ezard.id)[0]?.replies).toHaveLength(1);
   });
 });
