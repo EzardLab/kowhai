@@ -10,6 +10,8 @@ export { addMember, ensureMember, getMember, listMembers } from "./members";
 export type { KnownMember, NewMember } from "./members";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
+export { restoreLibrary } from "./restore";
+export type { RestoreCounts } from "./restore";
 export { openLibrary } from "./store";
 export type { Library, LibraryDeps } from "./store";
 export type * from "./types";
