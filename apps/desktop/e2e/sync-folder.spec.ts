@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -101,6 +101,8 @@ test("turning automatic sync off stops background syncs and is kept after a rest
   const a = await launch(dirA, shared, quick);
   await a.window.getByTestId("auto-sync").uncheck();
   await expect(a.window.getByTestId("sync-schedule")).toContainText("自動同步已關閉");
+  const setting = join(dirA, "auto-sync");
+  await expect.poll(() => (existsSync(setting) ? readFileSync(setting, "utf8").trim() : "")).toBe("off");
   await a.app.close();
 
   const again = await launch(dirA, shared, quick);
