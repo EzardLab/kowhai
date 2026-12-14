@@ -13,6 +13,7 @@ import {
   type SyncOverview,
   type SyncStatus,
 } from "../shared/bridge";
+import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 
 const versionFlag = "--kowhai-version=";
 
@@ -44,6 +45,14 @@ async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isGoogleAccountStatus(value)) {
     throw new Error("Main returned an unexpected Google sign-in status");
+  }
+  return value;
+}
+
+async function invokeImport(channel: string, input: unknown): Promise<ImportReport> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isImportReport(value)) {
+    throw new Error("Main returned an unexpected import report");
   }
   return value;
 }
@@ -115,6 +124,10 @@ const bridge: KowhaiBridge = {
         ipcRenderer.off(ipcChannels.syncChanged, handler);
       };
     },
+  },
+  importer: {
+    exportFile: (input) => invokeImport(importChannels.exportFile, input),
+    identifiers: (text) => invokeImport(importChannels.identifiers, text),
   },
 };
 

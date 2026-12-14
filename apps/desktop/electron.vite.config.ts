@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { defineConfig } from "electron-vite";
 
-const workspacePackages = ["@kowhai/core", "@kowhai/sync", "@kowhai/agent-runner", "@kowhai/reader-bridge"];
+const workspacePackages = ["@kowhai/core", "@kowhai/sync", "@kowhai/agent-runner", "@kowhai/reader-bridge", "@kowhai/importer"];
 
 const builtEnv = (name: string): string => JSON.stringify(process.env[name] ?? "");
 

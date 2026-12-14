@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
@@ -7,7 +8,8 @@ import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
-import { broadcastLibraryChanges } from "./library-calls";
+import { importExportFileCall, importIdentifiersCall } from "./import-calls";
+import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { LibraryHost } from "./library-host";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
@@ -127,6 +129,8 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     host.setNote(note);
   });
   serveSync(host);
+  serveLibraryCall(ipcMain, host, importExportFileCall);
+  serveLibraryCall(ipcMain, host, importIdentifiersCall(createMetadataLookup(fetchHttp())));
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);

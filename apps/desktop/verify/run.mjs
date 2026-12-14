@@ -253,6 +253,36 @@ const features = {
       screenshots: shots,
     };
   },
+  import: async ({ window, evidence }) => {
+    const exportFile = join(repoRoot, "packages/importer/test/fixtures/zotero/library.json");
+    await window.getByTestId("nav-import").click();
+    const shown = await window.getByTestId("import-screen").waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const summary = window.getByTestId("import-summary");
+    await window.getByTestId("import-file").setInputFiles(exportFile);
+    const firstDone = await summary.filter({ hasText: "新增 20 篇" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const added = await window.getByTestId("import-added").locator("li").count();
+    const firstShot = await evidence.screenshot(window, "import-added.png");
+    await window.getByTestId("import-file").setInputFiles(exportFile);
+    const secondDone = await summary.filter({ hasText: "20 篇已在書庫" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const secondText = await summary.textContent();
+    await window.getByTestId("import-identifiers").fill("no identifier here");
+    await window.getByTestId("import-lookup").click();
+    const problem = window.getByTestId("import-problems").locator("li").first();
+    const problemShown = await problem.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const problemText = problemShown ? await problem.textContent() : null;
+    const problemShot = await evidence.screenshot(window, "import-problem.png");
+    const errors = await window.getByTestId("import-error").count();
+    return {
+      checks: [
+        { name: "匯入 opens from the side bar", pass: shown },
+        { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
+        { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
+        { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
+        { name: "no import error is shown", pass: errors === 0, actual: errors },
+      ],
+      screenshots: [firstShot, problemShot],
+    };
+  },
 };
 
 async function launchProfile(userDataDir, syncFolder) {
