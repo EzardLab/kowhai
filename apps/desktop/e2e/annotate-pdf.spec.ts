@@ -1,0 +1,81 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+
+const sample = (): string => join(test.info().project.testDir, "fixtures/sample-paper.pdf");
+
+async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  const window = await app.firstWindow();
+  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("open-pdf").setInputFiles(sample());
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+  return { app, window };
+}
+
+function viewerOf(window: Page) {
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  return { reader, viewer: reader.frameLocator('iframe[src*="viewer.html"]') };
+}
+
+async function highlightLine(window: Page, text: string): Promise<void> {
+  const { reader, viewer } = viewerOf(window);
+  const line = viewer.locator(".textLayer span", { hasText: text }).first();
+  await expect(line).toBeVisible({ timeout: 30_000 });
+  await reader.locator(".toolbar-button.highlight").click();
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error(`The line "${text}" has no position on screen`);
+  }
+  const middle = box.y + box.height / 2;
+  await window.mouse.move(box.x + 1, middle);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+  await window.mouse.up();
+}
+
+const first = "People and agents read";
+const second = "A highlight on the line above";
+
+test("keeps highlights, colour changes and deletes after the app restarts", async () => {
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-annotate-"));
+  try {
+    const opened = await launch(userDataDir);
+    const events = opened.window.getByTestId("annotation-event");
+    await highlightLine(opened.window, first);
+    await expect(events).toHaveCount(1);
+    await highlightLine(opened.window, second);
+    await expect(events).toHaveCount(2);
+    await expect(events.nth(0)).toContainText(first);
+    await expect(events.nth(1)).toContainText(second);
+
+    await events.nth(0).locator('[data-testid="annotation-color"][data-color="#5fb236"]').click();
+    await expect(events.nth(0)).toHaveAttribute("data-color", "#5fb236");
+    await events.nth(1).getByTestId("annotation-delete").click();
+    await expect(events).toHaveCount(1);
+    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation")).toHaveCount(1);
+    await expect(opened.window.getByTestId("reader-error")).toHaveCount(0);
+    await opened.app.close();
+
+    const reopened = await launch(userDataDir);
+    const kept = reopened.window.getByTestId("annotation-event");
+    await expect(kept).toHaveCount(1);
+    await expect(kept.first()).toContainText(first);
+    await expect(kept.first()).toHaveAttribute("data-color", "#5fb236");
+    await expect(kept.first()).toHaveAttribute("data-relocate", "no");
+    await expect(viewerOf(reopened.window).reader.locator("#annotations .annotation")).toHaveCount(1, { timeout: 30_000 });
+    await reopened.window.screenshot({ path: test.info().outputPath("annotate-pdf-reopened.png") });
+
+    await kept.first().getByTestId("annotation-delete").click();
+    await expect(kept).toHaveCount(0);
+    await reopened.app.close();
+
+    const emptied = await launch(userDataDir);
+    await expect(viewerOf(emptied.window).viewer.locator(".textLayer span", { hasText: first }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(emptied.window.getByTestId("annotation-event")).toHaveCount(0);
+    await emptied.app.close();
+  } finally {
+    await rm(userDataDir, { recursive: true, force: true });
+  }
+});

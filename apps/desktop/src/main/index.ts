@@ -9,6 +9,7 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { broadcastLibraryChanges } from "./library-calls";
 import { LibraryHost } from "./library-host";
+import { serveReader } from "./reader-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
@@ -127,6 +128,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     host.setNote(note);
   });
   serveSync(host);
+  serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);

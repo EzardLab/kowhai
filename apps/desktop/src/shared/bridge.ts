@@ -1,3 +1,5 @@
+import type { ReaderBridge } from "./reader";
+
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
   | { readonly ok: false; readonly reason: string; readonly message: string };
@@ -65,6 +67,7 @@ export interface KowhaiBridge {
   readonly library: LibraryBridge;
   readonly google: GoogleBridge;
   readonly sync: SyncBridge;
+  readonly reader: ReaderBridge;
 }
 
 export const ipcChannels = {
