@@ -41,6 +41,13 @@ describe("cleanCslItem", () => {
     expect(fromUrl.ok && fromUrl.paper.arxivId).toBe("2301.00001");
   });
 
+  it("treats a type named like an object method as unknown", () => {
+    for (const type of ["valueOf", "toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      const result = cleanCslItem({ type, title: "T" });
+      expect(result.ok && result.paper.csl.type).toBe("document");
+    }
+  });
+
   it("refuses an item without a title", () => {
     expect(cleanCslItem({ type: "book" })).toEqual({ ok: false, message: "Missing title" });
     expect(cleanCslItem("text")).toEqual({ ok: false, message: "Not a CSL item" });
