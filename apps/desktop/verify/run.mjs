@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -205,6 +205,75 @@ const features = {
     } finally {
       await Promise.all(opened.map((app) => app.close().catch(() => app.process().kill())));
       await rm(root, { recursive: true, force: true });
+    }
+  },
+  review: async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-review-"));
+    await copyFile(join(appDir, "e2e/fixtures/review-library.kowhai"), join(userDataDir, "library.kowhai"));
+    const launchReview = async () => {
+      const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
+      const window = await app.firstWindow();
+      await window.getByTestId("nav-review").click();
+      await window.getByTestId("review-claim").first().waitFor({ state: "visible", timeout: 15_000 });
+      return { app, window };
+    };
+    const card = (window, index) => window.getByTestId("review-claim").nth(index);
+    const stateOf = (window, index) => card(window, index).getAttribute("data-state");
+    const shots = [];
+    let app;
+    try {
+      const first = await launchReview();
+      app = first.app;
+      const { window } = first;
+      const title = await window.getByTestId("review-title").textContent();
+      const countBefore = await window.getByTestId("review-count").textContent();
+      const cards = await window.getByTestId("review-claim").count();
+      const flags = await window.getByTestId("review-quote-flag").count();
+      for (const theme of ["light", "dark"]) {
+        await window.evaluate((value) => {
+          globalThis.document.documentElement.dataset["theme"] = value;
+        }, theme);
+        shots.push(await evidence.screenshot(window, `review-pending-${theme}.png`));
+      }
+      await window.evaluate(() => {
+        delete globalThis.document.documentElement.dataset["theme"];
+      });
+      await card(window, 2).click();
+      const flaggedCheck = await window.getByTestId("review-quote").getAttribute("data-check");
+      await card(window, 0).getByTestId("review-confirm").click();
+      await waitFor(async () => (await stateOf(window, 0)) === "verified");
+      await card(window, 1).getByTestId("review-edit").click();
+      await card(window, 1).getByTestId("review-edit-text").fill("在 WMT 2014 英德翻譯拿到 28.4 BLEU。");
+      await card(window, 1).getByTestId("review-edit-save").click();
+      await waitFor(async () => (await stateOf(window, 1)) === "verified");
+      await card(window, 2).getByTestId("review-reject").click();
+      await card(window, 2).getByTestId("review-reject-reason").fill("原文找不到這句");
+      await card(window, 2).getByTestId("review-reject-save").click();
+      await waitFor(async () => (await stateOf(window, 2)) === "rejected");
+      const countAfter = await window.getByTestId("review-count").textContent();
+      shots.push(await evidence.screenshot(window, "review-done.png"));
+      await app.close();
+      app = undefined;
+      const again = await launchReview();
+      app = again.app;
+      const states = await Promise.all([0, 1, 2, 3].map((index) => stateOf(again.window, index)));
+      const edited = await card(again.window, 1).getByTestId("review-claim-text").textContent();
+      const reason = await card(again.window, 2).getByTestId("review-reason").textContent();
+      return {
+        checks: [
+          { name: "the sample paper's claims open", pass: title === "Attention Is All You Need", actual: title },
+          { name: "four claims wait at the start", pass: countBefore === "4 個待確認" && cards === 4, actual: { countBefore, cards } },
+          { name: "two quotes are flagged 引文不符", pass: flags === 2, actual: flags },
+          { name: "the quote panel explains a quote that was not found", pass: flaggedCheck === "not-found", actual: flaggedCheck },
+          { name: "confirm, edit and reject leave one claim waiting", pass: countAfter === "1 個待確認", actual: countAfter },
+          { name: "the review is kept after a restart", pass: JSON.stringify(states) === JSON.stringify(["verified", "verified", "rejected", "pending"]), actual: states },
+          { name: "the edited text and the reason are kept", pass: edited === "在 WMT 2014 英德翻譯拿到 28.4 BLEU。" && reason === "退回原因：原文找不到這句", actual: { edited, reason } },
+        ],
+        screenshots: shots,
+      };
+    } finally {
+      await app?.close();
+      await rm(userDataDir, { recursive: true, force: true });
     }
   },
   "design-gallery": async ({ window, evidence }) => {

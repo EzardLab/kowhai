@@ -1,3 +1,5 @@
+import type { ReviewBridge } from "./review";
+
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
   | { readonly ok: false; readonly reason: string; readonly message: string };
@@ -65,6 +67,7 @@ export interface KowhaiBridge {
   readonly library: LibraryBridge;
   readonly google: GoogleBridge;
   readonly sync: SyncBridge;
+  readonly review: ReviewBridge;
 }
 
 export const ipcChannels = {
