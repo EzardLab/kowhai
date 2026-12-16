@@ -17,12 +17,32 @@ export interface SyncStatus {
   readonly deviceId: string;
 }
 
+export interface SyncOverview {
+  readonly status: SyncStatus;
+  readonly autoSync: boolean;
+  readonly lastSyncedAt: number | null;
+  readonly nextSyncAt: number | null;
+  readonly failuresInARow: number;
+}
+
+export interface SyncBridge {
+  readonly overview: () => Promise<SyncOverview>;
+  readonly setAutoSync: (on: boolean) => Promise<SyncOverview>;
+  readonly onChanged: (listener: (overview: SyncOverview) => void) => () => void;
+}
+
+export interface LibraryChange {
+  readonly origin: "local" | "sync";
+  readonly parts: readonly string[];
+}
+
 export interface LibraryBridge {
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
   readonly getSyncStatus: () => Promise<SyncStatus>;
   readonly onNoteChanged: (listener: (note: string) => void) => () => void;
+  readonly onChanged: (listener: (change: LibraryChange) => void) => () => void;
 }
 
 export interface LibraryDocBridge {
@@ -51,6 +71,7 @@ export interface KowhaiBridge {
   readonly library: LibraryBridge;
   readonly libraryDoc: LibraryDocBridge;
   readonly google: GoogleBridge;
+  readonly sync: SyncBridge;
 }
 
 export const ipcChannels = {
@@ -58,11 +79,15 @@ export const ipcChannels = {
   libraryGetNote: "library:get-note",
   librarySetNote: "library:set-note",
   libraryNoteChanged: "library:note-changed",
+  libraryChanged: "library:changed",
   libraryDocState: "library-doc:state",
   libraryDocApplyNoteEdit: "library-doc:apply-note-edit",
   libraryDocUpdate: "library-doc:update",
   syncNow: "sync:now",
   syncStatus: "sync:status",
+  syncOverview: "sync:overview",
+  syncSetAuto: "sync:set-auto",
+  syncChanged: "sync:changed",
   googleStatus: "google:status",
   googleSignIn: "google:sign-in",
   googleSignOut: "google:sign-out",
@@ -105,4 +130,33 @@ export function isGoogleAccountStatus(value: unknown): value is GoogleAccountSta
     return false;
   }
   return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message");
+}
+
+export function isLibraryChange(value: unknown): value is LibraryChange {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const origin: unknown = Reflect.get(value, "origin");
+  const parts: unknown = Reflect.get(value, "parts");
+  return (origin === "local" || origin === "sync") && Array.isArray(parts) && parts.every((part) => typeof part === "string");
+}
+
+function isTimeOrNull(value: unknown): boolean {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+export function isSyncOverview(value: unknown): value is SyncOverview {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const failures: unknown = Reflect.get(value, "failuresInARow");
+  return (
+    isSyncStatus(Reflect.get(value, "status")) &&
+    typeof Reflect.get(value, "autoSync") === "boolean" &&
+    isTimeOrNull(Reflect.get(value, "lastSyncedAt")) &&
+    isTimeOrNull(Reflect.get(value, "nextSyncAt")) &&
+    typeof failures === "number" &&
+    Number.isInteger(failures) &&
+    failures >= 0
+  );
 }
