@@ -1,4 +1,4 @@
-export const usage = "usage: library-cli --version";
+export const usage = ["usage: library-cli --version", "       library-cli import-check <Zotero export .bib or .json>"].join("\n");
 
 export function runCli(args: readonly string[]): string {
   if (args.includes("--version")) {

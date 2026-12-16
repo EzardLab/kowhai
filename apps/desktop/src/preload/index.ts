@@ -3,10 +3,14 @@ import {
   ipcChannels,
   isAgentSelfTestResult,
   isGoogleAccountStatus,
+  isLibraryChange,
+  isSyncOverview,
   isSyncStatus,
   type AgentSelfTestResult,
   type GoogleAccountStatus,
   type KowhaiBridge,
+  type LibraryChange,
+  type SyncOverview,
   type SyncStatus,
 } from "../shared/bridge";
 import {
@@ -34,6 +38,14 @@ async function invokeStatus(channel: string): Promise<SyncStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isSyncStatus(value)) {
     throw new Error("Main returned an unexpected sync status");
+  }
+  return value;
+}
+
+async function invokeOverview(channel: string, ...args: readonly unknown[]): Promise<SyncOverview> {
+  const value: unknown = await ipcRenderer.invoke(channel, ...args);
+  if (!isSyncOverview(value)) {
+    throw new Error("Main returned an unexpected sync overview");
   }
   return value;
 }
@@ -82,6 +94,17 @@ const bridge: KowhaiBridge = {
         ipcRenderer.off(ipcChannels.libraryNoteChanged, handler);
       };
     },
+    onChanged: (listener: (change: LibraryChange) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, change: unknown): void => {
+        if (isLibraryChange(change)) {
+          listener(change);
+        }
+      };
+      ipcRenderer.on(ipcChannels.libraryChanged, handler);
+      return () => {
+        ipcRenderer.off(ipcChannels.libraryChanged, handler);
+      };
+    },
   },
   google: {
     status: () => invokeGoogle(ipcChannels.googleStatus),
@@ -116,6 +139,21 @@ const bridge: KowhaiBridge = {
         throw new Error("Main returned an unexpected export result");
       }
       return value;
+    },
+  },
+  sync: {
+    overview: () => invokeOverview(ipcChannels.syncOverview),
+    setAutoSync: (on: boolean) => invokeOverview(ipcChannels.syncSetAuto, on),
+    onChanged: (listener: (overview: SyncOverview) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, overview: unknown): void => {
+        if (isSyncOverview(overview)) {
+          listener(overview);
+        }
+      };
+      ipcRenderer.on(ipcChannels.syncChanged, handler);
+      return () => {
+        ipcRenderer.off(ipcChannels.syncChanged, handler);
+      };
     },
   },
 };
