@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { ParseResult } from "@kowhai/core";
+import type { DriveAccount } from "./account-binding";
 import {
+  parseDriveAbout,
   parseDriveFile,
   parseDriveFileList,
   parseDriveFileMetadata,
@@ -85,6 +87,13 @@ export class GoogleDriveStore implements RemoteStore {
       }
       throw error;
     }
+  }
+
+  async account(): Promise<DriveAccount> {
+    const url = new URL(`${this.#apiBase}/drive/v3/about`);
+    url.searchParams.set("fields", "user(permissionId,emailAddress,displayName)");
+    const { user } = checked(parseDriveAbout(await this.#text(url, { method: "GET" })), "account");
+    return { id: user.permissionId, email: user.emailAddress ?? "", name: user.displayName ?? "" };
   }
 
   async read(id: string): Promise<Uint8Array> {
