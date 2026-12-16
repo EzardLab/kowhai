@@ -23,7 +23,11 @@ async function highlightLine(window: Page, text: string): Promise<void> {
   const { reader, viewer } = viewerOf(window);
   const line = viewer.locator(".textLayer span", { hasText: text }).first();
   await expect(line).toBeVisible({ timeout: 30_000 });
-  await reader.locator(".toolbar-button.highlight").click();
+  const tool = reader.locator(".toolbar-button.highlight");
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+  await expect(tool).toHaveClass(/\bactive\b/);
   const box = await line.boundingBox();
   if (box === null) {
     throw new Error(`The line "${text}" has no position on screen`);
