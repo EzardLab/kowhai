@@ -19,7 +19,14 @@ interface StoredFile {
   visibleAfterList: number;
 }
 
+export interface FakeDriveUser {
+  readonly permissionId: string;
+  readonly emailAddress?: string;
+  readonly displayName?: string;
+}
+
 export interface FakeDriveOptions {
+  readonly user?: FakeDriveUser;
   readonly pageSize?: number;
   readonly hideNewFilesForLists?: number;
 }
@@ -36,6 +43,7 @@ export class FakeDrive {
   readonly requests: FakeDriveRequest[] = [];
   readonly #files = new Map<string, StoredFile>();
   readonly #pageSize: number;
+  readonly #user: FakeDriveUser;
   readonly #hideNewFilesForLists: number;
   #nextId = 1;
   #listCount = 0;
@@ -46,6 +54,7 @@ export class FakeDrive {
 
   constructor(options: FakeDriveOptions = {}) {
     this.#pageSize = options.pageSize ?? 1000;
+    this.#user = options.user ?? { permissionId: "fake-user", emailAddress: "someone@example.com", displayName: "Someone" };
     this.#hideNewFilesForLists = options.hideNewFilesForLists ?? 0;
   }
 
@@ -126,6 +135,9 @@ export class FakeDrive {
     }
     const body = toBytes(init?.body);
     const path = url.pathname;
+    if (method === "GET" && path === "/drive/v3/about") {
+      return json({ user: { kind: "drive#user", ...this.#user } });
+    }
     if (method === "GET" && path === "/drive/v3/files") {
       return this.#list(query);
     }
