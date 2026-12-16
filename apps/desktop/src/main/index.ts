@@ -5,6 +5,7 @@ import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
+import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { broadcastLibraryChanges } from "./library-calls";
@@ -80,6 +81,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
   const account = new GoogleAccount({
     client: useFolder ? undefined : builtGoogleOAuthClient(),
     tokens: new GoogleTokenStore(dataDir, systemCipher),
+    binding: new AccountBindingFile(dataDir),
     host,
     openUrl: openGoogleSignInPage,
     unavailableMessage: useFolder
