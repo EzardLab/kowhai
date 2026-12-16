@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
+import { createServer } from "vite";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -207,6 +208,83 @@ const features = {
       await rm(root, { recursive: true, force: true });
     }
   },
+  versions: async ({ evidence }) => {
+    const root = await mkdtemp(join(tmpdir(), "kowhai-verify-versions-"));
+    const syncFolder = join(root, "sync");
+    const exportParent = join(root, "export");
+    await mkdir(syncFolder);
+    await mkdir(exportParent);
+    const seed = await loadSeed();
+    let opened;
+    try {
+      seed(syncFolder, "seed-a", ["Attention is all you need"]);
+      opened = await electron.launch({
+        args: [appDir, `--user-data-dir=${join(root, "profile")}`],
+        cwd: appDir,
+        env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_EXPORT_FOLDER: exportParent },
+      });
+      const window = await opened.firstWindow();
+      const syncNow = async () => {
+        await window.getByTestId("nav-sync").click();
+        await window.getByTestId("sync-now").click();
+        return waitFor(async () => (await window.getByTestId("sync-status").getAttribute("data-state")) === "ok");
+      };
+      const firstSync = await syncNow();
+      await window.getByTestId("nav-versions").click();
+      const screenShown = await window.getByTestId("versions-screen").waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false);
+      const autoAtStart = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="auto"]').count()) >= 1);
+      await window.getByTestId("version-label").fill("one paper");
+      await window.getByTestId("version-save").click();
+      const saved = window.getByTestId("version-item").filter({ hasText: "one paper" });
+      const savedShown = await waitFor(async () => (await saved.count()) === 1);
+      const savedId = await saved.getAttribute("data-version");
+      const savedShot = await evidence.screenshot(window, "versions-saved.png");
+      await window.getByTestId("export-folder").click();
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("kowhai-library"));
+      const exportText = await window.getByTestId("versions-message").textContent();
+      const exported = join(exportParent, "kowhai-library");
+      const manifest = await exists(join(exported, "kowhai-export.json"));
+      const gitRepo = await exists(join(exported, ".git"));
+      const exportShot = await evidence.screenshot(window, "versions-exported.png");
+      seed(syncFolder, "seed-b", ["Deep learning"]);
+      const secondSync = await syncNow();
+      await window.getByTestId("nav-versions").click();
+      const item = window.locator(`[data-testid="version-item"][data-version="${savedId ?? ""}"]`);
+      await item.getByTestId("version-restore").click();
+      const confirmShot = await evidence.screenshot(window, "versions-confirm.png");
+      await item.getByTestId("version-restore-confirm").click();
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("移除"));
+      const restoreText = await window.getByTestId("versions-message").textContent();
+      const backupShown = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="before-restore"]').count()) === 1);
+      const counts = await window.evaluate(async () => {
+        const versions = await globalThis.kowhai.versions.list();
+        const backup = versions.find((version) => version.reason === "before-restore")?.counts.papers;
+        const now = (await globalThis.kowhai.versions.save("after restore")).counts.papers;
+        return { backup, now };
+      });
+      const restoredShot = await evidence.screenshot(window, "versions-restored.png");
+      return {
+        checks: [
+          { name: "the seeded paper arrives through the sync folder", pass: firstSync && secondSync },
+          { name: "the versions screen opens from the side bar", pass: screenShown },
+          { name: "an automatic version is saved at start", pass: autoAtStart },
+          { name: "a named version appears in the list", pass: savedShown },
+          { name: "export writes kowhai-library with its manifest", pass: manifest },
+          { name: "the export folder is a git repository", pass: gitRepo },
+          { name: "the screen says where it exported", pass: exportText?.includes("kowhai-library") === true, actual: exportText },
+          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("移除 2") === true, actual: restoreText },
+          { name: "a before-restore backup appears and holds both papers", pass: backupShown && counts.backup === 2, actual: counts },
+          { name: "the library holds one paper after the restore", pass: counts.now === 1, actual: counts },
+        ],
+        screenshots: [savedShot, exportShot, confirmShot, restoredShot],
+      };
+    } finally {
+      if (opened) {
+        await opened.close().catch(() => opened.process().kill());
+      }
+      await rm(root, { recursive: true, force: true });
+    }
+  },
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -254,6 +332,22 @@ const features = {
     };
   },
 };
+
+async function loadSeed() {
+  const server = await createServer({
+    root: appDir,
+    configFile: false,
+    appType: "custom",
+    logLevel: "silent",
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  try {
+    const module = await server.ssrLoadModule(join(appDir, "e2e/seed-library.ts"));
+    return module.writeSeedDevice;
+  } finally {
+    await server.close();
+  }
+}
 
 async function launchProfile(userDataDir, syncFolder) {
   const app = await electron.launch({

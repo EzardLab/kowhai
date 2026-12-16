@@ -87,7 +87,6 @@ export class VersionsService {
     if (!restored.ok) {
       return { ok: false, message: restored.message };
     }
-    this.#host.owner();
     return { ok: true, restored: id, backup: backup.saved ? backup.version.id : backup.latest.id, ...restored.value };
   }
 
