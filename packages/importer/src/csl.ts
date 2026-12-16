@@ -19,15 +19,15 @@ export const cslTypes: ReadonlySet<string> = new Set([
   "thesis", "treaty", "webpage",
 ]);
 
-const typeAliases: Readonly<Record<string, string>> = {
-  "journal-article": "article-journal",
-  "proceedings-article": "paper-conference",
-  "book-chapter": "chapter",
-  "posted-content": "article",
-  dissertation: "thesis",
-  "conference-paper": "paper-conference",
-  preprint: "article",
-};
+const typeAliases: ReadonlyMap<string, string> = new Map([
+  ["journal-article", "article-journal"],
+  ["proceedings-article", "paper-conference"],
+  ["book-chapter", "chapter"],
+  ["posted-content", "article"],
+  ["dissertation", "thesis"],
+  ["conference-paper", "paper-conference"],
+  ["preprint", "article"],
+]);
 
 const stringVariables: ReadonlySet<string> = new Set([
   "abstract", "annote", "archive", "archive_collection", "archive_location", "archive-place", "authority",
@@ -162,7 +162,7 @@ function cleanType(value: unknown): string {
   if (cslTypes.has(type)) {
     return type;
   }
-  return typeAliases[type] ?? "document";
+  return typeAliases.get(type) ?? "document";
 }
 
 function arxivIdFromItem(fields: Readonly<Record<string, CslValue>>, doi: string | undefined): string | undefined {
