@@ -19,3 +19,5 @@ export {
   signInWithGoogle,
 } from "./google-oauth";
 export type { GoogleOAuthClient, GoogleSignInErrorReason, GoogleTokenSourceOptions, GoogleTokens, SignInOptions } from "./google-oauth";
+export { checkAccountBinding, decodeAccountBinding, encodeAccountBinding } from "./account-binding";
+export type { AccountBindingCheck, DriveAccount } from "./account-binding";
