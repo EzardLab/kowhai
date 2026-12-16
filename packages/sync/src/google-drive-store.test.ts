@@ -124,6 +124,43 @@ describe("GoogleDriveStore against the fake Drive", () => {
     expect(drive.folderCount("Kowhai")).toBe(1);
   });
 
+  it("reads the signed-in Google account", async () => {
+    const drive = new FakeDrive({ user: { permissionId: "perm-ada", emailAddress: "ada@example.com", displayName: "Ada" } });
+    expect(await storeFor(drive).account()).toEqual({ id: "perm-ada", email: "ada@example.com", name: "Ada" });
+    expect(drive.requests.at(-1)).toMatchObject({ path: "/drive/v3/about", query: { fields: "user(permissionId,emailAddress,displayName)" } });
+  });
+
+  it("reads an account that has no email or name", async () => {
+    const drive = new FakeDrive({ user: { permissionId: "perm-x" } });
+    expect(await storeFor(drive).account()).toEqual({ id: "perm-x", email: "", name: "" });
+  });
+
+  it("asks for a fresh token once when reading the account after a 401", async () => {
+    const drive = new FakeDrive();
+    let calls = 0;
+    const store = new GoogleDriveStore({
+      folderName: "Kowhai",
+      libraryId: "personal",
+      fetch: drive.fetch,
+      getAccessToken: ({ forceRefresh }) => {
+        calls += 1;
+        return Promise.resolve(forceRefresh ? drive.validToken : "stale");
+      },
+    });
+    expect((await store.account()).id).not.toBe("");
+    expect(calls).toBe(2);
+  });
+
+  it("rejects an account answer without a permission id", async () => {
+    const store = new GoogleDriveStore({
+      folderName: "Kowhai",
+      libraryId: "personal",
+      fetch: () => Promise.resolve(new Response(JSON.stringify({ user: { emailAddress: "a@b.c" } }), { status: 200 })),
+      getAccessToken: () => Promise.resolve("t"),
+    });
+    await expect(store.account()).rejects.toMatchObject({ retryable: false });
+  });
+
   it("rejects an answer that is not the expected shape", async () => {
     const store = new GoogleDriveStore({
       folderName: "Kowhai",
