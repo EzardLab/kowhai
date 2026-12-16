@@ -23,6 +23,15 @@ const folderList = z.object({
   files: z.array(driveFolder),
 });
 
+const driveAbout = z.object({
+  user: z.object({
+    permissionId: z.string().min(1),
+    emailAddress: z.string().optional(),
+    displayName: z.string().optional(),
+  }),
+});
+
+export type DriveAbout = z.output<typeof driveAbout>;
 export type DriveFile = z.output<typeof driveFile>;
 export type DriveFileList = z.output<typeof fileList>;
 export type DriveFolder = z.output<typeof driveFolder>;
@@ -45,4 +54,8 @@ export function parseDriveFolder(text: string): ParseResult<DriveFolder> {
 
 export function parseDriveFolderList(text: string): ParseResult<{ readonly files: readonly DriveFolder[] }> {
   return parseJson(folderList, text);
+}
+
+export function parseDriveAbout(text: string): ParseResult<DriveAbout> {
+  return parseJson(driveAbout, text);
 }
