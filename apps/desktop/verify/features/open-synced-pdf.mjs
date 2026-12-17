@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { showAllPapers } from "./library-nav.mjs";
 import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -38,7 +39,7 @@ async function syncNow(window) {
 }
 
 async function readFromLibrary(window) {
-  await window.getByTestId("nav-library").click();
+  await showAllPapers(window);
   await window.getByRole("button", { name: /sample-paper/u }).click();
   await window.getByTestId("paper-read").click();
 }
@@ -72,7 +73,7 @@ export async function openSyncedPdfFeature({ evidence }) {
     current = await launch(dirB, shared);
     const syncedB = await syncNow(current.window);
     const arrivedOnB = await waitFor(async () => existsSync(join(dirB, "papers", stored)));
-    await current.window.getByTestId("nav-library").click();
+    await showAllPapers(current.window);
     const listedOnB = await waitFor(() => current.window.getByRole("button", { name: /sample-paper/u }).isVisible());
     await rm(join(dirB, "papers", stored));
     await readFromLibrary(current.window);

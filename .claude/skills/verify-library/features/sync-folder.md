@@ -1,6 +1,6 @@
 # Sync the library through a shared folder
 
-The sync screen (同步 at the bottom of the side bar, or the sync status in the top bar): a status card with "立即同步", when it last synced and when it syncs next, an "自動同步" switch, and a "測試筆記" box. When the app starts with `KOWHAI_SYNC_FOLDER` set, Electron main syncs the library through that folder, by itself in the background (a few seconds after an edit, every minute otherwise) and on "立即同步". Two profiles pointed at the same folder share one library. This is the stand-in for Google Drive until sign-in is wired.
+The sync screen (同步 at the bottom of the icon rail, or the sync status in the top bar): a status card with "立即同步", when it last synced and when it syncs next, an "自動同步" switch, and a "測試筆記" box. When the app starts with `KOWHAI_SYNC_FOLDER` set, Electron main syncs the library through that folder, by itself in the background (a few seconds after an edit, every minute otherwise) and on "立即同步". Two profiles pointed at the same folder share one library. This is the stand-in for Google Drive until sign-in is wired.
 
 ## Sub-features
 

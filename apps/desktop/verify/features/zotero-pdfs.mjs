@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
+import { showAllPapers } from "./library-nav.mjs";
 import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -60,7 +61,7 @@ function storedPdfs(folder) {
 }
 
 async function readPaper(window, title, pageText = title) {
-  await window.getByTestId("nav-library").click();
+  await showAllPapers(window);
   await window.getByRole("button", { name: new RegExp(title, "u") }).click();
   await window.getByTestId("paper-read").click();
   return waitFor(

@@ -1,6 +1,6 @@
 # Keep text boxes, image areas and ink
 
-The reader screen (閱讀器 in the side bar). Besides highlights, zotero/reader's toolbar can draw a text box (`.toolbar-button.text`), mark an image area (`.toolbar-button.area`) and draw with a pen (`.toolbar-button.ink`). All three are saved to the library through Electron main like highlights, sync to other computers, go into exports, and are drawn again when the paper is reopened.
+The reader screen (閱讀器 in the icon rail). Besides highlights, zotero/reader's toolbar can draw a text box (`.toolbar-button.text`), mark an image area (`.toolbar-button.area`) and draw with a pen (`.toolbar-button.ink`). All three are saved to the library through Electron main like highlights, sync to other computers, go into exports, and are drawn again when the paper is reopened.
 
 ## Sub-features
 

@@ -11,7 +11,7 @@ One Tiptap note per paper, kept in the library's Yjs document so it saves as you
 
 ## How to get to it (user POV)
 
-Click 筆記 in the side bar, then a paper on the left.
+Click 筆記 in the icon rail, then a paper on the left.
 
 ## Driving it with Playwright Electron
 

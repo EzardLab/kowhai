@@ -1,6 +1,6 @@
 # Import papers
 
-The import screen (匯入 in the side bar, library section). The user adds papers from a Zotero export file, from a PDF, or by pasting DOIs and arXiv ids. Electron main does the work (`apps/desktop/src/main/import-calls.ts`): it parses the file or looks each id up through doi.org with `packages/importer`, adds new papers to the library through core, and skips papers already in the library. The renderer only gets a report back through `window.kowhai.importer`.
+The import screen (匯入 in the icon rail, library section). The user adds papers from a Zotero export file, from a PDF, or by pasting DOIs and arXiv ids. Electron main does the work (`apps/desktop/src/main/import-calls.ts`): it parses the file or looks each id up through doi.org with `packages/importer`, adds new papers to the library through core, and skips papers already in the library. The renderer only gets a report back through `window.kowhai.importer`.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ The import screen (匯入 in the side bar, library section). The user adds paper
 
 ## How to get to it (user POV)
 
-Start Kowhai, click 匯入 in the side bar. In Zotero choose "匯出文獻庫" with format CSL JSON or BibTeX, then pick that file under "Zotero 匯出檔". Or paste something like `10.1038/nature14539 arXiv:1706.03762` into the box and click "查詢並加入".
+Start Kowhai, click 匯入 in the icon rail. In Zotero choose "匯出文獻庫" with format CSL JSON or BibTeX, then pick that file under "Zotero 匯出檔". Or paste something like `10.1038/nature14539 arXiv:1706.03762` into the box and click "查詢並加入".
 
 ## Driving it with Playwright Electron
 

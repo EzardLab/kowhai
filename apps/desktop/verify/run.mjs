@@ -19,6 +19,8 @@ import { readerLayoutFeature } from "./features/reader-layout.mjs";
 import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
 import { folderOrganizingFeature } from "./features/folder-organizing.mjs";
 import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
+import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
+import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,7 +122,7 @@ const features = {
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
         { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
         { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
-        { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
+        { name: "the sync screen opens from the rail and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
         { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
         { name: "the most recently added paper comes first", pass: addedFirst === "Uncertainty quantification for reduced-order reactor models", actual: addedFirst },
@@ -429,7 +431,7 @@ const features = {
       return {
         checks: [
           { name: "the seeded paper arrives through the sync folder", pass: firstSync && secondSync },
-          { name: "the versions screen opens from the side bar", pass: screenShown },
+          { name: "the versions screen opens from the rail", pass: screenShown },
           { name: "an automatic version is saved at start", pass: autoAtStart },
           { name: "a named version appears in the list", pass: savedShown },
           { name: "export writes kowhai-library with its manifest", pass: manifest },
@@ -599,7 +601,7 @@ const features = {
     const errors = await window.getByTestId("import-error").count();
     return {
       checks: [
-        { name: "匯入 opens from the side bar", pass: shown },
+        { name: "匯入 opens from the rail", pass: shown },
         { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
         { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
         { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
@@ -621,6 +623,7 @@ const features = {
     const summaryText = await summary.textContent();
     const folderLines = await window.getByTestId("import-folders").locator("li").allTextContents();
     const importShot = await evidence.screenshot(window, "zotero-folders-import.png");
+    await openLibrary(window);
     const topLevel = await window.getByTestId("nav-collection").locator(".nav-item-label").allTextContents();
     await folder("Machine learning").click();
     const mlTitle = await title.textContent();
@@ -631,7 +634,7 @@ const features = {
     const childTitle = await title.textContent();
     const childRows = await rows.count();
     const treeShot = await evidence.screenshot(window, "zotero-folders-tree.png");
-    await window.getByTestId("nav-library").click();
+    await showAllPapers(window);
     const allTitle = await title.textContent();
     return {
       checks: [
@@ -641,7 +644,7 @@ const features = {
           pass: folderLines.join("|") === "Thermal hydraulics（1 篇）|Machine learning（3 篇）|Empty for now（0 篇）|Thermal hydraulics / Thermal striping（1 篇）",
           actual: folderLines,
         },
-        { name: "the side bar lists the top folders by name", pass: topLevel.join("|") === "Empty for now|Machine learning|Thermal hydraulics", actual: topLevel },
+        { name: "the folders column lists the top folders by name", pass: topLevel.join("|") === "Empty for now|Machine learning|Thermal hydraulics", actual: topLevel },
         { name: "a folder shows only its papers", pass: mlTitle === "Machine learning" && mlRows === 3, actual: `${mlTitle} ${mlRows}` },
         {
           name: "a subfolder opens under its parent and shows its paper",
@@ -654,6 +657,7 @@ const features = {
     };
   },
   "zotero-pdfs": zoteroPdfsFeature,
+  "two-column-nav": twoColumnNavFeature,
 };
 
 async function loadSeed() {

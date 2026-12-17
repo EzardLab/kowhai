@@ -1,0 +1,52 @@
+import type { AppView } from "./view-registry";
+
+export interface RailEntry {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly tip?: string;
+}
+
+export interface RailGroups {
+  readonly main: readonly RailEntry[];
+  readonly paused: readonly RailEntry[];
+  readonly end: readonly RailEntry[];
+}
+
+export const railIcons = {
+  library: "M5 4h4v16H5zM10 4h4v16h-4zM15.5 5.2l3.4-.9 3.1 15.3-3.4.9z",
+  reader: "M2 5.5c3.3-1.2 6.6-.9 10 1v13c-3.4-1.9-6.7-2.2-10-1zM22 5.5c-3.3-1.2-6.6-.9-10 1v13c3.4-1.9 6.7-2.2 10-1z",
+  sync: "M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6-1.2A4.6 4.6 0 0 0 7 18.5z",
+  view: "M4 4h16v16H4zM4 9h16",
+} as const;
+
+function entryOf(view: AppView): RailEntry {
+  return {
+    id: view.id,
+    label: view.label,
+    icon: view.icon ?? railIcons.view,
+    ...(view.detail === undefined ? {} : { tip: view.detail }),
+  };
+}
+
+export function railGroups(views: readonly AppView[]): RailGroups {
+  const inSection = (section: AppView["section"]) => views.filter((view) => view.section === section).map(entryOf);
+  return {
+    main: [
+      { id: "library", label: "書庫", icon: railIcons.library },
+      { id: "reader", label: "閱讀器", icon: railIcons.reader },
+      ...inSection("library"),
+    ],
+    paused: inSection("work"),
+    end: [...inSection("end"), { id: "sync", label: "同步", icon: railIcons.sync }],
+  };
+}
+
+export type LibraryPress = "go" | "toggle-column" | "toggle-popover";
+
+export function libraryPress({ onLibrary, narrow }: { readonly onLibrary: boolean; readonly narrow: boolean }): LibraryPress {
+  if (!onLibrary) {
+    return "go";
+  }
+  return narrow ? "toggle-popover" : "toggle-column";
+}
