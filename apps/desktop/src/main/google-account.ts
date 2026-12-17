@@ -165,7 +165,7 @@ export class GoogleAccount {
   #connect(client: GoogleOAuthClient, refreshToken: string, initial: InitialToken | undefined): GoogleDriveStore {
     this.#refreshToken = refreshToken;
     const store = this.#storeFor(client, refreshToken, initial);
-    this.#options.host.useStore("drive", store);
+    this.#options.host.useStore("drive", store, store);
     return store;
   }
 
