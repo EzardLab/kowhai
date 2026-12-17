@@ -24,6 +24,8 @@ export interface PopupMenuProps {
 
 const menuWidth = 260;
 const edge = 8;
+const itemHeight = 30;
+const headingHeight = 28;
 
 export function PopupMenu({ label, x, y, items, testId, onClose }: PopupMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
@@ -60,7 +62,9 @@ export function PopupMenu({ label, x, y, items, testId, onClose }: PopupMenuProp
   };
 
   const left = Math.max(edge, Math.min(x, window.innerWidth - menuWidth - edge));
-  const top = Math.max(edge, Math.min(y, window.innerHeight - edge - 48));
+  const sections = items.filter((item, index) => item.section !== undefined && item.section !== items[index - 1]?.section).length;
+  const height = Math.min(items.length * itemHeight + sections * headingHeight + 2 * edge, window.innerHeight - 2 * edge);
+  const top = Math.max(edge, Math.min(y, window.innerHeight - edge - height));
 
   return (
     <div
