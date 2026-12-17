@@ -16,7 +16,7 @@ Date: 2026-12-17. Phase 1 item #5, the "agent finds papers on a topic" part of K
 | `duplicate` | The agent listed it twice in this run |
 | `not-resolved` | The lookup failed, or the agent gave no identifier |
 
-The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 could not be looked up`. A person confirms a candidate with `verifyPaperCandidate()` (which adds the paper) or rejects it; that screen is the next pull request.
+The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 could not be looked up`. A person confirms a candidate with `verifyPaperCandidate()` (which adds the paper) or rejects it on the 找論文 screen.
 
 ## Why each choice
 
@@ -33,5 +33,10 @@ The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 cou
 
 ## Not yet
 
-- The screen to start a search and to confirm or reject found papers, and the IPC in Electron main that wires in the importer's lookup.
 - Using `title` to match papers that have no DOI or arXiv id in the library.
+
+## The screen (added later the same day)
+
+找論文 under 工作 starts a search and lists the found papers for review. Electron main runs one search at a time in a `FindPapersService` (`apps/desktop/src/main/find-papers-calls.ts`) with the importer's `createMetadataLookup(fetchHttp())`, a 15-minute limit and an `AbortController` behind "停止"; quitting the app stops a running search. Confirming and rejecting go through core as the library owner. For tests, `KOWHAI_LOOKUP_RECORDINGS` points main at a JSON file of recorded doi.org answers (`apps/desktop/e2e/fixtures/find-papers-lookup.json`, hand-written for the `10.5555` test DOIs) so the e2e test and the verify driver never reach the network.
+
+Core keeps a rejected candidate's rejection reason in the same `reason` field as the agent's reason, so after a rejection only the rejection reason can be shown. Keeping both needs a core change.
