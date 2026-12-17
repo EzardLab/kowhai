@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listPapers } from "@kowhai/core";
-import { createMetadataLookup } from "@kowhai/importer";
+import { createMetadataLookup, pdfSha256 } from "@kowhai/importer";
 import { doiOrgRecording, fixtureText, replayHttp } from "@kowhai/importer/testing";
 import { describe, expect, it } from "vitest";
 import { importExportFile, importIdentifiers, importPdf, paperLabel } from "./import-calls";
@@ -73,6 +73,8 @@ describe("importPdf", () => {
     expect(papers).toHaveLength(1);
     expect(papers[0]?.sha256).toMatch(/^[0-9a-f]{64}$/u);
     expect(papers[0]?.pageCount).toBe(1);
+    const stored = await library.readPaperFile(papers[0]?.sha256 ?? "");
+    expect(new TextDecoder().decode(stored)).toBe("Nature 521\nhttps://doi.org/10.1038/nature14539");
     const again = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
     expect(again).toEqual({ added: [], repeated: ["Deep learning"], problems: [] });
     await library.close();
@@ -91,11 +93,13 @@ describe("importPdf", () => {
     await library.close();
   });
 
-  it("asks for a DOI when the first pages have none, and adds nothing", async () => {
+  it("asks for a DOI when the first pages have none, and adds and stores nothing", async () => {
     const library = await host();
-    const result = await importPdf(library, pagesOf, lookup(), pdf("A paper with no identifier"));
+    const bytes = pdf("A paper with no identifier");
+    const result = await importPdf(library, pagesOf, lookup(), bytes);
     expect(result.problems).toEqual([{ where: "paper.pdf", message: "前 2 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI" }]);
     expect(listPapers(library.library)).toEqual([]);
+    expect(await library.readPaperFile(pdfSha256(bytes.bytes))).toBeUndefined();
     await library.close();
   });
 

@@ -101,8 +101,10 @@ export async function importPdf(
   switch (outcome.kind) {
     case "added":
     case "attached":
+      await host.savePaperFile(input.bytes);
       return { ...nothing, added: [paperLabel(outcome.paper)] };
     case "already-in-library":
+      await host.savePaperFile(input.bytes);
       return { ...nothing, repeated: [paperLabel(outcome.paper)] };
     case "has-other-file":
       return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");
