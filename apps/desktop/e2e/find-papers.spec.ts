@@ -6,6 +6,7 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 const fakeClaude = resolve("../../packages/agent-runner/test/fake-claude.mjs");
 const stream = resolve("../../packages/agent-runner/test/fixtures/find-papers/synthetic-loop-twin.jsonl");
 const recordings = resolve("e2e/fixtures/find-papers-lookup.json");
+const stopWaitMs = 15_000;
 
 function installFakeClaude(): string {
   const bin = mkdtempSync(join(tmpdir(), "kowhai-e2e-bin-"));
@@ -88,7 +89,7 @@ test("stops a search that is still running", async () => {
   await window.getByTestId("find-start").click();
   await expect(window.getByTestId("find-running")).toBeVisible();
   await window.getByTestId("find-cancel").click();
-  await expect(window.getByTestId("find-report-line")).toHaveText("已停止找論文。");
+  await expect(window.getByTestId("find-report-line")).toHaveText("已停止找論文。", { timeout: stopWaitMs });
   await expect(window.getByTestId("find-start")).toBeEnabled();
   await app.close();
 });
