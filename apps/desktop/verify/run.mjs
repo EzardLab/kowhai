@@ -502,6 +502,11 @@ const features = {
     const problemShown = await problem.waitFor({ timeout: 10_000 }).then(() => true, () => false);
     const problemText = problemShown ? await problem.textContent() : null;
     const problemShot = await evidence.screenshot(window, "import-problem.png");
+    await window.getByTestId("import-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+    const pdfProblem = window.getByTestId("import-problems").locator("li").filter({ hasText: "sample-paper.pdf" });
+    const pdfShown = await pdfProblem.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const pdfText = pdfShown ? await pdfProblem.textContent() : null;
+    const pdfShot = await evidence.screenshot(window, "import-pdf.png");
     const errors = await window.getByTestId("import-error").count();
     return {
       checks: [
@@ -509,9 +514,10 @@ const features = {
         { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
         { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
         { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
+        { name: "a PDF with no DOI is read and asks for its DOI", pass: pdfText?.includes("前 2 頁找不到 DOI 或 arXiv 編號") === true, actual: pdfText },
         { name: "no import error is shown", pass: errors === 0, actual: errors },
       ],
-      screenshots: [firstShot, problemShot],
+      screenshots: [firstShot, problemShot, pdfShot],
     };
   },
 };

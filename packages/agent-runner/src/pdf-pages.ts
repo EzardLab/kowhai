@@ -61,7 +61,14 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function loadWorkerOnThisThread(): Promise<void> {
+  if (Reflect.get(globalThis, "pdfjsWorker") === undefined) {
+    Reflect.set(globalThis, "pdfjsWorker", await import("pdfjs-dist/legacy/build/pdf.worker.mjs"));
+  }
+}
+
 export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): Promise<PdfPagesResult> {
+  await loadWorkerOnThisThread();
   const task = getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
