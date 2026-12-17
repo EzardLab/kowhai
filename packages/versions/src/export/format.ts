@@ -79,7 +79,19 @@ export const annotationsFileSchema = z
       quote: quote.optional(),
       fontSize: z.number().positive().optional(),
       rotation: z.number().optional(),
-      ink: z.strictObject({ width: z.number().positive(), paths: z.array(z.array(z.number()).min(2)).min(1) }).optional(),
+      ink: z
+        .strictObject({
+          width: z.number().positive(),
+          paths: z
+            .array(
+              z
+                .array(z.number())
+                .min(2)
+                .refine((points) => points.length % 2 === 0, "An ink path is a list of x, y pairs"),
+            )
+            .min(1),
+        })
+        .optional(),
       color,
       comment: z.string(),
       visibility: z.enum(["team", "private"]),

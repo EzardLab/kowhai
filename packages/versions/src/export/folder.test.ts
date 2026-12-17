@@ -19,7 +19,7 @@ import { parseJsonText } from "../boundaries/parse-text";
 import { testLibrary, value, writeNote } from "../testing/library";
 import { checkExportFolder } from "./check";
 import { exportLibrary } from "./folder";
-import { manifestSchema } from "./format";
+import { annotationsFileSchema, manifestSchema } from "./format";
 
 const quote = { exact: "the twin tracks the core", prefix: "", suffix: "" };
 const sha = "a".repeat(64);
@@ -210,6 +210,24 @@ describe("exporting the library to a folder", () => {
       ]),
     );
     expect(checkExportFolder(files)).toEqual({ ok: true });
+  });
+
+  it("the export check refuses an ink stroke with an odd number of coordinates", () => {
+    const entry = {
+      id: "a1",
+      kind: "ink",
+      page: 0,
+      rects: [[1, 2, 9, 9]],
+      color: "#2EA8E5",
+      comment: "",
+      visibility: "team",
+      createdAt: "2026-12-17T00:00:00.000Z",
+      updatedAt: "2026-12-17T00:00:00.000Z",
+      replies: [],
+    };
+    const sample = { ...entry, ink: { width: 2, paths: [[1, 2, 8, 8]] } };
+    expect(annotationsFileSchema.safeParse([sample]).error?.issues).toBeUndefined();
+    expect(annotationsFileSchema.safeParse([{ ...entry, ink: { width: 2, paths: [[1, 2, 8]] } }]).success).toBe(false);
   });
 
   it("exports an empty library that still passes the check", () => {
