@@ -120,7 +120,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     const openedAt = event.timeStamp;
     const open = async () => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const paper = await window.kowhai.reader.openPaper({ sha256: await sha256Hex(bytes), fileName: file.name });
+      const paper = await window.kowhai.reader.openPaper({ sha256: await sha256Hex(bytes), fileName: file.name, content: bytes });
       reader.current = null;
       setAnnotations(paper.annotations.map(toStored));
       setNeedsRelocation(new Set());

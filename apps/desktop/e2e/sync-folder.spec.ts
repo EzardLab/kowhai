@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -116,6 +117,31 @@ test("turning automatic sync off stops background syncs and is kept after a rest
   await syncNow(again.window);
   await expect(again.window.getByTestId("test-note")).toHaveValue("typed on B");
   await again.app.close();
+  await b.app.close();
+});
+
+test("a PDF opened in the reader on one profile reaches the other through the sync folder", async () => {
+  const shared = mkdtempSync(join(tmpdir(), "kowhai-e2e-pdf-shared-"));
+  const dirA = mkdtempSync(join(tmpdir(), "kowhai-e2e-pdf-a-"));
+  const dirB = mkdtempSync(join(tmpdir(), "kowhai-e2e-pdf-b-"));
+  const fixture = join(test.info().project.testDir, "fixtures/sample-paper.pdf");
+  const bytes = readFileSync(fixture);
+  const name = `${createHash("sha256").update(bytes).digest("hex")}.pdf`;
+
+  const a = await launch(dirA, shared);
+  await a.window.getByTestId("nav-reader").click();
+  await a.window.getByTestId("open-pdf").setInputFiles(fixture);
+  await expect(a.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+  await expect.poll(() => existsSync(join(dirA, "papers", name))).toBe(true);
+  await a.window.getByTestId("nav-sync").click();
+  await syncNow(a.window);
+  await a.app.close();
+  expect(readFileSync(join(shared, "papers", name)).equals(bytes)).toBe(true);
+
+  const b = await launch(dirB, shared);
+  await syncNow(b.window);
+  await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
+  expect(readFileSync(join(dirB, "papers", name)).equals(bytes)).toBe(true);
   await b.app.close();
 });
 
