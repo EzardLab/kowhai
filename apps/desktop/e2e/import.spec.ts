@@ -29,5 +29,9 @@ test("imports a Zotero export once and reports the repeats the second time", asy
   await expect(window.getByTestId("import-problems")).toContainText("找不到 DOI 或 arXiv 編號");
   await expect(window.getByTestId("import-error")).toHaveCount(0);
 
+  await window.getByTestId("import-pdf").setInputFiles(resolve(test.info().project.testDir, "fixtures/sample-paper.pdf"));
+  await expect(window.getByTestId("import-problems")).toContainText("sample-paper.pdf：前 2 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI");
+  await expect(window.getByTestId("import-error")).toHaveCount(0);
+
   await app.close();
 });

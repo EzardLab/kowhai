@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isImportReport, parseExportFileInput } from "./import-api";
+import { isImportReport, parseExportFileInput, parsePdfInput } from "./import-api";
 
 describe("isImportReport", () => {
   it("accepts a report", () => {
@@ -24,5 +24,18 @@ describe("parseExportFileInput", () => {
     expect(parseExportFileInput("a.bib")).toBeUndefined();
     expect(parseExportFileInput({ fileName: "a.bib" })).toBeUndefined();
     expect(parseExportFileInput({ fileName: 1, text: "" })).toBeUndefined();
+  });
+});
+
+describe("parsePdfInput", () => {
+  it("keeps the file name and bytes", () => {
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes })).toEqual({ fileName: "paper.pdf", bytes });
+  });
+
+  it("refuses anything else", () => {
+    expect(parsePdfInput("paper.pdf")).toBeUndefined();
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes: [37, 80] })).toBeUndefined();
+    expect(parsePdfInput({ fileName: 1, bytes: new Uint8Array() })).toBeUndefined();
   });
 });
