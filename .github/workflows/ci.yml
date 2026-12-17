@@ -75,6 +75,37 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: pnpm build
 
+      - name: DIAG electron launch timing
+        if: ${{ !cancelled() && runner.environment == 'self-hosted' }}
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          set -x
+          whoami; launchctl managername || true; echo "TMPDIR=$TMPDIR HOME=$HOME"
+          security list-keychains || true; security default-keychain || true
+          mkdir -p "$RUNNER_TEMP/diag"
+          cat > "$RUNNER_TEMP/diag/main.js" <<'JS'
+          const { app, BrowserWindow, safeStorage } = require("electron");
+          const t = Date.now();
+          const log = (m) => console.log(`[diag +${Date.now() - t}ms] ${m}`);
+          log("main start");
+          app.on("will-finish-launching", () => log("will-finish-launching"));
+          app.whenReady().then(async () => {
+            log("ready");
+            const w = new BrowserWindow({ show: true });
+            log("window created");
+            await w.loadURL("data:text/html,hi");
+            log("loaded");
+            if (process.env.DIAG_SAFE) { log("safeStorage " + (await safeStorage.isAsyncEncryptionAvailable())); }
+            app.quit();
+          });
+          JS
+          E=$(node -e 'console.log(require("electron"))' | tail -1)
+          for args in "" "--use-mock-keychain"; do
+            s=$(date +%s); timeout 60 "$E" "$RUNNER_TEMP/diag/main.js" $args --enable-logging=stderr 2>&1 | tail -40; echo "elapsed $(( $(date +%s) - s ))s args=[$args]"
+          done
+          s=$(date +%s); DIAG_SAFE=1 timeout 60 "$E" "$RUNNER_TEMP/diag/main.js" 2>&1 | tail -10; echo "elapsed $(( $(date +%s) - s ))s safe"
+
       - name: Allow the Electron sandbox on Ubuntu
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
