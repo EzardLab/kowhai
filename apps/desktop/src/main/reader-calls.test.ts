@@ -1,10 +1,10 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listPapers } from "@kowhai/core";
+import { addPaper, listPapers } from "@kowhai/core";
 import { sha256Of } from "@kowhai/sync";
 import { describe, expect, it } from "vitest";
-import { parsePaper, parseRecord, readerChannels, type ReaderAnnotationDraft } from "../shared/reader";
+import { parsePaper, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationDraft } from "../shared/reader";
 import type { IpcHandle } from "./library-calls";
 import { LibraryHost } from "./library-host";
 import { serveReader, titleFromFileName } from "./reader-calls";
@@ -113,6 +113,48 @@ describe("reader calls in main", () => {
     await expect(ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName: "x.pdf", content: other })).rejects.toThrow("does not match its hash");
     expect(await host.paperFiles.list()).toEqual([]);
     expect(listPapers(host.library)).toEqual([]);
+    await host.close();
+  });
+
+  it("opens a paper from the PDF kept on this computer, with its annotations", async () => {
+    const { host, ipc } = await served();
+    const paper = await openPaper(ipc);
+    await ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft });
+    const result = parseStoredPaperResult(await ipc.invoke(readerChannels.openStoredPaper, paper.paperId));
+    if (result?.kind !== "opened") {
+      throw new Error(`Expected the stored PDF to open, got ${JSON.stringify(result)}`);
+    }
+    expect(result.content).toEqual(pdf);
+    expect(result.fileName).toBe("Digital twins.pdf");
+    expect(result.paper.paperId).toBe(paper.paperId);
+    expect(result.paper.annotations.map((each) => each.quote?.exact)).toEqual([draft.quote?.exact]);
+    await host.close();
+  });
+
+  it("opens a paper once its PDF arrives from another computer", async () => {
+    const { host, ipc } = await served();
+    const added = addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "Synced elsewhere" }, sha256: sha });
+    if (!added.ok) {
+      throw new Error(added.message);
+    }
+    expect(parseStoredPaperResult(await ipc.invoke(readerChannels.openStoredPaper, added.value.id))).toEqual({ kind: "not-here", title: "Synced elsewhere" });
+    await host.paperFiles.write(pdf);
+    const result = parseStoredPaperResult(await ipc.invoke(readerChannels.openStoredPaper, added.value.id));
+    expect(result?.kind).toBe("opened");
+    expect(result?.kind === "opened" ? result.content : undefined).toEqual(pdf);
+    expect(listPapers(host.library)).toHaveLength(1);
+    await host.close();
+  });
+
+  it("says when a paper has no PDF or is not in the library", async () => {
+    const { host, ipc } = await served();
+    const added = addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "Metadata only" } });
+    if (!added.ok) {
+      throw new Error(added.message);
+    }
+    expect(parseStoredPaperResult(await ipc.invoke(readerChannels.openStoredPaper, added.value.id))).toEqual({ kind: "no-pdf", title: "Metadata only" });
+    expect(parseStoredPaperResult(await ipc.invoke(readerChannels.openStoredPaper, "missing"))).toEqual({ kind: "unknown" });
+    await expect(ipc.invoke(readerChannels.openStoredPaper, "")).rejects.toThrow("Unexpected input");
     await host.close();
   });
 
