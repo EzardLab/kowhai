@@ -1,6 +1,6 @@
 # Packaging
 
-`pnpm package` builds the app and makes an unsigned installer for the computer it runs on. The `Package` workflow (`.github/workflows/package.yml`) runs it on macOS, Windows and Linux on every push to `main`, on pull requests that change packaging files, and by hand from the Actions tab.
+`pnpm package` builds the app and makes an unsigned installer for the computer it runs on. The `Package` workflow (`.github/workflows/package.yml`) runs it on macOS, Windows and Linux when a `v*` tag is pushed and by hand from the Actions tab (decision 0018). To check a packaging change before it merges, run the workflow by hand on its branch.
 
 | System | File | Made from |
 |---|---|---|

@@ -4,6 +4,7 @@ import type {
   candidateFieldsSchema,
   claimFieldsSchema,
   cslItemSchema,
+  inkSchema,
   jobSchema,
   memberSchema,
   paperSchema,
@@ -17,6 +18,7 @@ export type Paper = z.infer<typeof paperSchema>;
 export type CslItem = z.infer<typeof cslItemSchema>;
 export type TextQuote = z.infer<typeof textQuoteSchema>;
 export type Annotation = z.infer<typeof annotationSchema>;
+export type Ink = z.infer<typeof inkSchema>;
 export type Reply = z.infer<typeof replySchema>;
 export type Job = z.infer<typeof jobSchema>;
 export type StoredReview = z.infer<typeof storedReviewSchema>;

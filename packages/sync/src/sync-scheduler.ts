@@ -12,6 +12,7 @@ export interface SyncSchedulerOptions {
   readonly intervalMs?: number;
   readonly firstRetryMs?: number;
   readonly longestRetryMs?: number;
+  readonly longestOfflineRetryMs?: number;
 }
 
 export interface SyncSchedulerStatus {
@@ -28,6 +29,7 @@ export const defaultSchedule = {
   intervalMs: 60_000,
   firstRetryMs: 5_000,
   longestRetryMs: 5 * 60_000,
+  longestOfflineRetryMs: 30_000,
 } as const;
 
 const systemTimers: SchedulerTimers = {
@@ -47,6 +49,7 @@ export class SyncScheduler {
   readonly #intervalMs: number;
   readonly #firstRetryMs: number;
   readonly #longestRetryMs: number;
+  readonly #longestOfflineRetryMs: number;
   readonly #listeners = new Set<(status: SyncSchedulerStatus) => void>();
   #running = false;
   #syncing: Promise<SyncResult> | undefined;
@@ -64,6 +67,7 @@ export class SyncScheduler {
     this.#intervalMs = options.intervalMs ?? defaultSchedule.intervalMs;
     this.#firstRetryMs = options.firstRetryMs ?? defaultSchedule.firstRetryMs;
     this.#longestRetryMs = options.longestRetryMs ?? defaultSchedule.longestRetryMs;
+    this.#longestOfflineRetryMs = options.longestOfflineRetryMs ?? defaultSchedule.longestOfflineRetryMs;
   }
 
   get status(): SyncSchedulerStatus {
@@ -167,7 +171,8 @@ export class SyncScheduler {
       return this.#longestRetryMs;
     }
     const doubled = this.#firstRetryMs * 2 ** Math.min(this.#failuresInARow - 1, 16);
-    return Math.min(doubled, this.#longestRetryMs);
+    const longest = failure.status === undefined ? Math.min(this.#longestOfflineRetryMs, this.#longestRetryMs) : this.#longestRetryMs;
+    return Math.min(doubled, longest);
   }
 
   #scheduleNoLaterThan(delayMs: number): void {

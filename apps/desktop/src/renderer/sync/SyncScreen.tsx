@@ -56,7 +56,13 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
       <div className="sync-card">
         <div className="sync-row">
           <span className="text-label">狀態</span>
-          <span data-testid="sync-status" data-state={status?.state ?? "loading"} data-mode={status?.mode ?? "loading"}>
+          <span
+            data-testid="sync-status"
+            data-state={status?.state ?? "loading"}
+            data-mode={status?.mode ?? "loading"}
+            data-problem={status?.problem ?? status?.papers?.problem ?? ""}
+            title={status?.message ?? ""}
+          >
             {describeSync(status)}
           </span>
           <Button

@@ -6,7 +6,7 @@ export interface HttpResponse {
 
 export type HttpGet = (url: string, headers: Readonly<Record<string, string>>) => Promise<HttpResponse>;
 
-export const userAgent = "Kowhai/0.0 (https://github.com/EzardShih/kowhai)";
+export const userAgent = "Kowhai/0.0 (https://github.com/EzardLab/kowhai)";
 
 export function fetchHttp(fetchImpl: typeof fetch = fetch, timeoutMs = 15_000): HttpGet {
   return async (url, headers) => {

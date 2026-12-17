@@ -16,11 +16,24 @@ export type SyncMode = "off" | "folder" | "drive";
 
 export type SyncState = "never" | "syncing" | "ok" | "failed";
 
+export type SyncProblemKind = "offline" | "sign-in" | "drive-full" | "rate-limited" | "server" | "other";
+
+export interface PaperSyncSummary {
+  readonly uploaded: number;
+  readonly downloaded: number;
+  readonly notUploadedYet: number;
+  readonly damaged: number;
+  readonly failed: number;
+  readonly problem: SyncProblemKind | null;
+}
+
 export interface SyncStatus {
   readonly mode: SyncMode;
   readonly state: SyncState;
   readonly message: string;
   readonly deviceId: string;
+  readonly problem: SyncProblemKind | null;
+  readonly papers: PaperSyncSummary | null;
 }
 
 export interface SyncOverview {
@@ -146,15 +159,38 @@ export function isAgentSelfTestResult(value: unknown): value is AgentSelfTestRes
 const syncModes: readonly unknown[] = ["off", "folder", "drive"];
 const syncStates: readonly unknown[] = ["never", "syncing", "ok", "failed"];
 
-export function isSyncStatus(value: unknown): value is SyncStatus {
+const syncProblems: readonly unknown[] = ["offline", "sign-in", "drive-full", "rate-limited", "server", "other"];
+
+function isProblemOrNull(value: unknown): value is SyncProblemKind | null {
+  return value === null || syncProblems.includes(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isPaperSyncSummary(value: unknown): value is PaperSyncSummary {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   return (
+    ["uploaded", "downloaded", "notUploadedYet", "damaged", "failed"].every((key) => isCount(Reflect.get(value, key))) &&
+    isProblemOrNull(Reflect.get(value, "problem"))
+  );
+}
+
+export function isSyncStatus(value: unknown): value is SyncStatus {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const papers: unknown = Reflect.get(value, "papers");
+  return (
     syncModes.includes(Reflect.get(value, "mode")) &&
     syncStates.includes(Reflect.get(value, "state")) &&
     hasString(value, "message") &&
-    hasString(value, "deviceId")
+    hasString(value, "deviceId") &&
+    isProblemOrNull(Reflect.get(value, "problem")) &&
+    (papers === null || isPaperSyncSummary(papers))
   );
 }
 

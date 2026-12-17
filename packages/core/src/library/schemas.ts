@@ -51,7 +51,17 @@ export const replySchema = z.object({
   createdAt: timestampSchema,
 });
 
-export const annotationKinds = ["highlight", "underline", "note"] as const;
+export const inkPathSchema = z
+  .array(z.number())
+  .min(2)
+  .refine((points) => points.length % 2 === 0, "An ink path is a list of x, y pairs");
+
+export const inkSchema = z.object({
+  width: z.number().positive(),
+  paths: z.array(inkPathSchema).min(1),
+});
+
+export const annotationKinds = ["highlight", "underline", "note", "text", "image", "ink"] as const;
 export const visibilities = ["team", "private"] as const;
 
 export const annotationSchema = z.object({
@@ -61,6 +71,9 @@ export const annotationSchema = z.object({
   page: pageSchema,
   rects: z.array(rectSchema),
   quote: textQuoteSchema.optional(),
+  fontSize: z.number().positive().optional(),
+  rotation: z.number().optional(),
+  ink: inkSchema.optional(),
   color: colorSchema,
   comment: z.string(),
   visibility: z.enum(visibilities),

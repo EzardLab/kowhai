@@ -2,7 +2,8 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers } from "@kowhai/core";
-import { LocalFolderStore, LocalPaperFiles, decodeDeviceFile, sha256Of, type RemotePaperFiles } from "@kowhai/sync";
+import { GoogleDriveStore, LocalFolderStore, LocalPaperFiles, decodeDeviceFile, sha256Of, type RemotePaperFiles } from "@kowhai/sync";
+import { FakeDrive } from "@kowhai/sync/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { LibraryChange, SyncOverview } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
@@ -33,7 +34,7 @@ describe("LibraryHost", () => {
     const second = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
     expect(second.deviceId).toBe(first.deviceId);
     expect(second.note).toBe("first line");
-    expect(second.status).toEqual({ mode: "off", state: "never", message: "", deviceId: first.deviceId });
+    expect(second.status).toEqual({ mode: "off", state: "never", message: "", deviceId: first.deviceId, problem: null, papers: null });
     await second.close();
   });
 
@@ -91,6 +92,55 @@ describe("LibraryHost", () => {
     await b.close();
   });
 
+  describe("sending an unsynced edit on close", () => {
+    const slow = { afterEditMs: 60_000, intervalMs: 60_000, firstRetryMs: 60_000, longestRetryMs: 60_000 } as const;
+
+    async function slowHost(label: string, store: LocalFolderStore, autoSync: boolean): Promise<LibraryHost> {
+      const host = await LibraryHost.open({ dataDir: await tempDir(label), mode: "folder", store, saveDelayMs: 5, autoSync, schedule: slow });
+      if (autoSync) {
+        await vi.waitFor(() => {
+          expect(host.status.state).toBe("ok");
+        });
+      }
+      return host;
+    }
+
+    it("sends an edit made just before quitting", async () => {
+      const folder = await tempDir("quit-shared");
+      const a = await slowHost("quit-a", new LocalFolderStore(folder), true);
+      a.setNote("written just before quit");
+      await a.close({ sendUnsyncedEditForMs: 2_000 });
+      const b = await slowHost("quit-b", new LocalFolderStore(folder), false);
+      await b.syncNow();
+      expect(b.note).toBe("written just before quit");
+      await b.close();
+    });
+
+    it("sends nothing when asked not to wait or when automatic sync is off", async () => {
+      const folder = await tempDir("quit-none");
+      const a = await slowHost("quit-none-a", new LocalFolderStore(folder), true);
+      a.setNote("not sent");
+      await a.close();
+      const off = await slowHost("quit-off", new LocalFolderStore(folder), false);
+      off.setNote("not sent either");
+      await off.close({ sendUnsyncedEditForMs: 2_000 });
+      const b = await slowHost("quit-none-b", new LocalFolderStore(folder), false);
+      await b.syncNow();
+      expect(b.note).toBe("");
+      await b.close();
+    });
+
+    it("stops waiting when the store does not answer in time", async () => {
+      const store = new LocalFolderStore(await tempDir("quit-hang"));
+      const host = await slowHost("quit-hang-a", store, true);
+      vi.spyOn(store, "list").mockReturnValue(new Promise(() => undefined));
+      host.setNote("waits");
+      const started = Date.now();
+      await host.close({ sendUnsyncedEditForMs: 100 });
+      expect(Date.now() - started).toBeLessThan(2_000);
+    });
+  });
+
   it("reports a failed sync and keeps the note", async () => {
     const dataDir = await tempDir("fail");
     const store = new LocalFolderStore(join(dataDir, "device-id", "cannot-be-a-folder"));
@@ -98,8 +148,22 @@ describe("LibraryHost", () => {
     host.setNote("kept");
     const status = await host.syncNow();
     expect(status.state).toBe("failed");
+    expect(status.problem).toBe("other");
     expect(status.message).not.toBe("");
     expect(host.note).toBe("kept");
+    await host.close();
+  });
+
+  it("names the problem when Google Drive cannot be reached or is full", async () => {
+    const drive = new FakeDrive();
+    const store = new GoogleDriveStore({ folderName: "Kowhai", libraryId: "default", fetch: drive.fetch, getAccessToken: () => Promise.resolve(drive.validToken) });
+    const host = await LibraryHost.open({ dataDir: await tempDir("drive-problems"), mode: "drive", store, paperStore: store });
+    drive.setOffline(true);
+    expect(await host.syncNow()).toMatchObject({ mode: "drive", state: "failed", problem: "offline", papers: null });
+    drive.setOffline(false);
+    drive.failNext(1, 403, '{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}');
+    expect(await host.syncNow()).toMatchObject({ state: "failed", problem: "drive-full" });
+    expect(await host.syncNow()).toMatchObject({ state: "ok", problem: null, papers: { failed: 0, problem: null } });
     await host.close();
   });
 
@@ -257,16 +321,18 @@ describe("LibraryHost", () => {
       const synced = await a.syncNow();
       expect(synced).toMatchObject({ state: "ok" });
       expect(synced.message).toContain("Paper files: 1 uploaded, 0 downloaded.");
+      expect(synced.papers).toEqual({ uploaded: 1, downloaded: 0, notUploadedYet: 0, damaged: 0, failed: 0, problem: null });
       expect(await b.readPaperFile(sha256)).toBeUndefined();
       const pulled = await b.syncNow();
       expect(pulled.message).toContain("Paper files: 0 uploaded, 1 downloaded.");
+      expect(pulled.papers).toMatchObject({ downloaded: 1, problem: null });
       expect(await b.readPaperFile(sha256)).toEqual(pdf);
       expect((await readdir(folder)).filter((name) => name.endsWith(".kowhai"))).toHaveLength(2);
       await a.close();
       await b.close();
     });
 
-    it("reports a paper file failure as a failed sync that can be retried, after the library synced", async () => {
+    it("keeps the library sync ok when paper files fail, and says so in the paper summary", async () => {
       const folder = await tempDir("paper-failing");
       const failing: RemotePaperFiles = {
         listPaperFiles: () => Promise.reject(new Error("paper store down")),
@@ -276,7 +342,9 @@ describe("LibraryHost", () => {
       const host = await folderHost("paper-fail", folder, failing);
       addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "Needs a file" }, sha256: sha256Of(pdf) });
       const status = await host.syncNow();
-      expect(status).toMatchObject({ state: "failed", message: "Paper files: paper store down" });
+      expect(status).toMatchObject({ state: "ok", problem: null, papers: { failed: 0, problem: "other" } });
+      expect(status.message).toContain("Paper files: paper store down");
+      expect(host.overview.failuresInARow).toBe(0);
       expect((await readdir(folder)).filter((name) => name.endsWith(".kowhai"))).toHaveLength(1);
       await host.close();
     });

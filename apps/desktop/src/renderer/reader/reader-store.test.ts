@@ -16,6 +16,15 @@ const record: ReaderAnnotationRecord = {
 };
 
 describe("reader store in the renderer", () => {
+  it("keeps a text box's font size and rotation and ink strokes", () => {
+    const placed = { ...record };
+    delete placed.quote;
+    const text = toStored({ ...placed, kind: "text", fontSize: 18, rotation: 90 });
+    const ink = toStored({ ...placed, kind: "ink", ink: { width: 2, paths: [[1, 2, 3, 4]] } });
+    expect(text).toMatchObject({ kind: "text", fontSize: 18, rotation: 90 });
+    expect(ink.ink).toEqual({ width: 2, paths: [[1, 2, 3, 4]] });
+  });
+
   it("hashes a PDF the same way main stores it", async () => {
     expect(await sha256Hex(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });

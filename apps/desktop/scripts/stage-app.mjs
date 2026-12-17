@@ -24,7 +24,7 @@ const stagedPackage = {
   version: desktopPackage.version,
   description: "Desktop paper library where people and AI agents read, annotate and review papers together.",
   author: { name: "Kowhai contributors" },
-  homepage: "https://github.com/EzardShih/kowhai",
+  homepage: "https://github.com/EzardLab/kowhai",
   license: desktopPackage.license,
   desktopName: "kowhai.desktop",
   main: mainEntry.split("\\").join("/"),

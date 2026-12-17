@@ -13,6 +13,7 @@ import {
   paperFileHashes,
   sha256Of,
   syncOrigin,
+  syncProblemOf,
   type PaperFileSyncResult,
   type RemotePaperFiles,
   type RemoteStore,
@@ -21,7 +22,7 @@ import {
   type SyncSchedulerStatus,
 } from "@kowhai/sync";
 import * as Y from "yjs";
-import type { LibraryChange, SyncMode, SyncOverview, SyncStatus } from "../shared/bridge";
+import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncStatus } from "../shared/bridge";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
@@ -61,21 +62,37 @@ function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefi
     return result.message;
   }
   const library = `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`;
-  if (papers === undefined || !papers.ok) {
+  if (papers === undefined) {
     return library;
+  }
+  if (!papers.ok) {
+    return `${library} Paper files: ${papers.message}`;
   }
   const problems = papers.missing.length + papers.damaged.length;
   return `${library} Paper files: ${String(papers.uploaded.length)} uploaded, ${String(papers.downloaded.length)} downloaded${problems === 0 ? "" : `, ${String(problems)} not available`}.`;
 }
 
-function asSyncFailure(library: SyncResult, papers: PaperFileSyncResult & { readonly ok: false }): SyncResult {
+function summarizePapers(papers: PaperFileSyncResult | undefined, remote: "drive" | "folder"): PaperSyncSummary | null {
+  if (papers === undefined) {
+    return null;
+  }
+  if (!papers.ok) {
+    return {
+      uploaded: papers.uploaded.length,
+      downloaded: papers.downloaded.length,
+      notUploadedYet: 0,
+      damaged: 0,
+      failed: papers.failedFiles.length,
+      problem: syncProblemOf(papers, remote),
+    };
+  }
   return {
-    ok: false,
-    storeCalls: library.storeCalls + papers.storeCalls,
-    downloaded: library.downloaded,
-    message: `Paper files: ${papers.message}`,
-    status: papers.status,
-    retryable: papers.retryable,
+    uploaded: papers.uploaded.length,
+    downloaded: papers.downloaded.length,
+    notUploadedYet: papers.missing.length,
+    damaged: papers.damaged.length,
+    failed: 0,
+    problem: null,
   };
 }
 
@@ -168,7 +185,7 @@ export class LibraryHost {
     this.#autoSync = options.autoSync ?? false;
     this.#timers = options.timers;
     this.#scheduleOptions = options.schedule ?? {};
-    this.#status = { mode: "off", state: "never", message: "", deviceId };
+    this.#status = { mode: "off", state: "never", message: "", deviceId, problem: null, papers: null };
     doc.on("update", this.#onUpdate);
     doc.on("afterTransaction", this.#afterTransaction);
     this.useStore(options.mode, options.store, options.paperStore);
@@ -261,12 +278,11 @@ export class LibraryHost {
         sync: async () => {
           const result = await sync.sync();
           const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
-          const combined = paperResult !== undefined && !paperResult.ok ? asSyncFailure(result, paperResult) : result;
           if (this.#sync === sync) {
-            this.#lastResult = combined;
+            this.#lastResult = result;
             this.#lastPaperResult = paperResult;
           }
-          return combined;
+          return result;
         },
       });
       this.#sync = sync;
@@ -320,16 +336,38 @@ export class LibraryHost {
     await this.#saving;
   }
 
-  async close(): Promise<void> {
+  async close(options: { readonly sendUnsyncedEditForMs?: number } = {}): Promise<void> {
     if (this.#closed) {
       return;
     }
     await this.flush();
+    await this.#sendUnsyncedEdit(options.sendUnsyncedEditForMs ?? 0);
     this.#closed = true;
     this.#doc.off("update", this.#onUpdate);
     this.#doc.off("afterTransaction", this.#afterTransaction);
     this.#stopSync();
     this.#refreshStatus();
+  }
+
+  async #sendUnsyncedEdit(waitMs: number): Promise<void> {
+    const sync = this.#sync;
+    if (sync === undefined || waitMs <= 0 || !this.#autoSync || !sync.hasLocalChanges) {
+      return;
+    }
+    this.#scheduler?.stop();
+    let stopWaiting: () => void = () => undefined;
+    const gaveUp = new Promise<void>((resolve) => {
+      const handle = setTimeout(resolve, waitMs);
+      stopWaiting = () => {
+        clearTimeout(handle);
+      };
+    });
+    const sent = sync.sync().then(
+      () => undefined,
+      () => undefined,
+    );
+    await Promise.race([sent, gaveUp]);
+    stopWaiting();
   }
 
   #switchedOffDuring(scheduler: SyncScheduler): boolean {
@@ -351,11 +389,15 @@ export class LibraryHost {
   #refreshStatus(): void {
     const result = this.#lastResult;
     const state = this.#schedule.syncing ? "syncing" : result === undefined ? "never" : result.ok ? "ok" : "failed";
+    const remote = this.#mode === "drive" ? "drive" : "folder";
+    const settled = state !== "syncing" && result !== undefined;
     this.#status = {
       mode: this.#mode,
       state,
-      message: state === "syncing" || result === undefined ? "" : describeResult(result, this.#lastPaperResult),
+      message: settled ? describeResult(result, this.#lastPaperResult) : "",
       deviceId: this.deviceId,
+      problem: settled && !result.ok ? syncProblemOf(result, remote) : null,
+      papers: settled && result.ok ? summarizePapers(this.#lastPaperResult, remote) : null,
     };
     this.#emitSync();
   }

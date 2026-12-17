@@ -140,6 +140,27 @@ describe("createAnnotationSession", () => {
     expect(await session.edit("core-1", { color: "#5fb236" })).toBeUndefined();
   });
 
+  it("does not bring back an annotation removed from the app's list when a late save from the reader arrives", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session, seen } = open(store);
+    await session.saved([fromReader("R1")]);
+    await session.discard("core-1");
+    await session.saved([fromReader("R1", { comment: "late" })]);
+    expect(rows.size).toBe(0);
+    expect(session.annotations()).toEqual([]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove"]);
+    expect(seen.errors).toEqual([]);
+  });
+
+  it("keeps an annotation the reader brings back after the reader itself deleted it", async () => {
+    const { store, rows } = fakeStore();
+    const { session } = open(store);
+    await session.saved([fromReader("R1")]);
+    await session.deleted(["R1"]);
+    await session.saved([fromReader("R1")]);
+    expect(rows.size).toBe(1);
+  });
+
   it("moves a stored annotation to a new place under the same reader id, keeping colour and comment", async () => {
     const { store, rows, calls } = fakeStore();
     const { session } = open(store);
@@ -180,10 +201,30 @@ describe("createAnnotationSession", () => {
     expect(rows.size).toBe(1);
   });
 
-  it("reports kinds it does not keep and stores nothing for them", async () => {
+  it("keeps ink strokes, and an erased stroke replaces the stored one", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session } = open(store);
+    await session.saved([fromReader("INK", { type: "ink", text: undefined, position: { pageIndex: 0, paths: [[1, 2, 3, 4], [5, 6, 7, 8]], width: 2 } })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "ink", ink: { width: 2, paths: [[1, 2, 3, 4], [5, 6, 7, 8]] }, rects: [[0, 1, 8, 9]] }]);
+    await session.saved([fromReader("INK", { type: "ink", text: undefined, position: { pageIndex: 0, paths: [[1, 2, 3, 4]], width: 2 } })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "ink", ink: { width: 2, paths: [[1, 2, 3, 4]] } }]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove", "add"]);
+  });
+
+  it("saves the words typed into a text box as an edit, not a move", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session } = open(store);
+    const position = { pageIndex: 0, fontSize: 14, rotation: 0, rects: [[10, 20, 110, 40]] };
+    await session.saved([fromReader("TXT", { type: "text", text: undefined, comment: "", position })]);
+    await session.saved([fromReader("TXT", { type: "text", text: undefined, comment: "Check this", position })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "text", fontSize: 14, comment: "Check this" }]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "update"]);
+  });
+
+  it("reports an annotation whose position it cannot read and stores nothing for it", async () => {
     const { store, rows } = fakeStore();
     const { session, seen } = open(store);
-    await session.saved([fromReader("INK", { type: "ink", position: { pageIndex: 0, paths: [[1, 2, 3, 4]], width: 2 } })]);
+    await session.saved([fromReader("INK", { type: "ink", position: { pageIndex: 0, paths: [[1, 2, 3]], width: 2 } })]);
     expect(rows.size).toBe(0);
     expect(seen.unsupported.map((each) => each.readerId)).toEqual(["INK"]);
   });
