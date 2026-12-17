@@ -26,7 +26,7 @@ function toReviewClaim(claim: AnyClaim): ReviewClaim {
     quoteCheck: claim.quoteCheck ?? "unchecked",
   } as const;
   if (claim.state === "rejected") {
-    return { ...base, state: "rejected", reason: claim.reason };
+    return { ...base, state: "rejected", reason: claim.rejectionReason };
   }
   if (claim.state === "verified" && claim.originalText !== undefined) {
     return { ...base, state: "verified", originalText: claim.originalText };

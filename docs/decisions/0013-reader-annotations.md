@@ -12,9 +12,10 @@ zotero/reader ([0003](0003-zotero-reader.md)) draws and edits highlights, underl
 - **Moving is remove and add.** Core lets `kind`, `color` and `comment` change in place. When a reader edit changes the page, the rectangles, the quoted words, an ink stroke, or a text box's size or rotation, the session removes the stored annotation and adds a new one.
 - **One queue per annotation.** Saves and deletes for the same reader annotation run in order, so an edit that arrives while the first save is still writing waits for it. A failed write is reported and later edits still run.
 - **"需重新定位" when the words are gone.** When a paper is opened, each stored quote is checked against its page's text (whitespace-insensitive). An annotation whose quote is no longer on that page, or whose page no longer exists, is marked as needing relocation. A page whose text cannot be read is not marked.
+- **"重新定位" moves it on request.** A marked card has a "重新定位" button. `anchorQuote` searches the page's text for the quote (whitespace-insensitive), trying the stored page first and then the pages around it, and picks between repeats by how much of the saved prefix and suffix match. It rebuilds the rectangles from the page's text positions, sized like zotero/reader's own (from the font's descent to its ascent), and the session moves the annotation with remove and add. When the words are on no page, the card says so and nothing is stored.
 
 ## Why
 
 - Rectangles alone break silently when a PDF is replaced by another version; words alone cannot place a highlight that has no text. Keeping both lets the reader draw from the rectangles and lets the library notice when they no longer cover the same words.
-- Marking instead of moving: v1 does not try to find the words elsewhere and move the highlight, because a wrong guess would be stored and synced. The person sees the mark and fixes it.
+- Marking first, moving on request: Kowhai never moves a highlight by itself, because a wrong guess would be stored and synced. The person sees the mark, presses "重新定位", and sees where the highlight landed.
 - Remove and add for moves keeps core's update rules (no position changes in place, which two devices could merge into a shape neither drew).

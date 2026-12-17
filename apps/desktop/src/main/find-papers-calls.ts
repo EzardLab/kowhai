@@ -112,7 +112,7 @@ export function toCandidateView(candidate: AnyPaperCandidate): PaperCandidateVie
     ...(venue === undefined ? {} : { venue }),
     ...(candidate.doi === undefined ? {} : { doi: candidate.doi }),
     ...(candidate.arxivId === undefined ? {} : { arxivId: candidate.arxivId }),
-    ...(candidate.state === "rejected" ? { rejectReason: candidate.reason } : {}),
+    ...(candidate.state === "rejected" ? { rejectReason: candidate.rejectionReason } : {}),
   };
 }
 

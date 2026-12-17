@@ -9,6 +9,7 @@ import {
   getAnnotation,
   getClaim,
   getPaper,
+  getPaperCandidate,
   listAnnotations,
   listClaims,
   listMembers,
@@ -239,7 +240,7 @@ describe("agent claims", () => {
     }
     value(rejectClaim(library, claim, ezard, "Not in the paper"));
     expect(verifyClaim(library, claim, ezard)).toMatchObject({ ok: false, error: "already-reviewed" });
-    expect(getClaim(library, claim.id)).toMatchObject({ state: "rejected", reason: "Not in the paper", rejectedBy: ezard.id });
+    expect(getClaim(library, claim.id)).toMatchObject({ state: "rejected", rejectionReason: "Not in the paper", rejectedBy: ezard.id });
   });
 
   it("a rejection needs a reason and a reviewer who is a member", () => {
@@ -318,6 +319,17 @@ describe("papers found by an agent", () => {
     value(rejectPaperCandidate(library, second, ezard, "Off topic"));
     expect(listPapers(library)).toHaveLength(1);
     expect(listPaperCandidates(library, { state: "rejected" })).toHaveLength(1);
+  });
+
+  it("rejecting a found paper keeps the agent's reason beside the person's reason", () => {
+    const { library, ezard } = withCandidates();
+    const [, second] = listPaperCandidates(library);
+    if (second?.state !== "pending") {
+      throw new Error("expected a pending candidate");
+    }
+    const rejected = value(rejectPaperCandidate(library, second, ezard, "Off topic"));
+    expect(rejected).toMatchObject({ reason: "Cited by the first", rejectionReason: "Off topic", rejectedBy: ezard.id });
+    expect(getPaperCandidate(library, second.id)).toMatchObject({ reason: "Cited by the first", rejectionReason: "Off topic" });
   });
 
   it("a found paper needs a DOI or an arXiv id", () => {
