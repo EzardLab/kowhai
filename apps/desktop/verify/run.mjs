@@ -229,6 +229,59 @@ const features = {
       await rm(userDataDir, { recursive: true, force: true });
     }
   },
+  "annotate-shapes": async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-shapes-"));
+    const boxed = "Check the second figure";
+    let current;
+    try {
+      current = await launchReader(userDataDir);
+      const card = (type) => current.window.locator(`[data-testid="annotation-event"][data-type="${type}"]`);
+      await readerFrames(current.window).viewer.locator(".textLayer span").first().waitFor({ timeout: 30_000 });
+      const page = await pointerOnFirstPage(current.window);
+      await pickReaderTool(current.window, "ink");
+      await page.drag([0.2, 0.3], [0.5, 0.45]);
+      const inkCard = await waitFor(async () => (await card("ink").count()) === 1);
+      await pickReaderTool(current.window, "area");
+      await page.drag([0.55, 0.3], [0.85, 0.55]);
+      const imageCard = await waitFor(async () => (await card("image").count()) === 1);
+      await pickReaderTool(current.window, "text");
+      await page.click([0.3, 0.75]);
+      const textCard = await waitFor(async () => (await card("text").count()) === 1);
+      const words = card("text").getByTestId("annotation-comment");
+      await words.fill(boxed);
+      await words.blur();
+      const typed = await waitFor(async () => ((await card("text").textContent().catch(() => null)) ?? "").includes(boxed));
+      const unsupported = await current.window.getByTestId("annotation-unsupported").count();
+      const madeShot = await evidence.screenshot(current.window, "annotate-shapes-made.png");
+      await current.app.close();
+
+      current = await launchReader(userDataDir);
+      const kept = current.window.getByTestId("annotation-event");
+      const keptThree = await waitFor(async () => (await kept.count()) === 3, 30_000);
+      const keptTypes = keptThree ? await kept.evaluateAll((cards) => cards.map((each) => each.getAttribute("data-type")).sort()) : [];
+      const keptWords = keptThree ? await card("text").textContent() : null;
+      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 3, 30_000);
+      const errors = await current.window.getByTestId("reader-error").count();
+      const reopenedShot = await evidence.screenshot(current.window, "annotate-shapes-reopened.png");
+      return {
+        checks: [
+          { name: "an ink stroke becomes a card", pass: inkCard },
+          { name: "an image area becomes a card", pass: imageCard },
+          { name: "a text box becomes a card", pass: textCard },
+          { name: "words typed for the text box show on its card", pass: typed },
+          { name: "nothing is reported as unsaveable", pass: unsupported === 0, actual: unsupported },
+          { name: "after a restart all three are still there", pass: keptThree && JSON.stringify(keptTypes) === JSON.stringify(["image", "ink", "text"]), actual: keptTypes },
+          { name: "after a restart the text box keeps its words", pass: keptWords?.includes(boxed) === true, actual: keptWords },
+          { name: "zotero/reader draws all three again", pass: redrawn },
+          { name: "no reader error is shown", pass: errors === 0, actual: errors },
+        ],
+        screenshots: [madeShot, reopenedShot],
+      };
+    } finally {
+      await current?.app.close().catch(() => current.app.process().kill());
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+  },
   "sync-folder": async ({ evidence }) => {
     const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
     const shared = join(root, "shared");
@@ -577,6 +630,34 @@ async function highlightLine(window, text) {
   await window.mouse.down();
   await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
   await window.mouse.up();
+}
+
+async function pickReaderTool(window, name) {
+  const tool = readerFrames(window).reader.locator(`.toolbar-button.${name}`);
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+}
+
+async function pointerOnFirstPage(window) {
+  const page = readerFrames(window).viewer.locator('.page[data-page-number="1"]');
+  const box = await page.boundingBox();
+  if (box === null) {
+    throw new Error("The first page has no position on screen");
+  }
+  const position = ([fx, fy]) => ({ x: box.width * fx, y: box.height * fy });
+  return {
+    async drag(from, to) {
+      await page.hover({ position: position(from), force: true });
+      await window.mouse.down();
+      for (let step = 1; step <= 10; step += 1) {
+        const t = step / 10;
+        await page.hover({ position: position([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]), force: true });
+      }
+      await window.mouse.up();
+    },
+    click: (spot) => page.click({ position: position(spot), force: true }),
+  };
 }
 
 async function launchProfile(userDataDir, syncFolder) {

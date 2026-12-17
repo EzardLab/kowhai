@@ -17,7 +17,7 @@ import {
   transact,
   type Library,
 } from "./store";
-import type { Annotation, Reply, Result, TextQuote } from "./types";
+import type { Annotation, Ink, Reply, Result, TextQuote } from "./types";
 
 export interface NewAnnotation {
   readonly paperId: string;
@@ -25,6 +25,9 @@ export interface NewAnnotation {
   readonly page: number;
   readonly rects: Annotation["rects"];
   readonly quote?: TextQuote;
+  readonly fontSize?: number;
+  readonly rotation?: number;
+  readonly ink?: Ink;
   readonly color: string;
   readonly comment?: string;
   readonly visibility?: Annotation["visibility"];
@@ -38,6 +41,21 @@ export interface AnnotationChange {
 }
 
 const changeSchema = annotationSchema.pick({ kind: true, color: true, comment: true, visibility: true }).partial();
+
+type Shape = Pick<Annotation, "kind" | "fontSize" | "rotation" | "ink">;
+
+function shapeProblem(shape: Shape): string | undefined {
+  if (shape.kind === "ink" && shape.ink === undefined) {
+    return "An ink annotation needs its strokes";
+  }
+  if (shape.kind !== "ink" && shape.ink !== undefined) {
+    return `A ${shape.kind} annotation has no strokes`;
+  }
+  if (shape.kind !== "text" && (shape.fontSize !== undefined || shape.rotation !== undefined)) {
+    return `Only a text box has a font size or rotation, not a ${shape.kind} annotation`;
+  }
+  return undefined;
+}
 
 export function addAnnotation(library: Library, by: string, input: NewAnnotation): Result<Annotation> {
   const member = requireMember(library, by);
@@ -62,6 +80,10 @@ export function addAnnotation(library: Library, by: string, input: NewAnnotation
   if (!checked.ok) {
     return checked;
   }
+  const problem = shapeProblem(checked.value);
+  if (problem !== undefined) {
+    return fail("invalid-input", problem);
+  }
   const annotation = checked.value;
   transact(library, () => {
     insertEntry(library, "annotations", annotation.id, { ...annotation, replies: undefined }, { replies: new Y.Array<unknown>() });
@@ -83,12 +105,17 @@ export function listAnnotations(library: Library, paperId: string, viewerId: str
 
 export function updateAnnotation(library: Library, id: string, change: AnnotationChange): Result<Annotation> {
   const target = entry(library, "annotations", id);
-  if (target === undefined || getAnnotation(library, id) === undefined) {
+  const current = getAnnotation(library, id);
+  if (target === undefined || current === undefined) {
     return fail("annotation-not-found", `No annotation ${id}`);
   }
   const checked = check(changeSchema, change);
   if (!checked.ok) {
     return checked;
+  }
+  const problem = shapeProblem({ ...current, kind: checked.value.kind ?? current.kind });
+  if (problem !== undefined) {
+    return fail("invalid-input", problem);
   }
   const fields = Object.fromEntries(Object.entries(checked.value).filter(([, value]) => value !== undefined));
   if (Object.keys(fields).length > 0) {

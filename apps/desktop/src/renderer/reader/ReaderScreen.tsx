@@ -136,7 +136,7 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
   return (
     <ul className="annotation-list" data-testid="annotation-events">
       {annotations.map((annotation) => {
-        const view = describeAnnotation({ type: annotation.kind, pageLabel: String(annotation.page + 1), text: annotation.quote?.exact ?? "" });
+        const view = describeAnnotation({ type: annotation.kind, pageLabel: String(annotation.page + 1), text: annotation.kind === "text" ? annotation.comment : (annotation.quote?.exact ?? "") });
         const lost = needsRelocation.has(annotation.id);
         const missing = lost && notFound.has(annotation.id);
         return (
@@ -214,7 +214,7 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
                 key={`${annotation.id}-${annotation.comment}`}
                 data-testid="annotation-comment"
                 rows={2}
-                placeholder="寫註解…"
+                placeholder={annotation.kind === "text" ? "文字框的文字…" : "寫註解…"}
                 defaultValue={annotation.comment}
                 onBlur={(event) => {
                   const comment = event.currentTarget.value.trim();
@@ -439,7 +439,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
             <div className="panel-body">
               {unsupported.length === 0 ? null : (
                 <p className="panel-note" data-testid="annotation-unsupported" role="status">
-                  {unsupported.length} 個文字框、圖片或手繪標註還不能保存，已從論文上移除。
+                  {unsupported.length} 個標註讀不到位置，無法保存，已從論文上移除。
                 </p>
               )}
               <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRelocate={relocate} onRemove={remove} />

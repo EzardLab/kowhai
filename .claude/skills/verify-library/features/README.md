@@ -8,6 +8,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | App shell and navigation | `app-shell` | [app-shell.md](app-shell.md) |
 | Read a PDF and highlight it | `read-pdf` | [read-pdf.md](read-pdf.md) |
 | Save, recolour and delete highlights | `annotate-pdf` | [annotate-pdf.md](annotate-pdf.md) |
+| Keep text boxes, image areas and ink | `annotate-shapes` | [annotate-shapes.md](annotate-shapes.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
 | Notes on a paper | `notes` | [notes.md](notes.md) |
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |

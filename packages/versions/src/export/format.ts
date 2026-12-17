@@ -73,10 +73,25 @@ export const annotationsFileSchema = z
   .array(
     z.strictObject({
       id,
-      kind: z.enum(["highlight", "underline", "note"]),
+      kind: z.enum(["highlight", "underline", "note", "text", "image", "ink"]),
       page,
       rects: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])),
       quote: quote.optional(),
+      fontSize: z.number().positive().optional(),
+      rotation: z.number().optional(),
+      ink: z
+        .strictObject({
+          width: z.number().positive(),
+          paths: z
+            .array(
+              z
+                .array(z.number())
+                .min(2)
+                .refine((points) => points.length % 2 === 0, "An ink path is a list of x, y pairs"),
+            )
+            .min(1),
+        })
+        .optional(),
       color,
       comment: z.string(),
       visibility: z.enum(["team", "private"]),

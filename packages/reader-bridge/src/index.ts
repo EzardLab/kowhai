@@ -2,9 +2,12 @@ export { anchorQuote, findQuote, layoutText, pagesNearest, rectsForSpan, type An
 export { parseAnnotationIds, parseReaderAnnotations, readerAnnotationTypes, type ReaderAnnotation } from "./annotation";
 export {
   changeBetween,
+  defaultFontSize,
+  inkBounds,
   keptKinds,
   movedOnPage,
   normalizeColor,
+  positionOf,
   readerToDraft,
   sortIndexFor,
   storedToReader,
@@ -12,7 +15,9 @@ export {
   type AnnotationDraft,
   type DraftResult,
   type KeptKind,
+  type Ink,
   type PlacedAnnotation,
+  type ReaderPosition,
   type ReaderAnnotationInput,
   type Rect,
   type StoredAnnotation,
