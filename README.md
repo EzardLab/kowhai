@@ -10,7 +10,7 @@ Unsigned installers for macOS, Windows and Linux are built by the `Package` work
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Outside contributors sign the [Contributor License Agreement](CLA.md) once, on their first pull request.
+Kowhai does not take outside contributions for now. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
