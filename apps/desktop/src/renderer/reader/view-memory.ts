@@ -1,4 +1,4 @@
-import { parseRememberedViews, type ReaderViewState } from "@kowhai/reader-bridge";
+import { parseRememberedViews, type SavedViewState } from "@kowhai/reader-bridge";
 
 export interface ViewStorage {
   readonly getItem: (key: string) => string | null;
@@ -6,8 +6,8 @@ export interface ViewStorage {
 }
 
 export interface ViewMemory {
-  readonly recall: (paperId: string) => ReaderViewState | undefined;
-  readonly remember: (paperId: string, state: ReaderViewState) => void;
+  readonly recall: (paperId: string) => SavedViewState | undefined;
+  readonly remember: (paperId: string, state: SavedViewState) => void;
 }
 
 export const viewMemoryKey = "kowhai.reader.views";
@@ -15,7 +15,7 @@ export const rememberedPapers = 200;
 
 export function viewMemoryIn(storage: ViewStorage, limit = rememberedPapers): ViewMemory {
   const saved = storage.getItem(viewMemoryKey);
-  const views = new Map<string, ReaderViewState>(saved === null ? [] : parseRememberedViews(saved));
+  const views = new Map<string, SavedViewState>(saved === null ? [] : parseRememberedViews(saved));
   return {
     recall: (paperId) => views.get(paperId),
     remember: (paperId, state) => {

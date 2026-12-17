@@ -71,6 +71,8 @@ function fakeReader(pages: readonly PageLayout[]) {
       pageLayout: (page) => Promise.resolve(pages[page]),
       show: (readerId) => shown.push(readerId),
       navigate: (location) => navigated.push(location),
+      setSpreadMode: () => undefined,
+      openViewOptions: () => undefined,
     };
   };
   return { open, shown, navigated, set, unset, opened };
@@ -168,6 +170,25 @@ describe("connectAnnotatedReader", () => {
     reader.opened.request?.onViewStateChange?.({ pageIndex: 5, scale: 150 });
     expect(views).toEqual([{ pageIndex: 5, scale: 150 }]);
     expect(connect().reader.opened.request?.viewState).toBeUndefined();
+  });
+
+  it("passes the reader's spread and scroll changes on to the screen", () => {
+    const reader = fakeReader(layouts);
+    const modes: unknown[] = [];
+    connectAnnotatedReader(reader.open, {
+      pdf: new Uint8Array(),
+      authorName: "Ezard",
+      authorNameOf: () => "Ezard",
+      stored: [],
+      store: fakeStore().store,
+      onViewModeChange: (mode) => modes.push(mode),
+      onChange: () => undefined,
+      onNeedsRelocation: () => undefined,
+      onUnsupported: () => undefined,
+      onError: () => undefined,
+    });
+    reader.opened.request?.onViewModeChange?.({ spread: 1, scroll: 0 });
+    expect(modes).toEqual([{ spread: 1, scroll: 0 }]);
   });
 
   it("does nothing for an id it does not know", () => {

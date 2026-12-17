@@ -1,10 +1,12 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { anchorQuote, type PageLayout } from "./anchor";
 import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-text";
+import { readerViewControls, watchViewContextMenus } from "./boundaries/reader-view";
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
-import { locationFor, viewStateHandler, type ReaderViewState } from "./view-state";
+import { locationFor, viewStateHandler, type SavedViewState } from "./view-state";
+import { viewModeFromViewState, type SpreadMode, type ViewMode } from "./view-menu";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
 export const zoteroReaderPage = "./zotero-reader/reader.html";
@@ -14,9 +16,10 @@ export interface OpenReaderRequest {
   readonly authorName: string;
   readonly annotations: readonly unknown[];
   readonly location?: ReaderLocation;
-  readonly viewState?: ReaderViewState;
+  readonly viewState?: SavedViewState;
   readonly onPageChange?: (page: number) => void;
-  readonly onViewStateChange?: (state: ReaderViewState) => void;
+  readonly onViewStateChange?: (state: SavedViewState) => void;
+  readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
@@ -30,6 +33,8 @@ export interface ReaderHandle {
   readonly pageLayout: (page: number) => Promise<PageLayout | undefined>;
   readonly navigate: (location: ReaderLocation) => void;
   readonly show: (readerId: string) => void;
+  readonly setSpreadMode: (mode: SpreadMode) => void;
+  readonly openViewOptions: () => void;
 }
 
 const ignore = (): void => undefined;
@@ -87,6 +92,7 @@ function guard<T>(parse: (value: unknown) => T, deliver: (parsed: T) => void, on
 
 export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest): ReaderHandle {
   const target = zoteroReaderWindow(frame);
+  const handleViewState = viewStateHandler(request);
   const reader = target.createReader({
     ...Object.fromEntries(unusedCallbacks.map((name) => [name, ignore])),
     type: "pdf",
@@ -102,9 +108,20 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     sidebarView: "annotations",
     onSaveAnnotations: guard(parseReaderAnnotations, request.onAnnotationsSaved, request.onError),
     onDeleteAnnotations: guard(parseAnnotationIds, request.onAnnotationsDeleted, request.onError),
-    onChangeViewState: viewStateHandler(request),
+    onChangeViewState: (state: unknown, primary: unknown) => {
+      handleViewState(state, primary);
+      if (primary === false) {
+        return;
+      }
+      const mode = viewModeFromViewState(state);
+      if (mode !== undefined) {
+        request.onViewModeChange?.(mode);
+      }
+    },
     onConfirm: (title: string, text: string) => frame.ownerDocument.defaultView?.confirm(`${title}\n\n${text}`) ?? false,
   });
+  const controls = readerViewControls(reader);
+  watchViewContextMenus(frame, reader, request.onError);
   const texts = new Map<number, Promise<string | undefined>>();
   return {
     setAnnotations: (annotations) => {
@@ -133,6 +150,24 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
       reader.navigate({ annotationID: readerId });
       reader.setSelectedAnnotations([readerId]);
     },
+    setSpreadMode: (mode) => {
+      try {
+        controls.setSpreadMode(mode);
+        const state = controls.state();
+        if (state !== undefined) {
+          request.onViewModeChange?.({ spread: mode, scroll: state.scroll });
+        }
+      } catch (error) {
+        request.onError(error);
+      }
+    },
+    openViewOptions: () => {
+      try {
+        controls.openViewOptions();
+      } catch (error) {
+        request.onError(error);
+      }
+    },
   };
 }
 
@@ -143,9 +178,10 @@ export interface OpenAnnotatedReaderRequest {
   readonly stored: readonly StoredAnnotation[];
   readonly store: AnnotationStore;
   readonly startAt?: { readonly storedId: string; readonly page: number };
-  readonly viewState?: ReaderViewState;
+  readonly viewState?: SavedViewState;
   readonly onPageChange?: (page: number) => void;
-  readonly onViewStateChange?: (state: ReaderViewState) => void;
+  readonly onViewStateChange?: (state: SavedViewState) => void;
+  readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
   readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
@@ -180,6 +216,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.viewState === undefined ? {} : { viewState: request.viewState }),
     ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
     ...(request.onViewStateChange === undefined ? {} : { onViewStateChange: request.onViewStateChange }),
+    ...(request.onViewModeChange === undefined ? {} : { onViewModeChange: request.onViewModeChange }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations);
     },
