@@ -13,6 +13,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
 | Open a paper's PDF from the library | `open-synced-pdf` | [open-synced-pdf.md](open-synced-pdf.md) |
 | Relocate a highlight that lost its place | `relocate-annotation` | [relocate-annotation.md](relocate-annotation.md) |
+| Reader view: two pages and right-click menu | `reader-view` | [reader-view.md](reader-view.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |

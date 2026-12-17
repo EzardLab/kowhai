@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimsJsonSchema, maxClaims, parseClaimsOutput, type RawClaim } from "./boundaries/claims-output";
 import { checkQuote, type QuoteCheck } from "./quote-check";
 import { runClaude, type ClaudeRunError, type ClaudeRunSuccess, type RunClaudeOptions } from "./run-claude";
+import { removeWorkFolder } from "./work-folder";
 
 export interface CheckedClaim {
   readonly text: string;
@@ -86,6 +87,6 @@ export async function extractClaims(options: ExtractClaimsOptions): Promise<Extr
     }
     return { ok: true, claims: checkClaims(parsed.claims, pages), run };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeWorkFolder(dir);
   }
 }

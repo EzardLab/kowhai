@@ -32,6 +32,7 @@ export interface FakeDriveOptions {
 }
 
 const folderMimeType = "application/vnd.google-apps.folder";
+export const fakeDriveSimpleUploadLimit = 5 * 1024 * 1024;
 const metadataSchema = z.object({
   name: z.string(),
   mimeType: z.string().optional(),
@@ -52,6 +53,7 @@ export class FakeDrive {
   #offline = false;
   #trashOnUpload: string | undefined;
   readonly #uploadSessions = new Map<string, { metadata: z.output<typeof metadataSchema>; length: number }>();
+  readonly #updateSessions = new Map<string, { fileId: string; length: number }>();
 
   constructor(options: FakeDriveOptions = {}) {
     this.#pageSize = options.pageSize ?? 1000;
@@ -163,6 +165,9 @@ export class FakeDrive {
       return json({ id: file.id, name: file.name });
     }
     if (method === "POST" && path === "/upload/drive/v3/files" && query["uploadType"] === "multipart") {
+      if (body.length > fakeDriveSimpleUploadLimit + 1024) {
+        return new Response("Request Entity Too Large", { status: 413 });
+      }
       const parts = splitMultipart(new Headers(init?.headers).get("Content-Type") ?? "", body);
       if (parts === undefined) {
         return new Response("Bad multipart body", { status: 400 });
@@ -207,17 +212,34 @@ export class FakeDrive {
     }
     const mediaMatch = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (method === "PATCH" && mediaMatch?.[1] !== undefined && query["uploadType"] === "media") {
-      if (this.#trashOnUpload !== undefined) {
-        this.trash(this.#trashOnUpload);
-        this.#trashOnUpload = undefined;
+      if (body.length > fakeDriveSimpleUploadLimit) {
+        return new Response("Request Entity Too Large", { status: 413 });
       }
-      const file = this.#files.get(decodeURIComponent(mediaMatch[1]));
+      return this.#replaceContent(decodeURIComponent(mediaMatch[1]), body);
+    }
+    if (method === "PATCH" && mediaMatch?.[1] !== undefined && query["uploadType"] === "resumable") {
+      const fileId = decodeURIComponent(mediaMatch[1]);
+      const file = this.#files.get(fileId);
       if (file === undefined || file.trashed) {
         return new Response("File not found", { status: 404 });
       }
-      file.content = body;
-      file.version += 1;
-      return json(describe(file));
+      const uploadId = `upload-${String(this.#nextId++).padStart(4, "0")}`;
+      const length = Number(new Headers(init?.headers).get("X-Upload-Content-Length") ?? "-1");
+      this.#updateSessions.set(uploadId, { fileId, length });
+      const location = new URL(url.href);
+      location.searchParams.set("upload_id", uploadId);
+      return new Response(null, { status: 200, headers: { Location: location.href } });
+    }
+    if (method === "PUT" && mediaMatch?.[1] !== undefined && query["uploadType"] === "resumable") {
+      const session = this.#updateSessions.get(query["upload_id"] ?? "");
+      if (session === undefined || session.fileId !== decodeURIComponent(mediaMatch[1])) {
+        return new Response("Upload session not found", { status: 404 });
+      }
+      if (session.length >= 0 && session.length !== body.length) {
+        return new Response("Upload length does not match", { status: 400 });
+      }
+      this.#updateSessions.delete(query["upload_id"] ?? "");
+      return this.#replaceContent(session.fileId, body);
     }
     const fileMatch = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (method === "GET" && fileMatch?.[1] !== undefined && query["alt"] === undefined) {
@@ -235,6 +257,20 @@ export class FakeDrive {
       return new Response(file.content.slice(), { status: 200 });
     }
     return new Response(`Fake Drive has no route for ${method} ${path}`, { status: 400 });
+  }
+
+  #replaceContent(id: string, body: Uint8Array): Response {
+    if (this.#trashOnUpload !== undefined) {
+      this.trash(this.#trashOnUpload);
+      this.#trashOnUpload = undefined;
+    }
+    const file = this.#files.get(id);
+    if (file === undefined || file.trashed) {
+      return new Response("File not found", { status: 404 });
+    }
+    file.content = body;
+    file.version += 1;
+    return json(describe(file));
   }
 
   #list(query: Readonly<Record<string, string>>): Response {
