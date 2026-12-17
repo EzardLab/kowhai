@@ -41,6 +41,10 @@ function paperLines(papers: PaperSyncSummary | null): string[] {
   return lines;
 }
 
+function folderLines(waiting: number): string[] {
+  return waiting > 0 ? [`還有 ${String(waiting)} 個檔案等著放進 Drive 資料夾，下次同步會接著放`] : [];
+}
+
 export function describeSync(status: SyncStatus | null): string {
   if (status === null) {
     return "載入中";
@@ -52,9 +56,9 @@ export function describeSync(status: SyncStatus | null): string {
     case "never":
       return status.mode === "drive" ? "已登入 Google Drive，還沒同步過" : "還沒同步過";
     case "syncing":
-      return "同步中";
+      return status.uploading === null ? "同步中" : `同步中，上傳 ${String(status.uploading.done)}／共 ${String(status.uploading.total)} 個 PDF`;
     case "ok":
-      return ["已同步", ...paperLines(status.papers)].join("，");
+      return ["已同步", ...paperLines(status.papers), ...folderLines(status.foldersWaiting)].join("，");
     case "failed":
       return failedText(status);
   }
@@ -71,7 +75,7 @@ export function shortSync(status: SyncStatus | null): string {
     case "never":
       return "還沒同步";
     case "syncing":
-      return "同步中";
+      return status.uploading === null ? "同步中" : `上傳 ${String(status.uploading.done)}/${String(status.uploading.total)}`;
     case "ok":
       return status.papers?.problem == null ? "已同步" : "PDF 未同步完";
     case "failed":

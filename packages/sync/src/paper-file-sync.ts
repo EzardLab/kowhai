@@ -30,10 +30,16 @@ export interface PaperFileSyncFailure {
 
 export type PaperFileSyncResult = PaperFileSyncReport | PaperFileSyncFailure;
 
+export interface UploadProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
 export interface PaperFileSyncOptions {
   readonly local: LocalPaperFiles;
   readonly remote: RemotePaperFiles;
   readonly wanted: () => Iterable<string>;
+  readonly onUploadProgress?: (progress: UploadProgress) => void;
 }
 
 export function paperFileHashes(library: Library): string[] {
@@ -50,6 +56,7 @@ export class PaperFileSync {
   readonly #local: LocalPaperFiles;
   readonly #remote: RemotePaperFiles;
   readonly #wanted: () => Iterable<string>;
+  readonly #onUploadProgress: ((progress: UploadProgress) => void) | undefined;
   readonly #uploaded = new Set<string>();
   readonly #damagedRemote = new Set<string>();
   #queue: Promise<PaperFileSyncResult> | undefined;
@@ -58,6 +65,7 @@ export class PaperFileSync {
     this.#local = options.local;
     this.#remote = options.remote;
     this.#wanted = options.wanted;
+    this.#onUploadProgress = options.onUploadProgress;
   }
 
   sync(): Promise<PaperFileSyncResult> {
@@ -65,6 +73,33 @@ export class PaperFileSync {
     const next = previous.then(() => this.#runOnce());
     this.#queue = next;
     return next;
+  }
+
+  async #upload(
+    sha256: string,
+    into: {
+      readonly missing: string[];
+      readonly damaged: DamagedPaperFile[];
+      readonly uploaded: string[];
+      readonly keepGoing: (sha256: string, step: () => Promise<void>) => Promise<void>;
+      readonly countCall: () => void;
+    },
+  ): Promise<void> {
+    const content = await this.#local.read(sha256);
+    if (content === undefined) {
+      into.missing.push(sha256);
+      return;
+    }
+    if (sha256Of(content) !== sha256) {
+      into.damaged.push({ sha256, where: "local" });
+      return;
+    }
+    await into.keepGoing(sha256, async () => {
+      into.countCall();
+      await this.#remote.createPaperFile(sha256, content);
+      this.#uploaded.add(sha256);
+      into.uploaded.push(sha256);
+    });
   }
 
   async #runOnce(): Promise<PaperFileSyncResult> {
@@ -93,28 +128,21 @@ export class PaperFileSync {
       const local = new Set(await this.#local.list());
       const remote = byHash(await this.#remote.listPaperFiles());
       storeCalls += 1;
+      const onRemote = (sha256: string): boolean => (remote.get(sha256) ?? []).length > 0 || this.#uploaded.has(sha256);
+      const toUpload = wanted.filter((sha256) => local.has(sha256) && !onRemote(sha256)).length;
+      let uploadsDone = 0;
+      if (toUpload > 0) {
+        this.#onUploadProgress?.({ done: 0, total: toUpload });
+      }
       for (const sha256 of wanted) {
         const copies = remote.get(sha256) ?? [];
-        const onRemote = copies.length > 0 || this.#uploaded.has(sha256);
         if (local.has(sha256)) {
-          if (onRemote) {
+          if (onRemote(sha256)) {
             continue;
           }
-          const content = await this.#local.read(sha256);
-          if (content === undefined) {
-            missing.push(sha256);
-            continue;
-          }
-          if (sha256Of(content) !== sha256) {
-            damaged.push({ sha256, where: "local" });
-            continue;
-          }
-          await keepGoing(sha256, async () => {
-            storeCalls += 1;
-            await this.#remote.createPaperFile(sha256, content);
-            this.#uploaded.add(sha256);
-            uploaded.push(sha256);
-          });
+          await this.#upload(sha256, { missing, damaged, uploaded, keepGoing, countCall: () => (storeCalls += 1) });
+          uploadsDone += 1;
+          this.#onUploadProgress?.({ done: uploadsDone, total: toUpload });
           continue;
         }
         const usable = copies.filter((copy) => !this.#damagedRemote.has(seenKey(copy)));

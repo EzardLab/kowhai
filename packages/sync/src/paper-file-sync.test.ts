@@ -113,6 +113,34 @@ describe("syncing paper files through Drive", () => {
     expect(drive.paperFileCount()).toBe(1);
   });
 
+  it("tells how many uploads are done out of how many, as each one finishes", async () => {
+    const drive = new FakeDrive();
+    const seen: string[] = [];
+    const doc = new Y.Doc();
+    const library = openLibrary(doc, { now: () => "2026-12-17T00:00:00.000Z", newId: (() => { let id = 0; return () => `p-${String(id++)}`; })() });
+    value(ensureMember(library, { id: "owner", name: "Ezard", color: "#F2B705" }));
+    const files = new LocalPaperFiles(await mkdtemp(join(tmpdir(), "kowhai-papers-progress-")));
+    const sync = new PaperFileSync({
+      local: files,
+      remote: driveStore(drive),
+      wanted: () => paperFileHashes(library),
+      onUploadProgress: (progress) => {
+        seen.push(`${String(progress.done)}/${String(progress.total)}`);
+      },
+    });
+    for (const title of ["one", "two", "three"]) {
+      const sha256 = await files.write(pdf(title));
+      value(addPaper(library, "owner", { csl: { type: "article-journal", title }, sha256 }));
+    }
+
+    expect(report(await sync.sync()).uploaded).toHaveLength(3);
+    expect(seen).toEqual(["0/3", "1/3", "2/3", "3/3"]);
+
+    seen.length = 0;
+    report(await sync.sync());
+    expect(seen).toEqual([]);
+  });
+
   it("makes no Drive request when no paper has a file", async () => {
     const drive = new FakeDrive();
     const laptop = await computer(drive, "laptop");
