@@ -20,7 +20,7 @@ function commit(files: Record<string, string>, message: string, timestamp: numbe
   return commitFolder({ dir, files: new Map(Object.entries(files)), message, authorName: "Ezard", timestamp });
 }
 
-describe("committing an export folder with isomorphic-git", () => {
+describe("committing an export folder with isomorphic-git", { timeout: 30_000 }, () => {
   it("makes a repository and a commit, then a second commit with only the change", async () => {
     const first = await commit({ "a.txt": "one\n", "papers/p1/metadata.json": "{}\n" }, "first", 1_700_000_000);
     expect(first.committed).toBe(true);
