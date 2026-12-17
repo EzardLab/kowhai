@@ -12,6 +12,7 @@ import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
+import { readerResumeFeature } from "./features/reader-resume.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -444,6 +445,7 @@ const features = {
   "relocate-annotation": relocateAnnotationFeature,
   "find-papers": findPapersFeature,
   "open-synced-pdf": openSyncedPdfFeature,
+  "reader-resume": readerResumeFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
