@@ -1,8 +1,9 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { readPageText } from "./boundaries/page-text";
-import { zoteroReaderWindow } from "./boundaries/reader-window";
+import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
+import { locationFor, pageIndexFromViewState } from "./view-state";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
 export const zoteroReaderPage = "./zotero-reader/reader.html";
@@ -11,6 +12,8 @@ export interface OpenReaderRequest {
   readonly pdf: Uint8Array;
   readonly authorName: string;
   readonly annotations: readonly unknown[];
+  readonly location?: ReaderLocation;
+  readonly onPageChange?: (page: number) => void;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
@@ -20,15 +23,37 @@ export interface ReaderHandle {
   readonly setAnnotations: (annotations: readonly unknown[]) => void;
   readonly unsetAnnotations: (ids: readonly string[]) => void;
   readonly pageText: (page: number) => Promise<string | undefined>;
+  readonly navigate: (location: ReaderLocation) => void;
 }
 
 const ignore = (): void => undefined;
+
+const settledFrames = 2;
+
+function whenShown(frame: HTMLIFrameElement): Promise<void> {
+  const view = frame.ownerDocument.defaultView;
+  if (view === null) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const state = { settled: 0 };
+    const step = () => {
+      const shown = frame.isConnected && frame.clientWidth > 0 && frame.clientHeight > 0;
+      state.settled = shown ? state.settled + 1 : 0;
+      if (state.settled > settledFrames) {
+        resolve();
+        return;
+      }
+      view.requestAnimationFrame(step);
+    };
+    view.requestAnimationFrame(step);
+  });
+}
 
 const unusedCallbacks = [
   "onAddToNote",
   "onChangeSidebarView",
   "onChangeSidebarWidth",
-  "onChangeViewState",
   "onDeletePages",
   "onOpenLink",
   "onOpenReadAloudFirstRunPopup",
@@ -60,6 +85,7 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     ...Object.fromEntries(unusedCallbacks.map((name) => [name, ignore])),
     type: "pdf",
     data: { buf: request.pdf, url: frame.ownerDocument.location.href },
+    ...(request.location === undefined ? {} : { location: request.location }),
     annotations: request.annotations,
     readOnly: false,
     authorName: request.authorName,
@@ -69,6 +95,12 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     sidebarView: "annotations",
     onSaveAnnotations: guard(parseReaderAnnotations, request.onAnnotationsSaved, request.onError),
     onDeleteAnnotations: guard(parseAnnotationIds, request.onAnnotationsDeleted, request.onError),
+    onChangeViewState: (state: unknown, primary: unknown) => {
+      const page = pageIndexFromViewState(state);
+      if (primary !== false && page !== undefined) {
+        request.onPageChange?.(page);
+      }
+    },
     onConfirm: (title: string, text: string) => frame.ownerDocument.defaultView?.confirm(`${title}\n\n${text}`) ?? false,
   });
   const texts = new Map<number, Promise<string | undefined>>();
@@ -78,6 +110,11 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     },
     unsetAnnotations: (ids) => {
       reader.unsetAnnotations(ids);
+    },
+    navigate: (location) => {
+      whenShown(frame)
+        .then(() => reader.navigate(location))
+        .catch(request.onError);
     },
     pageText: (page) => {
       const known = texts.get(page);
@@ -97,6 +134,8 @@ export interface OpenAnnotatedReaderRequest {
   readonly authorNameOf: (authorId: string) => string;
   readonly stored: readonly StoredAnnotation[];
   readonly store: AnnotationStore;
+  readonly startAt?: { readonly storedId: string; readonly page: number };
+  readonly onPageChange?: (page: number) => void;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
   readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
@@ -108,6 +147,11 @@ export interface AnnotatedReader {
   readonly handle: ReaderHandle;
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly remove: (storedId: string) => Promise<void>;
+  readonly jumpTo: (storedId: string, page: number) => void;
+}
+
+function startLocation(stored: readonly StoredAnnotation[], start: { readonly storedId: string; readonly page: number }): ReaderLocation {
+  return locationFor(stored.some((annotation) => annotation.id === start.storedId) ? start.storedId : undefined, start.page);
 }
 
 export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnotatedReaderRequest): AnnotatedReader {
@@ -116,6 +160,8 @@ export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnot
     pdf: request.pdf,
     authorName: request.authorName,
     annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
+    ...(request.startAt === undefined ? {} : { location: startLocation(request.stored, request.startAt) }),
+    ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations);
     },
@@ -154,6 +200,9 @@ export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnot
       if (readerId !== undefined) {
         handle.unsetAnnotations([readerId]);
       }
+    },
+    jumpTo: (storedId, page) => {
+      handle.navigate(locationFor(session.readerIdFor(storedId), page));
     },
   };
 }

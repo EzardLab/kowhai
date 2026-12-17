@@ -1,0 +1,104 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+
+const paperFile = (): string => join(test.info().project.testDir, "fixtures/three-page-paper.pdf");
+const lineOnPageThree = "Quote this line from the third page.";
+
+async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  return { app, window: await app.firstWindow() };
+}
+
+function viewerOf(window: Page) {
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  return { reader, viewer: reader.frameLocator('iframe[src*="viewer.html"]') };
+}
+
+async function openPaper(window: Page): Promise<void> {
+  await window.getByTestId("open-pdf").setInputFiles(paperFile());
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("three-page-paper.pdf");
+}
+
+async function highlightLine(window: Page, text: string): Promise<void> {
+  const { reader, viewer } = viewerOf(window);
+  const line = viewer.locator(".textLayer span", { hasText: text }).first();
+  await line.scrollIntoViewIfNeeded({ timeout: 30_000 });
+  await expect(line).toBeVisible();
+  const tool = reader.locator(".toolbar-button.highlight");
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+  await expect(tool).toHaveClass(/\bactive\b/);
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error(`The line "${text}" has no position on screen`);
+  }
+  const middle = box.y + box.height / 2;
+  await window.mouse.move(box.x + 1, middle);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width + 24, middle, { steps: 10 });
+  await window.mouse.up();
+}
+
+function quotedLine(window: Page) {
+  return viewerOf(window).viewer.locator(".textLayer span", { hasText: lineOnPageThree }).first();
+}
+
+async function backToFirstPage(window: Page): Promise<void> {
+  const { viewer } = viewerOf(window);
+  const first = viewer.locator(".textLayer span", { hasText: "Page one opens the paper." }).first();
+  await first.scrollIntoViewIfNeeded();
+  await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "1");
+  await expect(quotedLine(window)).not.toBeInViewport();
+}
+
+async function quoteInNote(window: Page): Promise<void> {
+  await window.getByTestId("nav-notes").click();
+  await expect(window.getByTestId("notes-screen")).toHaveAttribute("data-state", "ready");
+  await window.getByTestId("notes-paper").filter({ hasText: "three-page-paper" }).click();
+  await window.getByTestId("note-editor").click();
+  await window.getByTestId("note-quote-annotation").first().click();
+  await expect(window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
+}
+
+test("a quote in a note opens the reader at its highlight, now and after a restart", async () => {
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-quote-jump-"));
+  try {
+    const first = await launch(userDataDir);
+    await first.window.getByTestId("nav-reader").click();
+    await openPaper(first.window);
+    await highlightLine(first.window, lineOnPageThree);
+    await expect(first.window.getByTestId("annotation-event")).toHaveCount(1);
+    await expect(first.window.getByTestId("annotation-event")).toHaveAttribute("data-page", "3");
+    await backToFirstPage(first.window);
+
+    await quoteInNote(first.window);
+    const jump = first.window.getByTestId("note-quote-jump");
+    await expect(jump).toHaveText("第 3 頁 · 回到原文");
+    await jump.click();
+    await expect(first.window.getByTestId("reader-screen")).toBeVisible();
+    await expect(quotedLine(first.window)).toBeInViewport({ timeout: 15_000 });
+    await expect(first.window.getByTestId("reader-page")).not.toHaveAttribute("data-page", "1");
+    await expect(first.window.getByTestId("reader-jump")).toHaveCount(0);
+    await first.window.screenshot({ path: test.info().outputPath("quote-jump-open.png") });
+    await first.app.close();
+
+    const second = await launch(userDataDir);
+    await second.window.getByTestId("nav-notes").click();
+    await second.window.getByTestId("notes-paper").filter({ hasText: "three-page-paper" }).click();
+    await expect(second.window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
+    await second.window.getByTestId("note-quote-jump").click();
+    const bar = second.window.getByTestId("reader-jump");
+    await expect(bar).toContainText("要跳到「three-page-paper」第 3 頁");
+    await second.window.screenshot({ path: test.info().outputPath("quote-jump-ask.png") });
+    await openPaper(second.window);
+    await expect(quotedLine(second.window)).toBeInViewport({ timeout: 30_000 });
+    await expect(second.window.getByTestId("reader-page")).not.toHaveAttribute("data-page", "1");
+    await expect(bar).toHaveCount(0);
+    await second.app.close();
+  } finally {
+    await rm(userDataDir, { recursive: true, force: true });
+  }
+});

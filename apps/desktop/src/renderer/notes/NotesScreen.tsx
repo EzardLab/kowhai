@@ -1,6 +1,7 @@
 import { listPapers } from "@kowhai/core";
 import { useState } from "react";
 import { useLibraryDoc } from "../hooks/use-library-doc";
+import { readerJumps } from "../reader/reader-jump";
 import { EmptyState } from "../shell/EmptyState";
 import { Button } from "../ui";
 import { classes } from "../ui/classes";
@@ -12,9 +13,10 @@ export const ownerId = "owner";
 
 export interface NotesScreenProps {
   readonly onOpenLibrary: () => void;
+  readonly onOpenReader: () => void;
 }
 
-export function NotesScreen({ onOpenLibrary }: NotesScreenProps) {
+export function NotesScreen({ onOpenLibrary, onOpenReader }: NotesScreenProps) {
   const { library, error, generation } = useLibraryDoc();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -78,7 +80,16 @@ export function NotesScreen({ onOpenLibrary }: NotesScreenProps) {
       ) : selected === undefined ? (
         <NoPaperChosen />
       ) : (
-        <NotePane key={`${String(generation)}:${selected.id}`} library={library} paper={selected} viewerId={ownerId} />
+        <NotePane
+          key={`${String(generation)}:${selected.id}`}
+          library={library}
+          paper={selected}
+          viewerId={ownerId}
+          onJump={(annotationId, page) => {
+            onOpenReader();
+            readerJumps.request({ paperId: selected.id, paperTitle: selected.csl.title, annotationId, page });
+          }}
+        />
       )}
     </section>
   );

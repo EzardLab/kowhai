@@ -11,6 +11,9 @@ export const view: AppView = {
       onOpenLibrary={() => {
         navigate("library");
       }}
+      onOpenReader={() => {
+        navigate("reader");
+      }}
     />
   ),
 };

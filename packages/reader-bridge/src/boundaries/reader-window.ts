@@ -1,5 +1,8 @@
+export type ReaderLocation = { readonly annotationID: string } | { readonly pageIndex: number };
+
 export interface ZoteroReaderOptions {
   readonly type: "pdf";
+  readonly location?: ReaderLocation;
   readonly data: { readonly buf: Uint8Array; readonly url: string };
   readonly annotations: readonly unknown[];
   readonly readOnly: boolean;
@@ -17,6 +20,7 @@ export interface ZoteroReaderOptions {
 export interface ZoteroReader {
   readonly setAnnotations: (annotations: readonly unknown[]) => void;
   readonly unsetAnnotations: (ids: readonly string[]) => void;
+  readonly navigate: (location: ReaderLocation) => unknown;
 }
 
 interface RawReaderWindow {
@@ -35,8 +39,8 @@ function isZoteroReader(value: unknown): value is ZoteroReader {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const reader = value as { setAnnotations?: unknown; unsetAnnotations?: unknown };
-  return typeof reader.setAnnotations === "function" && typeof reader.unsetAnnotations === "function";
+  const reader = value as { setAnnotations?: unknown; unsetAnnotations?: unknown; navigate?: unknown };
+  return typeof reader.setAnnotations === "function" && typeof reader.unsetAnnotations === "function" && typeof reader.navigate === "function";
 }
 
 export function zoteroReaderWindow(frame: HTMLIFrameElement): ZoteroReaderWindow {
@@ -48,7 +52,7 @@ export function zoteroReaderWindow(frame: HTMLIFrameElement): ZoteroReaderWindow
     createReader: (options) => {
       const reader = target.createReader(options);
       if (!isZoteroReader(reader)) {
-        throw new Error("zotero/reader's createReader did not return a reader with setAnnotations and unsetAnnotations");
+        throw new Error("zotero/reader's createReader did not return a reader with setAnnotations, unsetAnnotations and navigate");
       }
       return reader;
     },

@@ -32,8 +32,9 @@ test("writes a note with a quoted highlight and keeps it after a restart", async
     await first.window.getByTestId("note-quote-annotation").first().click();
     await expect(editor.locator("strong")).toHaveText("Compare with our CFD run.");
     const quote = editor.getByTestId("note-quote");
-    await expect(quote).toHaveText("the twin tracks the core power distribution within 1.5 percent");
+    await expect(quote.getByTestId("note-quote-text")).toHaveText("the twin tracks the core power distribution within 1.5 percent");
     await expect(quote).toHaveAttribute("data-page-label", "第 2 頁");
+    await expect(quote.getByTestId("note-quote-jump")).toHaveText("第 2 頁 · 回到原文");
     await first.window.screenshot({ path: test.info().outputPath("notes.png") });
     await first.app.close();
 

@@ -128,13 +128,43 @@
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
-.note-quote::after {
+.note-quote:not(:has(.note-quote-jump))::after {
   content: attr(data-page-label);
   display: block;
   margin-top: var(--space-1);
   color: var(--ink-muted);
   font-family: var(--font-sans);
   font-size: 12px;
+}
+
+.note-quote:has(.note-quote-jump) {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-quote-jump {
+  order: 2;
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.note-quote-jump:hover {
+  text-decoration: underline;
+}
+
+.note-quote-jump:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .note-annotation {

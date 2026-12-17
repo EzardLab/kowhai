@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { notesFeature } from "./features/notes.mjs";
+import { quoteJumpFeature } from "./features/quote-jump.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -266,6 +267,7 @@ const features = {
     }
   },
   notes: notesFeature,
+  "quote-jump": quoteJumpFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
