@@ -1,11 +1,13 @@
 import { openAnnotatedReader, zoteroReaderPage, type AnnotatedReader, type StoredAnnotation, type UnsupportedAnnotation } from "@kowhai/reader-bridge";
 import { useRef, useState, type ChangeEvent, type SyntheticEvent } from "react";
 import type { ReaderPaper } from "../../shared/reader";
+import { usePaperRequests } from "../hooks/use-paper-requests";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button, Tag } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
+import { readerOpens, storedPaperNotice } from "./reader-open";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 
 interface OpenedPdf {
@@ -183,6 +185,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
   const [notFound, setNotFound] = useState<ReadonlySet<string>>(new Set());
   const [unsupported, setUnsupported] = useState<readonly UnsupportedAnnotation[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState<number | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
   const jump = useReaderJump(readerJumps, (wanted) => {
@@ -197,6 +200,19 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     setError(reason instanceof Error ? reason.message : String(reason));
   };
 
+  const showPdf = (opened: OpenedPdf) => {
+    reader.current = null;
+    setAnnotations(opened.paper.annotations.map(toStored));
+    setNeedsRelocation(new Set());
+    setNotFound(new Set());
+    setUnsupported([]);
+    setError(null);
+    setNotice(null);
+    setPage(null);
+    setPdf(opened);
+    onOpened(opened.name);
+  };
+
   const choosePdf = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -207,18 +223,26 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     const open = async () => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const paper = await window.kowhai.reader.openPaper({ sha256: await sha256Hex(bytes), fileName: file.name, content: bytes });
-      reader.current = null;
-      setAnnotations(paper.annotations.map(toStored));
-      setNeedsRelocation(new Set());
-      setNotFound(new Set());
-      setUnsupported([]);
-      setError(null);
-      setPage(null);
-      setPdf({ name: file.name, bytes, openedAt, paper });
-      onOpened(file.name);
+      showPdf({ name: file.name, bytes, openedAt, paper });
     };
     open().catch(report);
   };
+
+  const openStored = (paperId: string) => {
+    const openedAt = performance.now();
+    const open = async () => {
+      const result = await window.kowhai.reader.openStoredPaper(paperId);
+      if (result.kind === "opened") {
+        showPdf({ name: result.fileName, bytes: result.content, openedAt, paper: result.paper });
+      } else {
+        setError(null);
+        setNotice(storedPaperNotice(result));
+      }
+    };
+    open().catch(report);
+  };
+
+  usePaperRequests(readerOpens, readerJumps, pdf?.paper.paperId, openStored);
 
   const authorNameOf = (authorId: string): string => {
     if (pdf === null || authorId === pdf.paper.viewerId) {
@@ -315,6 +339,11 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
         {pdf === null || page === null ? null : (
           <span className="reader-bar-page" data-testid="reader-page" data-page={String(page + 1)}>
             {pageLabel(page)}
+          </span>
+        )}
+        {notice === null ? null : (
+          <span className="reader-notice" data-testid="reader-notice" role="status">
+            {notice}
           </span>
         )}
         {error === null ? null : (

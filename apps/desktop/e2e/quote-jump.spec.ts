@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -65,7 +65,7 @@ async function quoteInNote(window: Page): Promise<void> {
   await expect(window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
 }
 
-test("a quote in a note opens the reader at its highlight, now and after a restart", async () => {
+test("a quote in a note opens the reader at its highlight, now, after a restart, and asks for the PDF when it is gone", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-quote-jump-"));
   const apps: ElectronApplication[] = [];
   try {
@@ -95,14 +95,30 @@ test("a quote in a note opens the reader at its highlight, now and after a resta
     await second.window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" }).click();
     await expect(second.window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
     await second.window.getByTestId("note-quote-jump").click();
-    const bar = second.window.getByTestId("reader-jump");
-    await expect(bar).toContainText("要跳到「eight-page-paper」第 6 頁");
-    await second.window.screenshot({ path: test.info().outputPath("quote-jump-ask.png") });
-    await openPaper(second.window);
+    await expect(second.window.getByTestId("reader-screen")).toBeVisible();
     await expect(quotedLine(second.window)).toBeInViewport({ timeout: 30_000 });
     await expect(second.window.getByTestId("reader-page")).not.toHaveAttribute("data-page", "1");
-    await expect(bar).toHaveCount(0);
+    await expect(second.window.getByTestId("reader-jump")).toHaveCount(0);
     await second.app.close();
+
+    const papers = join(userDataDir, "papers");
+    for (const name of await readdir(papers)) {
+      await rm(join(papers, name));
+    }
+    const third = await launch(userDataDir);
+    apps.push(third.app);
+    await third.window.getByTestId("nav-notes").click();
+    await third.window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" }).click();
+    await third.window.getByTestId("note-quote-jump").click();
+    const bar = third.window.getByTestId("reader-jump");
+    await expect(bar).toContainText("要跳到「eight-page-paper」第 6 頁");
+    await expect(third.window.getByTestId("reader-notice")).toContainText("還沒同步到這台電腦");
+    await third.window.screenshot({ path: test.info().outputPath("quote-jump-ask.png") });
+    await openPaper(third.window);
+    await expect(quotedLine(third.window)).toBeInViewport({ timeout: 30_000 });
+    await expect(third.window.getByTestId("reader-page")).not.toHaveAttribute("data-page", "1");
+    await expect(bar).toHaveCount(0);
+    await third.app.close();
   } finally {
     await Promise.all(apps.map((app) => app.close()));
     await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
