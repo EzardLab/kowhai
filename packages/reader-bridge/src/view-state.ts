@@ -13,9 +13,9 @@ const viewStateSchema = z.object({
   spreadMode: z.number().int().min(0).optional(),
 });
 
-export type ReaderViewState = z.infer<typeof viewStateSchema>;
+export type SavedViewState = z.infer<typeof viewStateSchema>;
 
-export function parseViewState(value: unknown): ReaderViewState | undefined {
+export function parseViewState(value: unknown): SavedViewState | undefined {
   const parsed = viewStateSchema.safeParse(value);
   if (!parsed.success) {
     return undefined;
@@ -33,7 +33,7 @@ export function parseViewState(value: unknown): ReaderViewState | undefined {
 
 const rememberedEntry = z.tuple([z.string(), z.unknown()]);
 
-export function parseRememberedViews(text: string): readonly (readonly [string, ReaderViewState])[] {
+export function parseRememberedViews(text: string): readonly (readonly [string, SavedViewState])[] {
   const parsed = parseJson(z.array(z.unknown()), text);
   if (!parsed.ok) {
     return [];
@@ -59,7 +59,7 @@ export function locationFor(readerId: string | undefined, page: number): ReaderL
 
 export interface ViewStateListeners {
   readonly onPageChange?: (page: number) => void;
-  readonly onViewStateChange?: (state: ReaderViewState) => void;
+  readonly onViewStateChange?: (state: SavedViewState) => void;
 }
 
 export function viewStateHandler(listeners: ViewStateListeners): (state: unknown, primary: unknown) => void {

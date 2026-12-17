@@ -14,6 +14,18 @@ function storeFor(drive: FakeDrive, libraryId = "personal"): GoogleDriveStore {
 
 const bytes = (...values: number[]): Uint8Array => new Uint8Array(values);
 
+function patterned(length: number, period: number): Uint8Array {
+  const content = new Uint8Array(length);
+  for (let index = 0; index < length; index += 1) {
+    content[index] = index % period;
+  }
+  return content;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+}
+
 describe("GoogleDriveStore against the fake Drive", () => {
   it("creates one folder, then writes, lists, reads and updates a file", async () => {
     const drive = new FakeDrive();
@@ -63,6 +75,47 @@ describe("GoogleDriveStore against the fake Drive", () => {
     const tricky = new TextEncoder().encode("\r\n--kowhai-x\r\n\r\n--\r\n");
     const created = await store.create("device-a.kowhai", tricky);
     expect(await store.read(created.id)).toEqual(tricky);
+  });
+
+  it("writes a library file bigger than Drive's simple upload limit with a resumable upload", async () => {
+    const drive = new FakeDrive();
+    const store = storeFor(drive);
+    const big = patterned(6 * 1024 * 1024, 251);
+    const created = await store.create("device-a.kowhai", big);
+    expect(sameBytes(await store.read(created.id), big)).toBe(true);
+    const bigger = patterned(7 * 1024 * 1024, 253);
+    const updated = await store.update(created.id, bigger);
+    expect(updated.id).toBe(created.id);
+    expect(updated.version).not.toBe(created.version);
+    expect(sameBytes(await store.read(created.id), bigger)).toBe(true);
+    expect(drive.fileNames()).toEqual(["Kowhai", "device-a.kowhai"]);
+    const uploads = drive.requests.filter((request) => request.path.startsWith("/upload/"));
+    expect(uploads.map((request) => `${request.method} ${request.query["uploadType"] ?? ""}`)).toEqual([
+      "POST resumable",
+      "PUT resumable",
+      "PATCH resumable",
+      "PUT resumable",
+    ]);
+  });
+
+  it("keeps small library files to one upload request", async () => {
+    const drive = new FakeDrive();
+    const store = storeFor(drive);
+    const created = await store.create("device-a.kowhai", bytes(1, 2));
+    await store.update(created.id, bytes(3));
+    const uploads = drive.requests.filter((request) => request.path.startsWith("/upload/"));
+    expect(uploads.map((request) => request.query["uploadType"])).toEqual(["multipart", "media"]);
+  });
+
+  it("refuses simple uploads over 5 MB, as Drive's documentation says", async () => {
+    const drive = new FakeDrive();
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
+    const response = await drive.fetch("https://www.googleapis.com/upload/drive/v3/files/x?uploadType=media", {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${drive.validToken}` },
+      body: big,
+    });
+    expect(response.status).toBe(413);
   });
 
   it("asks for a fresh token once after a 401", async () => {

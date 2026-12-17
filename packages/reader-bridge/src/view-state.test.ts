@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locationFor, pageIndexFromViewState, parseRememberedViews, parseViewState, viewStateHandler, type ReaderViewState } from "./view-state";
+import { locationFor, pageIndexFromViewState, parseRememberedViews, parseViewState, viewStateHandler, type SavedViewState } from "./view-state";
 
 describe("pageIndexFromViewState", () => {
   it("reads the page index zotero/reader reports for a PDF view", () => {
@@ -54,7 +54,7 @@ describe("parseViewState", () => {
 describe("viewStateHandler", () => {
   it("reports the page and the whole view of the main pane", () => {
     const pages: number[] = [];
-    const views: ReaderViewState[] = [];
+    const views: SavedViewState[] = [];
     const handle = viewStateHandler({ onPageChange: (page) => pages.push(page), onViewStateChange: (view) => views.push(view) });
     handle({ pageIndex: 3, scale: 120 }, true);
     handle({ pageIndex: 5, scale: 120 }, undefined);
@@ -67,7 +67,7 @@ describe("viewStateHandler", () => {
 
   it("ignores the second pane of a split view and views it cannot read", () => {
     const pages: number[] = [];
-    const views: ReaderViewState[] = [];
+    const views: SavedViewState[] = [];
     const handle = viewStateHandler({ onPageChange: (page) => pages.push(page), onViewStateChange: (view) => views.push(view) });
     handle({ pageIndex: 3, scale: 120 }, false);
     handle({ pageIndex: 2, scale: "huge" }, true);

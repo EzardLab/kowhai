@@ -10,6 +10,7 @@ import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
+import { readerViewFeature } from "./features/reader-view.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
@@ -444,6 +445,7 @@ const features = {
   notes: notesFeature,
   "quote-jump": quoteJumpFeature,
   "relocate-annotation": relocateAnnotationFeature,
+  "reader-view": readerViewFeature,
   "find-papers": findPapersFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
