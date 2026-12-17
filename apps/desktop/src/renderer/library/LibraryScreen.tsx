@@ -1,7 +1,26 @@
 import { useState } from "react";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, PaperRow, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
-import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
+import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { PaperTable } from "./PaperTable";
+import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
+
+const sortStorageKey = "kowhai.library.sort";
+
+function savedSort(): PaperSort {
+  try {
+    return parseSort(window.localStorage.getItem(sortStorageKey));
+  } catch {
+    return defaultSort;
+  }
+}
+
+function saveSort(sort: PaperSort): void {
+  try {
+    window.localStorage.setItem(sortStorageKey, formatSort(sort));
+  } catch {
+    return;
+  }
+}
 
 export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
@@ -59,7 +78,8 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | un
 export function LibraryScreen({ papers, collectionName, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const shown = matchPapers(papers, query);
+  const [sort, setSort] = useState(savedSort);
+  const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
 
   return (
@@ -71,8 +91,13 @@ export function LibraryScreen({ papers, collectionName, loadError = null, onOpen
               <h1 className="text-title" data-testid="library-title">
                 {collectionName ?? "全部論文"}
               </h1>
-              <p className="screen-head-summary" data-testid="library-summary">
-                {summarizeLibrary(papers)}
+              <p className="screen-head-summary">
+                <span data-testid="library-summary">{summarizeLibrary(papers)}</span>
+                {papers.length > 0 && sort.key === "added" ? (
+                  <span className="library-order" data-testid="library-order">
+                    {sort.direction === "desc" ? "，最近加入的在前" : "，最早加入的在前"}
+                  </span>
+                ) : null}
               </p>
             </div>
             <Button variant="primary" data-testid="library-open-pdf" onClick={onOpenReader}>
@@ -119,27 +144,19 @@ export function LibraryScreen({ papers, collectionName, loadError = null, onOpen
             沒有符合「{query.trim()}」的論文。
           </p>
         ) : (
-          <div className="library-rows" data-testid="library-rows">
-            {shown.map((paper) => (
-              <PaperRow
-                key={paper.id}
-                paperId={paper.id}
-                title={paper.title}
-                authors={paper.authors}
-                {...(paper.venue === undefined ? {} : { venue: paper.venue })}
-                {...(paper.year === undefined ? {} : { year: paper.year })}
-                tags={paper.tags}
-                personCount={paper.personCount}
-                agentCount={paper.agentCount}
-                pendingCount={paper.pendingCount}
-                pendingLabel={(count) => `${count} 筆待確認`}
-                selected={paper.id === selectedId}
-                onSelect={() => {
-                  setSelectedId(paper.id);
-                }}
-              />
-            ))}
-          </div>
+          <PaperTable
+            papers={shown}
+            sort={sort}
+            selectedId={selectedId}
+            onSort={(key) => {
+              const next = nextSort(sort, key);
+              setSort(next);
+              saveSort(next);
+            }}
+            onSelect={(paper) => {
+              setSelectedId(paper.id);
+            }}
+          />
         )}
       </div>
       <aside className="panel" aria-label="選中的論文">

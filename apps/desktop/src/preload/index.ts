@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
 import {
   ipcChannels,
   isAgentSelfTestResult,
@@ -269,6 +269,7 @@ const bridge: KowhaiBridge = {
   },
   findPapers,
   importer: {
+    pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
     pdf: (input) => invokeImport(importChannels.pdf, input),

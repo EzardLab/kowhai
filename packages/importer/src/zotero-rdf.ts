@@ -8,10 +8,12 @@ const biblio = "http://purl.org/net/biblio#";
 const foaf = "http://xmlns.com/foaf/0.1/";
 const prism = "http://prismstandard.org/namespaces/1.2/basic/";
 const vcard = "http://nwalsh.com/rdf/vCard#";
+const link = "http://purl.org/rss/1.0/modules/link/";
 
 export interface RdfItem {
   readonly key: string;
   readonly csl: Readonly<Record<string, unknown>>;
+  readonly files: readonly string[];
 }
 
 export interface RdfCollection {
@@ -237,6 +239,25 @@ function itemCsl(item: XmlElement, itemType: string, container: Container | unde
   return csl;
 }
 
+function pdfPath(attachment: XmlElement): string | undefined {
+  const path = childrenNamed(attachment, rdf, "resource").map(reference).find((value) => value !== undefined && value.trim() !== "");
+  if (path === undefined) {
+    return undefined;
+  }
+  const type = firstText(attachment, link, "type");
+  const isPdf = type === undefined ? path.toLowerCase().endsWith(".pdf") : type.toLowerCase() === "application/pdf";
+  return isPdf ? path : undefined;
+}
+
+function filesOf(item: XmlElement, nodes: ReadonlyMap<string, readonly XmlElement[]>): string[] {
+  const paths = childrenNamed(item, link, "link")
+    .map(reference)
+    .flatMap((ref) => (ref === undefined ? [] : (nodes.get(ref) ?? [])))
+    .map(pdfPath)
+    .filter((path) => path !== undefined);
+  return [...new Set(paths)];
+}
+
 export function readZoteroRdf(text: string): RdfResult {
   const parsed = parseXml(text);
   if (!parsed.ok) {
@@ -274,7 +295,7 @@ export function readZoteroRdf(text: string): RdfResult {
     if (itemType === undefined || skippedItemTypes.has(itemType)) {
       return;
     }
-    items.push({ key, csl: itemCsl(node, itemType, containerOf(node, nodes, uses)) });
+    items.push({ key, csl: itemCsl(node, itemType, containerOf(node, nodes, uses)), files: filesOf(node, nodes) });
   });
   const collectionKeys = new Set(collections.map((found) => found.key));
   const itemKeys = new Set(items.map((item) => item.key));

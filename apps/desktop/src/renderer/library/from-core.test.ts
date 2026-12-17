@@ -1,6 +1,6 @@
 import type { Annotation, AnyClaim, Paper } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
-import { cslAuthors, cslTags, cslVenue, cslYear, libraryPapers } from "./from-core";
+import { cslAuthors, cslShortAuthors, cslTags, cslVenue, cslYear, libraryPapers } from "./from-core";
 
 const paper = (id: string, csl: Paper["csl"], extra: Partial<Paper> = {}): Paper => ({
   id,
@@ -39,6 +39,15 @@ describe("CSL fields", () => {
     );
     expect(cslAuthors({ type: "article", title: "t" })).toBe("作者不明");
     expect(cslAuthors({ type: "article", title: "t", author: "not a list" })).toBe("作者不明");
+  });
+
+  it("names the first author by family name and adds 等 when there are more", () => {
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ family: "Chen", given: "S." }, { literal: "王志遠" }] })).toBe("Chen 等");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ literal: "王志遠" }] })).toBe("王志遠");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ given: "Plato" }] })).toBe("Plato");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{}, { family: "Singh" }] })).toBe("Singh");
+    expect(cslShortAuthors({ type: "article", title: "t" })).toBeUndefined();
+    expect(cslShortAuthors({ type: "article", title: "t", author: "not a list" })).toBeUndefined();
   });
 
   it("reads the venue, the year and the keywords", () => {
