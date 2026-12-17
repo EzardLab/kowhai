@@ -1,5 +1,8 @@
+export type ReaderLocation = { readonly annotationID: string } | { readonly pageIndex: number };
+
 export interface ZoteroReaderOptions {
   readonly type: "pdf";
+  readonly location?: ReaderLocation;
   readonly data: { readonly buf: Uint8Array; readonly url: string };
   readonly annotations: readonly unknown[];
   readonly readOnly: boolean;
@@ -14,14 +17,10 @@ export interface ZoteroReaderOptions {
   readonly [callback: `on${string}`]: unknown;
 }
 
-export interface ZoteroReaderLocation {
-  readonly annotationID: string;
-}
-
 export interface ZoteroReader {
   readonly setAnnotations: (annotations: readonly unknown[]) => void;
   readonly unsetAnnotations: (ids: readonly string[]) => void;
-  readonly navigate: (location: ZoteroReaderLocation) => void;
+  readonly navigate: (location: ReaderLocation) => unknown;
   readonly setSelectedAnnotations: (ids: readonly string[]) => void;
 }
 

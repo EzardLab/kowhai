@@ -6,7 +6,7 @@ One Tiptap note per paper, kept in the library's Yjs document so it saves as you
 
 - Paper list `notes-paper-list`: one `notes-paper` button per paper with its byline and highlight count; the chosen one has `aria-pressed="true"`. Before a paper is chosen the right side shows `notes-pick`.
 - Editor `note-editor` under `note-paper-title`, with `note-tool-bold`, `note-tool-italic`, `note-tool-heading` and `note-tool-bullets`. The buttons keep the cursor in the note.
-- Highlights panel `note-annotations`: each highlight of the paper with "引用到筆記" (`note-quote-annotation`). A quote lands in the note as `note-quote` (a blockquote with `data-annotation-id` and `data-page-label`, for example 第 2 頁).
+- Highlights panel `note-annotations`: each highlight of the paper with "引用到筆記" (`note-quote-annotation`). A quote lands in the note as `note-quote` (a blockquote with `data-annotation-id`, `data-page` and `data-page-label`): the quoted words are in `note-quote-text`, and under them `note-quote-jump` reads "第 2 頁 · 回到原文" and opens the reader there ([quote-jump.md](quote-jump.md)).
 - With no papers: `notes-empty` with a button to the library. If main refuses an edit, `notes-error` says so and the note reloads from the library.
 
 ## How to get to it (user POV)
