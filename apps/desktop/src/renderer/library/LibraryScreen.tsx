@@ -5,6 +5,7 @@ import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
 
 export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
+  readonly loadError?: string | null;
   readonly onOpenReader: () => void;
 }
 
@@ -46,7 +47,7 @@ function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | u
   );
 }
 
-export function LibraryScreen({ papers, onOpenReader }: LibraryScreenProps) {
+export function LibraryScreen({ papers, loadError = null, onOpenReader }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const shown = matchPapers(papers, query);
@@ -67,6 +68,11 @@ export function LibraryScreen({ papers, onOpenReader }: LibraryScreenProps) {
               開啟 PDF
             </Button>
           </div>
+          {loadError === null ? null : (
+            <p className="sync-error" role="alert" data-testid="library-error">
+              讀不到書庫：{loadError}
+            </p>
+          )}
           {papers.length === 0 ? null : (
             <TextField
               label="搜尋"

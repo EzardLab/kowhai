@@ -4,15 +4,29 @@ import {
   isAgentSelfTestResult,
   isGoogleAccountStatus,
   isLibraryChange,
+  isLibraryPapersSnapshot,
   isSyncOverview,
   isSyncStatus,
   type AgentSelfTestResult,
   type GoogleAccountStatus,
   type KowhaiBridge,
   type LibraryChange,
+  type LibraryPapersSnapshot,
   type SyncOverview,
   type SyncStatus,
 } from "../shared/bridge";
+import {
+  isExportOutcome,
+  isRestoreOutcome,
+  isVersionList,
+  isVersionSummary,
+  versionChannels,
+  type ExportOutcome,
+  type RestoreOutcome,
+  type VersionSummary,
+} from "../shared/versions";
+import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
+import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 import { parseAnnotationId, parsePaper, parseRecord, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
@@ -49,6 +63,22 @@ async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
   return value;
 }
 
+async function invokeReviewOutcome(channel: string, input: unknown): Promise<ReviewOutcome> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isReviewOutcome(value)) {
+    throw new Error("Main returned an unexpected review outcome");
+  }
+  return value;
+}
+
+async function invokeImport(channel: string, input: unknown): Promise<ImportReport> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isImportReport(value)) {
+    throw new Error("Main returned an unexpected import report");
+  }
+  return value;
+}
+
 async function invokeRecord(channel: string, request: unknown): Promise<ReaderAnnotationRecord> {
   const record = parseRecord(await ipcRenderer.invoke(channel, request));
   if (record === undefined) {
@@ -76,6 +106,7 @@ const reader: ReaderBridge = {
   },
 };
 
+
 const bridge: KowhaiBridge = {
   platform: process.platform,
   version: readVersion(process.argv),
@@ -89,6 +120,13 @@ const bridge: KowhaiBridge = {
     },
   },
   library: {
+    listPapers: async (): Promise<LibraryPapersSnapshot> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);
+      if (!isLibraryPapersSnapshot(value)) {
+        throw new Error("Main returned an unexpected list of papers");
+      }
+      return value;
+    },
     getNote: async (): Promise<string> => {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryGetNote);
       if (typeof value !== "string") {
@@ -124,10 +162,64 @@ const bridge: KowhaiBridge = {
       };
     },
   },
+  libraryDoc: {
+    state: async (): Promise<Uint8Array> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryDocState);
+      if (!(value instanceof Uint8Array)) {
+        throw new Error("Main returned an unexpected library state");
+      }
+      return value;
+    },
+    applyNoteEdit: async (update: Uint8Array): Promise<boolean> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryDocApplyNoteEdit, update);
+      return value === true;
+    },
+    onUpdate: (listener: (update: Uint8Array) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, update: unknown): void => {
+        if (update instanceof Uint8Array) {
+          listener(update);
+        }
+      };
+      ipcRenderer.on(ipcChannels.libraryDocUpdate, handler);
+      return () => {
+        ipcRenderer.off(ipcChannels.libraryDocUpdate, handler);
+      };
+    },
+  },
   google: {
     status: () => invokeGoogle(ipcChannels.googleStatus),
     signIn: () => invokeGoogle(ipcChannels.googleSignIn),
     signOut: () => invokeGoogle(ipcChannels.googleSignOut),
+  },
+  versions: {
+    list: async (): Promise<readonly VersionSummary[]> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.list);
+      if (!isVersionList(value)) {
+        throw new Error("Main returned an unexpected version list");
+      }
+      return value;
+    },
+    save: async (label: string): Promise<VersionSummary> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.save, label);
+      if (!isVersionSummary(value)) {
+        throw new Error("Main returned an unexpected version");
+      }
+      return value;
+    },
+    restore: async (id: string): Promise<RestoreOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.restore, id);
+      if (!isRestoreOutcome(value)) {
+        throw new Error("Main returned an unexpected restore result");
+      }
+      return value;
+    },
+    exportFolder: async (): Promise<ExportOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(versionChannels.exportFolder);
+      if (!isExportOutcome(value)) {
+        throw new Error("Main returned an unexpected export result");
+      }
+      return value;
+    },
   },
   sync: {
     overview: () => invokeOverview(ipcChannels.syncOverview),
@@ -143,6 +235,21 @@ const bridge: KowhaiBridge = {
         ipcRenderer.off(ipcChannels.syncChanged, handler);
       };
     },
+  },
+  review: {
+    list: async () => {
+      const value: unknown = await ipcRenderer.invoke(reviewChannels.list);
+      if (!isReviewPapers(value)) {
+        throw new Error("Main returned an unexpected review list");
+      }
+      return value;
+    },
+    confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
+    reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
+  },
+  importer: {
+    exportFile: (input) => invokeImport(importChannels.exportFile, input),
+    identifiers: (text) => invokeImport(importChannels.identifiers, text),
   },
   reader,
 };

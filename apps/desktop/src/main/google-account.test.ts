@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { driveFileScope } from "@kowhai/sync";
 import { FakeDrive } from "@kowhai/sync/testing";
 import { describe, expect, it } from "vitest";
+import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { LibraryHost } from "./library-host";
@@ -56,9 +57,14 @@ async function browserThatConsents(raw: string): Promise<void> {
   await (await fetch(redirect)).text();
 }
 
-async function setup(options: { readonly client?: typeof client | undefined; readonly saved?: string } = {}) {
-  const dataDir = await mkdtemp(join(tmpdir(), "kowhai-account-"));
-  const drive = new FakeDrive();
+const ada = { permissionId: "perm-ada", emailAddress: "ada@example.com", displayName: "Ada" };
+const bob = { permissionId: "perm-bob", emailAddress: "bob@example.com", displayName: "Bob" };
+
+async function setup(
+  options: { readonly client?: typeof client | undefined; readonly saved?: string; readonly dataDir?: string; readonly user?: typeof ada } = {},
+) {
+  const dataDir = options.dataDir ?? (await mkdtemp(join(tmpdir(), "kowhai-account-")));
+  const drive = new FakeDrive({ user: options.user ?? ada });
   const server = oauthAndDrive(drive);
   const tokens = new GoogleTokenStore(dataDir, plainCipher);
   if (options.saved !== undefined) {
@@ -68,11 +74,12 @@ async function setup(options: { readonly client?: typeof client | undefined; rea
   const account = new GoogleAccount({
     client: "client" in options ? options.client : client,
     tokens,
+    binding: new AccountBindingFile(dataDir),
     host,
     openUrl: browserThatConsents,
     fetch: server.fetch,
   });
-  return { drive, server, tokens, host, account };
+  return { drive, server, tokens, host, account, dataDir };
 }
 
 describe("GoogleAccount", () => {
@@ -86,7 +93,7 @@ describe("GoogleAccount", () => {
   it("signs in, keeps the refresh token and syncs through Drive", async () => {
     const { account, host, tokens, drive } = await setup();
     expect((await account.start()).state).toBe("signed-out");
-    expect(await account.signIn()).toEqual({ state: "signed-in", message: "" });
+    expect(await account.signIn()).toEqual({ state: "signed-in", message: "", email: "ada@example.com" });
     expect(await tokens.load()).toBe("refresh-new");
     host.setNote("hello drive");
     expect((await host.syncNow()).state).toBe("ok");
@@ -105,7 +112,7 @@ describe("GoogleAccount", () => {
   it("signs out: revokes, forgets the token and turns sync off", async () => {
     const { account, host, tokens, server } = await setup({ saved: "refresh-saved" });
     await account.start();
-    expect(await account.signOut()).toEqual({ state: "signed-out", message: "" });
+    expect(await account.signOut()).toEqual({ state: "signed-out", message: "", email: "" });
     expect(server.revoked).toEqual(["refresh-saved"]);
     expect(await tokens.load()).toBeUndefined();
     expect(host.status.mode).toBe("off");
@@ -118,7 +125,57 @@ describe("GoogleAccount", () => {
     host.setNote("x");
     expect((await host.syncNow()).state).toBe("failed");
     expect(account.status.state).toBe("signed-out");
+    await account.ready();
     expect(await tokens.load()).toBeUndefined();
     expect(host.status.mode).toBe("off");
+  });
+
+  it("ties the library to the first account that signs in and keeps it after signing out", async () => {
+    const { account, dataDir } = await setup();
+    await account.signIn();
+    await account.signOut();
+    expect(await new AccountBindingFile(dataDir).load()).toEqual({ id: "perm-ada", email: "ada@example.com", name: "Ada" });
+  });
+
+  it("refuses another account, forgets its sign-in and keeps sync off", async () => {
+    const first = await setup();
+    await first.account.signIn();
+    await first.account.signOut();
+    const { account, host, tokens, server } = await setup({ dataDir: first.dataDir, user: bob });
+    const status = await account.signIn();
+    expect(status.state).toBe("signed-out");
+    expect(status.email).toBe("");
+    expect(status.message).toContain("ada@example.com");
+    expect(await tokens.load()).toBeUndefined();
+    expect(server.revoked).toEqual(["refresh-new"]);
+    expect(host.status.mode).toBe("off");
+  });
+
+  it("accepts the bound account again", async () => {
+    const first = await setup();
+    await first.account.signIn();
+    await first.account.signOut();
+    const { account, host } = await setup({ dataDir: first.dataDir });
+    expect((await account.signIn()).state).toBe("signed-in");
+    host.setNote("x");
+    expect((await host.syncNow()).state).toBe("ok");
+  });
+
+  it("does not keep a sign-in whose account cannot be read", async () => {
+    const { account, tokens, drive, host } = await setup();
+    drive.failNext(1, 403, "forbidden");
+    const status = await account.signIn();
+    expect(status.state).toBe("signed-out");
+    expect(status.message).not.toBe("");
+    expect(await tokens.load()).toBeUndefined();
+    expect(host.status.mode).toBe("off");
+  });
+
+  it("binds a library that was signed in before binding existed, and shows the account", async () => {
+    const { account, dataDir } = await setup({ saved: "refresh-saved" });
+    expect((await account.start()).state).toBe("signed-in");
+    await account.ready();
+    expect(account.status.email).toBe("ada@example.com");
+    expect((await new AccountBindingFile(dataDir).load())?.id).toBe("perm-ada");
   });
 });

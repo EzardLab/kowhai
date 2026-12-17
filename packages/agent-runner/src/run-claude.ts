@@ -18,6 +18,7 @@ export interface RunClaudeOptions {
   readonly timeoutMs: number;
   readonly signal?: AbortSignal;
   readonly onEvent?: (event: ClaudeEvent) => void;
+  readonly onLine?: (line: string) => void;
   readonly jsonSchema?: Readonly<Record<string, unknown>>;
   readonly allowedTools?: readonly string[];
   readonly maxTurns?: number;
@@ -212,6 +213,7 @@ export function runClaude(options: RunClaudeOptions): Promise<ClaudeRunResult> {
       if (line.trim() === "") {
         return;
       }
+      options.onLine?.(line);
       const parsed = parseStreamLine(line);
       switch (parsed.kind) {
         case "result":
