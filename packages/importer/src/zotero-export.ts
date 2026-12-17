@@ -2,12 +2,20 @@ import { parseJson } from "@kowhai/core";
 import { z } from "zod";
 import { readBibtex } from "./boundaries/bibtex";
 import { cleanCslItem, type ImportedPaper } from "./csl";
+import { readZoteroRdf } from "./zotero-rdf";
 
-export type ExportFormat = "csl-json" | "bibtex";
+export type ExportFormat = "csl-json" | "bibtex" | "zotero-rdf";
 
 export interface ImportProblem {
   readonly where: string;
   readonly message: string;
+}
+
+export interface ImportedCollection {
+  readonly key: string;
+  readonly name: string;
+  readonly parentKey?: string;
+  readonly paperIndexes: readonly number[];
 }
 
 export type ExportResult =
@@ -15,6 +23,7 @@ export type ExportResult =
       readonly ok: true;
       readonly format: ExportFormat;
       readonly papers: readonly ImportedPaper[];
+      readonly collections: readonly ImportedCollection[];
       readonly problems: readonly ImportProblem[];
     }
   | { readonly ok: false; readonly message: string };
@@ -29,7 +38,13 @@ export function detectExportFormat(text: string, fileName?: string): ExportForma
   if (lower.endsWith(".json")) {
     return "csl-json";
   }
+  if (lower.endsWith(".rdf")) {
+    return "zotero-rdf";
+  }
   const start = text.trimStart().replace(/^\uFEFF/, "");
+  if (start.startsWith("<")) {
+    return "zotero-rdf";
+  }
   if (start.startsWith("[") || start.startsWith("{")) {
     return "csl-json";
   }
@@ -49,25 +64,70 @@ function where(item: unknown, index: number): string {
   return `item ${index + 1}`;
 }
 
-function clean(items: readonly unknown[], earlier: readonly ImportProblem[], format: ExportFormat): ExportResult {
+interface Cleaned {
+  readonly papers: readonly ImportedPaper[];
+  readonly positions: readonly (number | undefined)[];
+  readonly problems: readonly ImportProblem[];
+}
+
+function cleanItems(items: readonly unknown[], earlier: readonly ImportProblem[]): Cleaned {
   const papers: ImportedPaper[] = [];
+  const positions: (number | undefined)[] = [];
   const problems: ImportProblem[] = [...earlier];
   items.forEach((item, index) => {
     const result = cleanCslItem(item);
     if (result.ok) {
+      positions.push(papers.length);
       papers.push(result.paper);
     } else {
+      positions.push(undefined);
       problems.push({ where: where(item, index), message: result.message });
     }
   });
-  return { ok: true, format, papers, problems };
+  return { papers, positions, problems };
+}
+
+function clean(items: readonly unknown[], earlier: readonly ImportProblem[], format: ExportFormat): ExportResult {
+  const { papers, problems } = cleanItems(items, earlier);
+  return { ok: true, format, papers, collections: [], problems };
+}
+
+function readRdf(body: string): ExportResult {
+  const read = readZoteroRdf(body);
+  if (!read.ok) {
+    return read;
+  }
+  if (read.items.length === 0 && read.collections.length === 0) {
+    return { ok: false, message: "This Zotero RDF file has no papers." };
+  }
+  const { papers, positions, problems } = cleanItems(
+    read.items.map((item) => item.csl),
+    [],
+  );
+  const paperAt = new Map<string, number[]>();
+  read.items.forEach((item, index) => {
+    const position = positions[index];
+    if (position !== undefined) {
+      paperAt.set(item.key, [...(paperAt.get(item.key) ?? []), position]);
+    }
+  });
+  const collections = read.collections.map((found) => ({
+    key: found.key,
+    name: found.name,
+    ...(found.parentKey === undefined ? {} : { parentKey: found.parentKey }),
+    paperIndexes: found.itemKeys.flatMap((key) => paperAt.get(key) ?? []),
+  }));
+  return { ok: true, format: "zotero-rdf", papers, collections, problems };
 }
 
 export function parseZoteroExport(text: string, fileName?: string): ExportResult {
   const body = text.replace(/^\uFEFF/, "");
   const format = detectExportFormat(body, fileName);
   if (format === undefined) {
-    return { ok: false, message: "This file is not a BibTeX or CSL JSON export." };
+    return { ok: false, message: "This file is not a BibTeX, CSL JSON or Zotero RDF export." };
+  }
+  if (format === "zotero-rdf") {
+    return readRdf(body);
   }
   if (format === "csl-json") {
     const parsed = parseJson(cslJsonSchema, body);

@@ -29,6 +29,6 @@ describe("importCheck", () => {
   });
 
   it("says when a file is not an export", () => {
-    expect(importCheck("hello", "notes.txt")).toBe("notes.txt: This file is not a BibTeX or CSL JSON export.");
+    expect(importCheck("hello", "notes.txt")).toBe("notes.txt: This file is not a BibTeX, CSL JSON or Zotero RDF export.");
   });
 });
