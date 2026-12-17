@@ -143,6 +143,63 @@ const features = {
       screenshots: [opened, highlightedShot],
     };
   },
+  "annotate-pdf": async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-annotate-"));
+    const first = "People and agents read";
+    const second = "A highlight on the line above";
+    const green = "#5fb236";
+    let current;
+    try {
+      current = await launchReader(userDataDir);
+      const events = current.window.getByTestId("annotation-event");
+      await highlightLine(current.window, first);
+      const oneCard = await waitFor(async () => (await events.count()) === 1);
+      await highlightLine(current.window, second);
+      const twoCards = await waitFor(async () => (await events.count()) === 2);
+      const quotes = twoCards ? await events.allTextContents() : [];
+      await events.nth(0).locator(`[data-testid="annotation-color"][data-color="${green}"]`).click();
+      const recoloured = await waitFor(async () => (await events.nth(0).getAttribute("data-color")) === green);
+      await events.nth(1).getByTestId("annotation-delete").click();
+      const deleted = await waitFor(async () => (await events.count()) === 1);
+      const readerItems = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1);
+      const beforeShot = await evidence.screenshot(current.window, "annotate-pdf-edited.png");
+      await current.app.close();
+
+      current = await launchReader(userDataDir);
+      const kept = current.window.getByTestId("annotation-event");
+      const keptOne = await waitFor(async () => (await kept.count()) === 1, 30_000);
+      const keptText = keptOne ? await kept.first().textContent() : null;
+      const keptColor = keptOne ? await kept.first().getAttribute("data-color") : null;
+      const keptRelocate = keptOne ? await kept.first().getAttribute("data-relocate") : null;
+      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1, 30_000);
+      const errors = await current.window.getByTestId("reader-error").count();
+      const afterShot = await evidence.screenshot(current.window, "annotate-pdf-reopened.png");
+      return {
+        checks: [
+          { name: "the first highlight becomes one card", pass: oneCard },
+          {
+            name: "the second highlight adds a second card quoting its line",
+            pass: twoCards && quotes[0]?.includes(first) === true && quotes[1]?.includes(second) === true,
+            actual: quotes,
+          },
+          { name: "picking green recolours the first card", pass: recoloured },
+          { name: "deleting the second card leaves one", pass: deleted },
+          { name: "zotero/reader lists one highlight after the delete", pass: readerItems },
+          {
+            name: "after a restart the green highlight is still there and needs no relocating",
+            pass: keptOne && keptText?.includes(first) === true && keptColor === green && keptRelocate === "no",
+            actual: { keptText, keptColor, keptRelocate },
+          },
+          { name: "zotero/reader draws the saved highlight again", pass: redrawn },
+          { name: "no reader error is shown", pass: errors === 0, actual: errors },
+        ],
+        screenshots: [beforeShot, afterShot],
+      };
+    } finally {
+      await current?.app.close().catch(() => current.app.process().kill());
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+  },
   "sync-folder": async ({ evidence }) => {
     const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
     const shared = join(root, "shared");
@@ -256,6 +313,39 @@ const features = {
     };
   },
 };
+
+async function launchReader(userDataDir) {
+  const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
+  const window = await app.firstWindow();
+  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+  await readerFrames(window).viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
+  return { app, window };
+}
+
+function readerFrames(window) {
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  return { reader, viewer: reader.frameLocator('iframe[src*="viewer.html"]') };
+}
+
+async function highlightLine(window, text) {
+  const { reader, viewer } = readerFrames(window);
+  const line = viewer.locator(".textLayer span", { hasText: text }).first();
+  await line.waitFor({ state: "visible", timeout: 30_000 });
+  const tool = reader.locator(".toolbar-button.highlight");
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error(`The line ${JSON.stringify(text)} has no position on screen`);
+  }
+  const middle = box.y + box.height / 2;
+  await window.mouse.move(box.x + 1, middle);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+  await window.mouse.up();
+}
 
 async function launchProfile(userDataDir, syncFolder) {
   const app = await electron.launch({

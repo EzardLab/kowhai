@@ -1,0 +1,89 @@
+import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers, removeAnnotation, updateAnnotation, type Annotation, type Result } from "@kowhai/core";
+import {
+  parseAddRequest,
+  parseAnnotationId,
+  parsePaperRequest,
+  parseUpdateRequest,
+  readerChannels,
+  type ReaderAnnotationRecord,
+  type ReaderPaper,
+} from "../shared/reader";
+import { serveLibraryCall, type IpcHandle } from "./library-calls";
+import type { LibraryHost } from "./library-host";
+
+function valueOf<T>(result: Result<T>): T {
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+  return result.value;
+}
+
+function toRecord(annotation: Annotation): ReaderAnnotationRecord {
+  return {
+    id: annotation.id,
+    kind: annotation.kind,
+    page: annotation.page,
+    rects: annotation.rects,
+    ...(annotation.quote === undefined ? {} : { quote: annotation.quote }),
+    color: annotation.color,
+    comment: annotation.comment,
+    authorId: annotation.authorId,
+    createdAt: annotation.createdAt,
+    updatedAt: annotation.updatedAt,
+  };
+}
+
+export function titleFromFileName(fileName: string): string {
+  const title = fileName.replace(/\.pdf$/iu, "").trim();
+  return title === "" ? fileName : title;
+}
+
+export function serveReader(ipc: IpcHandle, host: LibraryHost): void {
+  serveLibraryCall(ipc, host, {
+    channel: readerChannels.openPaper,
+    parse: parsePaperRequest,
+    run: (each, request): ReaderPaper => {
+      const viewer = each.owner();
+      const known = listPapers(each.library).find((paper) => paper.sha256 === request.sha256);
+      const paper =
+        known ?? valueOf(addPaper(each.library, viewer.id, { csl: { type: "article-journal", title: titleFromFileName(request.fileName) }, sha256: request.sha256 }));
+      return {
+        paperId: paper.id,
+        title: paper.csl.title,
+        viewerId: viewer.id,
+        members: listMembers(each.library).map((member) => ({ id: member.id, name: member.name })),
+        annotations: listAnnotations(each.library, paper.id, viewer.id).map(toRecord),
+      };
+    },
+  });
+  serveLibraryCall(ipc, host, {
+    channel: readerChannels.addAnnotation,
+    parse: parseAddRequest,
+    run: (each, { paperId, draft }) =>
+      toRecord(
+        valueOf(
+          addAnnotation(each.library, each.owner().id, {
+            paperId,
+            kind: draft.kind,
+            page: draft.page,
+            rects: draft.rects.map((rect): [number, number, number, number] => [rect[0], rect[1], rect[2], rect[3]]),
+            ...(draft.quote === undefined ? {} : { quote: draft.quote }),
+            color: draft.color,
+            comment: draft.comment,
+          }),
+        ),
+      ),
+  });
+  serveLibraryCall(ipc, host, {
+    channel: readerChannels.updateAnnotation,
+    parse: parseUpdateRequest,
+    run: (each, request) => toRecord(valueOf(updateAnnotation(each.library, request.id, request.change))),
+  });
+  serveLibraryCall(ipc, host, {
+    channel: readerChannels.removeAnnotation,
+    parse: parseAnnotationId,
+    run: (each, id) => {
+      valueOf(removeAnnotation(each.library, id));
+    },
+  });
+}

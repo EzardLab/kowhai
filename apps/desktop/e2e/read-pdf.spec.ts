@@ -1,8 +1,11 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 
 test("opens a PDF in zotero/reader and gets a highlight back as data", async () => {
-  const app = await electron.launch({ args: ["."] });
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-read-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
 
   await window.getByTestId("nav-reader").click();
@@ -35,4 +38,5 @@ test("opens a PDF in zotero/reader and gets a highlight back as data", async () 
   await window.screenshot({ path: test.info().outputPath("read-pdf.png") });
 
   await app.close();
+  await rm(userDataDir, { recursive: true, force: true });
 });
