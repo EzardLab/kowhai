@@ -32,13 +32,14 @@ describe("isSyncStatus", () => {
 describe("isGoogleAccountStatus", () => {
   it("accepts every state", () => {
     for (const state of ["unavailable", "signed-out", "signing-in", "signed-in"]) {
-      expect(isGoogleAccountStatus({ state, message: "" })).toBe(true);
+      expect(isGoogleAccountStatus({ state, message: "", email: "" })).toBe(true);
     }
   });
 
   it("rejects anything else", () => {
-    expect(isGoogleAccountStatus({ state: "maybe", message: "" })).toBe(false);
+    expect(isGoogleAccountStatus({ state: "maybe", message: "", email: "" })).toBe(false);
     expect(isGoogleAccountStatus({ state: "signed-in" })).toBe(false);
+    expect(isGoogleAccountStatus({ state: "signed-in", message: "" })).toBe(false);
     expect(isGoogleAccountStatus(undefined)).toBe(false);
   });
 });

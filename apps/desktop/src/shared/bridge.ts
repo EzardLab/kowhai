@@ -83,6 +83,7 @@ export type GoogleSignInState = "unavailable" | "signed-out" | "signing-in" | "s
 export interface GoogleAccountStatus {
   readonly state: GoogleSignInState;
   readonly message: string;
+  readonly email: string;
 }
 
 export interface GoogleBridge {
@@ -161,7 +162,7 @@ export function isGoogleAccountStatus(value: unknown): value is GoogleAccountSta
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message");
+  return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message") && hasString(value, "email");
 }
 
 export function isLibraryChange(value: unknown): value is LibraryChange {
