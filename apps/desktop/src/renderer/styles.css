@@ -1,4 +1,6 @@
 @import "./ui/ui.css";
+@import "./review/review.css";
+@import "./import/import.css";
 
 html,
 body,
@@ -400,6 +402,32 @@ input:focus-visible + .reader-pick {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.annotation-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.annotation-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.annotation-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.panel-note {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
 }
 
 .sync-screen {

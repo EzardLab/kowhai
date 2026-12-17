@@ -1,0 +1,119 @@
+import { useState, type ChangeEvent, type SubmitEvent } from "react";
+import type { ImportReport } from "../../shared/import-api";
+import { Button, TextField } from "../ui";
+import { describeImport } from "./import-summary";
+
+function ReportList(props: { readonly testId: string; readonly title: string; readonly lines: readonly string[] }) {
+  if (props.lines.length === 0) {
+    return null;
+  }
+  return (
+    <div className="import-list" data-testid={props.testId}>
+      <span className="text-label">{props.title}</span>
+      <ul>
+        {props.lines.map((line, index) => (
+          <li key={`${String(index)}-${line}`}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => void }) {
+  const [report, setReport] = useState<ImportReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [identifiers, setIdentifiers] = useState("");
+
+  const run = (work: () => Promise<ImportReport>): void => {
+    setBusy(true);
+    setError(null);
+    work()
+      .then(setReport)
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
+  const onFile = (event: ChangeEvent<HTMLInputElement>): void => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (file === undefined) {
+      return;
+    }
+    run(async () => {
+      const text = await file.text();
+      input.value = "";
+      return window.kowhai.importer.exportFile({ fileName: file.name, text });
+    });
+  };
+
+  const onLookup = (event: SubmitEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    run(() => window.kowhai.importer.identifiers(identifiers));
+  };
+
+  return (
+    <section className="screen import-screen" aria-label="匯入" data-testid="import-screen">
+      <div className="screen-head">
+        <h1 className="text-title">匯入</h1>
+        <p className="import-muted">從 Zotero 匯出的檔案加入論文，或貼上 DOI、arXiv 編號。已在書庫的論文不會重複加入。</p>
+      </div>
+      <div className="import-card">
+        <span className="text-label">Zotero 匯出檔</span>
+        <p className="import-muted">在 Zotero 選「匯出文獻庫」，格式選 CSL JSON 或 BibTeX。</p>
+        <input
+          type="file"
+          accept=".json,.bib,.bibtex,application/json"
+          data-testid="import-file"
+          disabled={busy}
+          onChange={onFile}
+        />
+      </div>
+      <form className="import-card" onSubmit={onLookup}>
+        <TextField
+          label="DOI 或 arXiv 編號"
+          hint="可以一次貼上多個，例如 10.1038/nature14539 arXiv:1706.03762"
+          data-testid="import-identifiers"
+          value={identifiers}
+          disabled={busy}
+          onChange={(event) => {
+            setIdentifiers(event.target.value);
+          }}
+        />
+        <div className="import-row">
+          <Button type="submit" variant="primary" data-testid="import-lookup" disabled={busy || identifiers.trim() === ""}>
+            查詢並加入
+          </Button>
+        </div>
+      </form>
+      {error === null ? null : (
+        <p className="import-card import-error" role="alert" data-testid="import-error">
+          {error}
+        </p>
+      )}
+      {report === null ? null : (
+        <div className="import-card" data-testid="import-report">
+          <div className="import-row">
+            <span data-testid="import-summary">{describeImport(report)}</span>
+            {report.added.length === 0 ? null : (
+              <Button size="sm" className="import-open" data-testid="import-open-library" onClick={onOpenLibrary}>
+                看書庫
+              </Button>
+            )}
+          </div>
+          <ReportList testId="import-added" title="已加入" lines={report.added} />
+          <ReportList testId="import-repeated" title="已在書庫" lines={report.repeated} />
+          <ReportList
+            testId="import-problems"
+            title="無法讀取"
+            lines={report.problems.map((problem) => `${problem.where}：${problem.message}`)}
+          />
+        </div>
+      )}
+    </section>
+  );
+}

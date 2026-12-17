@@ -13,6 +13,7 @@
     "depcheck": "depcruise packages apps tools --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "build": "pnpm --filter @kowhai/desktop run build",
+    "package": "pnpm --filter @kowhai/desktop run package",
     "e2e": "pnpm --filter @kowhai/desktop run e2e",
     "check": "pnpm typecheck && pnpm lint && pnpm depcheck && pnpm test",
     "verify": "pnpm --filter @kowhai/desktop run verify"

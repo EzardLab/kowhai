@@ -1,14 +1,23 @@
 import { join } from "node:path";
+import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
+import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
-import { broadcastLibraryChanges } from "./library-calls";
+import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
+import { listPapersCall } from "./library-papers";
+import { importExportFileCall, importIdentifiersCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
+import { serveVersions } from "./versions-ipc";
+import { serveReview } from "./review-calls";
+import { LibraryMirror } from "./library-mirror";
+import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
+import { serveReader } from "./reader-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
@@ -80,6 +89,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
   const account = new GoogleAccount({
     client: useFolder ? undefined : builtGoogleOAuthClient(),
     tokens: new GoogleTokenStore(dataDir, systemCipher),
+    binding: new AccountBindingFile(dataDir),
     host,
     openUrl: openGoogleSignInPage,
     unavailableMessage: useFolder
@@ -126,7 +136,13 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     }
     host.setNote(note);
   });
+  serveLibraryDoc(host);
   serveSync(host);
+  serveLibraryCall(ipcMain, host, listPapersCall);
+  serveReview(ipcMain, host);
+  serveLibraryCall(ipcMain, host, importExportFileCall);
+  serveLibraryCall(ipcMain, host, importIdentifiersCall(createMetadataLookup(fetchHttp())));
+  serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
@@ -149,6 +165,18 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   });
 }
 
+function serveLibraryDoc(host: LibraryHost): void {
+  if (process.env[sampleLibraryEnv] === "1") {
+    addSampleLibrary(host.library, host.owner());
+  }
+  const mirror = new LibraryMirror(host.library.doc);
+  ipcMain.handle(ipcChannels.libraryDocState, () => mirror.state());
+  ipcMain.handle(ipcChannels.libraryDocApplyNoteEdit, (_event, update: unknown) => mirror.applyNoteEdit(update));
+  mirror.onUpdate((update) => {
+    sendToWindows(ipcChannels.libraryDocUpdate, update);
+  });
+}
+
 ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
 app
@@ -159,6 +187,7 @@ app
     }
     const { host, account } = await openLibrary();
     serveLibrary(host, account);
+    serveVersions(host);
     createWindow();
   })
   .catch((error: unknown) => {

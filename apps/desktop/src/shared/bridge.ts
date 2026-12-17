@@ -1,3 +1,8 @@
+import type { VersionsBridge } from "./versions";
+import type { ReviewBridge } from "./review";
+import type { ImportBridge } from "./import-api";
+import type { ReaderBridge } from "./reader";
+
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
   | { readonly ok: false; readonly reason: string; readonly message: string };
@@ -36,7 +41,29 @@ export interface LibraryChange {
   readonly parts: readonly string[];
 }
 
+export interface PaperCsl {
+  readonly type: string;
+  readonly title: string;
+  readonly [field: string]: unknown;
+}
+
+export interface LibraryPaperRecord {
+  readonly id: string;
+  readonly csl: PaperCsl;
+  readonly doi?: string | undefined;
+  readonly arxivId?: string | undefined;
+}
+
+export type ClaimState = "pending" | "verified" | "rejected";
+
+export interface LibraryPapersSnapshot {
+  readonly papers: readonly LibraryPaperRecord[];
+  readonly annotations: readonly { readonly paperId: string }[];
+  readonly claims: readonly { readonly paperId: string; readonly state: ClaimState }[];
+}
+
 export interface LibraryBridge {
+  readonly listPapers: () => Promise<LibraryPapersSnapshot>;
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
@@ -45,11 +72,18 @@ export interface LibraryBridge {
   readonly onChanged: (listener: (change: LibraryChange) => void) => () => void;
 }
 
+export interface LibraryDocBridge {
+  readonly state: () => Promise<Uint8Array>;
+  readonly applyNoteEdit: (update: Uint8Array) => Promise<boolean>;
+  readonly onUpdate: (listener: (update: Uint8Array) => void) => () => void;
+}
+
 export type GoogleSignInState = "unavailable" | "signed-out" | "signing-in" | "signed-in";
 
 export interface GoogleAccountStatus {
   readonly state: GoogleSignInState;
   readonly message: string;
+  readonly email: string;
 }
 
 export interface GoogleBridge {
@@ -63,8 +97,13 @@ export interface KowhaiBridge {
   readonly version: string;
   readonly agent: AgentBridge;
   readonly library: LibraryBridge;
+  readonly libraryDoc: LibraryDocBridge;
   readonly google: GoogleBridge;
   readonly sync: SyncBridge;
+  readonly versions: VersionsBridge;
+  readonly review: ReviewBridge;
+  readonly importer: ImportBridge;
+  readonly reader: ReaderBridge;
 }
 
 export const ipcChannels = {
@@ -73,6 +112,10 @@ export const ipcChannels = {
   librarySetNote: "library:set-note",
   libraryNoteChanged: "library:note-changed",
   libraryChanged: "library:changed",
+  libraryListPapers: "library:list-papers",
+  libraryDocState: "library-doc:state",
+  libraryDocApplyNoteEdit: "library-doc:apply-note-edit",
+  libraryDocUpdate: "library-doc:update",
   syncNow: "sync:now",
   syncStatus: "sync:status",
   syncOverview: "sync:overview",
@@ -119,7 +162,7 @@ export function isGoogleAccountStatus(value: unknown): value is GoogleAccountSta
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message");
+  return googleStates.includes(Reflect.get(value, "state")) && hasString(value, "message") && hasString(value, "email");
 }
 
 export function isLibraryChange(value: unknown): value is LibraryChange {
@@ -129,6 +172,49 @@ export function isLibraryChange(value: unknown): value is LibraryChange {
   const origin: unknown = Reflect.get(value, "origin");
   const parts: unknown = Reflect.get(value, "parts");
   return (origin === "local" || origin === "sync") && Array.isArray(parts) && parts.every((part) => typeof part === "string");
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
+function hasOptionalString(value: object, key: string): boolean {
+  const field: unknown = Reflect.get(value, key);
+  return field === undefined || typeof field === "string";
+}
+
+function isPaperRecord(value: unknown): value is LibraryPaperRecord {
+  if (!isObject(value)) {
+    return false;
+  }
+  const csl: unknown = Reflect.get(value, "csl");
+  return (
+    hasString(value, "id") &&
+    isObject(csl) &&
+    hasString(csl, "type") &&
+    hasString(csl, "title") &&
+    hasOptionalString(value, "doi") &&
+    hasOptionalString(value, "arxivId")
+  );
+}
+
+const claimStates: readonly unknown[] = ["pending", "verified", "rejected"];
+
+export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersSnapshot {
+  if (!isObject(value)) {
+    return false;
+  }
+  const papers: unknown = Reflect.get(value, "papers");
+  const annotations: unknown = Reflect.get(value, "annotations");
+  const claims: unknown = Reflect.get(value, "claims");
+  return (
+    Array.isArray(papers) &&
+    papers.every(isPaperRecord) &&
+    Array.isArray(annotations) &&
+    annotations.every((each) => isObject(each) && hasString(each, "paperId")) &&
+    Array.isArray(claims) &&
+    claims.every((each) => isObject(each) && hasString(each, "paperId") && claimStates.includes(Reflect.get(each, "state")))
+  );
 }
 
 function isTimeOrNull(value: unknown): boolean {
