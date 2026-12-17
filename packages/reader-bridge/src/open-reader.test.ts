@@ -167,9 +167,31 @@ describe("connectAnnotatedReader", () => {
       onError: () => undefined,
     });
     expect(reader.opened.request?.viewState).toEqual({ pageIndex: 4, scale: 150 });
+    expect(reader.opened.request?.sidebar).toBeUndefined();
     reader.opened.request?.onViewStateChange?.({ pageIndex: 5, scale: 150 });
     expect(views).toEqual([{ pageIndex: 5, scale: 150 }]);
     expect(connect().reader.opened.request?.viewState).toBeUndefined();
+  });
+
+  it("opens the reader's sidebar as it was left and reports changes to it", () => {
+    const reader = fakeReader(layouts);
+    const changes: unknown[] = [];
+    connectAnnotatedReader(reader.open, {
+      pdf: new Uint8Array(),
+      authorName: "Ezard",
+      authorNameOf: () => "Ezard",
+      stored: [],
+      store: fakeStore().store,
+      sidebar: { sidebarOpen: true, sidebarWidth: 300, sidebarView: "outline" },
+      onSidebarChange: (change) => changes.push(change),
+      onChange: () => undefined,
+      onNeedsRelocation: () => undefined,
+      onUnsupported: () => undefined,
+      onError: () => undefined,
+    });
+    expect(reader.opened.request?.sidebar).toEqual({ sidebarOpen: true, sidebarWidth: 300, sidebarView: "outline" });
+    reader.opened.request?.onSidebarChange?.({ sidebarOpen: false });
+    expect(changes).toEqual([{ sidebarOpen: false }]);
   });
 
   it("passes the reader's spread and scroll changes on to the screen", () => {

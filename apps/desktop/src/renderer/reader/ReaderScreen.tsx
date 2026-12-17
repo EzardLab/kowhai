@@ -21,9 +21,11 @@ import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
 import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
+import { layoutMemoryIn } from "./layout-memory";
 import { viewMemoryIn } from "./view-memory";
 
 const readerViews = viewMemoryIn(window.localStorage);
+const readerLayout = layoutMemoryIn(window.localStorage);
 
 interface OpenedPdf {
   readonly name: string;
@@ -243,6 +245,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState<number | null>(null);
+  const [panelOpen, setPanelOpen] = useState(() => readerLayout.current().panelOpen);
   const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
   const jump = useReaderJump(readerJumps, (wanted) => {
@@ -317,6 +320,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
     const start = jumpFits(pending, pdf.paper.paperId) ? pending : undefined;
     const paperId = pdf.paper.paperId;
     const remembered = readerViews.recall(paperId);
+    const { sidebarOpen, sidebarWidth, sidebarView } = readerLayout.current();
     try {
       reader.current = openAnnotatedReader(event.currentTarget, {
         pdf: pdf.bytes,
@@ -326,6 +330,8 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
         ...(start === undefined ? {} : { startAt: { storedId: start.annotationId, page: start.page } }),
         ...(remembered === undefined ? {} : { viewState: remembered }),
+        sidebar: { sidebarOpen, sidebarWidth, sidebarView },
+        onSidebarChange: readerLayout.update,
         onPageChange: setPage,
         onViewStateChange: (view) => {
           readerViews.remember(paperId, view);
@@ -380,6 +386,10 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
     reader.current?.remove(id).catch(report);
   };
 
+  const togglePanel = () => {
+    setPanelOpen(readerLayout.update({ panelOpen: !panelOpen }).panelOpen);
+  };
+
   const list = inReadingOrder(annotations);
 
   return (
@@ -405,6 +415,19 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
           <span className="reader-bar-page" data-testid="reader-page" data-page={String(page + 1)}>
             {pageLabel(page)}
           </span>
+        )}
+        {pdf === null ? null : (
+          <Button
+            variant="quiet"
+            size="sm"
+            className="reader-panel-toggle"
+            data-testid="reader-panel-toggle"
+            aria-pressed={panelOpen}
+            aria-controls="reader-annotation-panel"
+            onClick={togglePanel}
+          >
+            {panelOpen ? "收起標註欄" : `顯示標註欄 · ${String(list.length)}`}
+          </Button>
         )}
         {notice === null ? null : (
           <span className="reader-notice" data-testid="reader-notice" role="status">
@@ -441,7 +464,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
             src={zoteroReaderPage}
             onLoad={startReader}
           />
-          <aside className="panel" aria-label="標註">
+          <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" hidden={!panelOpen}>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
             </div>

@@ -87,6 +87,7 @@ export const sizes: readonly LengthToken[] = [
   { name: "control-md", value: "32px", usage: "Height of buttons and inputs." },
   { name: "sidebar-width", value: "248px", usage: "Library sidebar width." },
   { name: "panel-width", value: "320px", usage: "Annotation, review and chat side panel width." },
+  { name: "reader-panel-width", value: "288px", usage: "Annotation panel beside the PDF, narrower so the reader's toolbar fits." },
 ];
 
 export const textStyles: readonly TextStyle[] = [

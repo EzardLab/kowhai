@@ -14,6 +14,7 @@ import { readerViewFeature } from "./features/reader-view.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
+import { readerLayoutFeature } from "./features/reader-layout.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -501,6 +502,7 @@ const features = {
   "find-papers": findPapersFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
+  "reader-layout": readerLayoutFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
