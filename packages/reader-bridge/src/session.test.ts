@@ -140,6 +140,18 @@ describe("createAnnotationSession", () => {
     expect(await session.edit("core-1", { color: "#5fb236" })).toBeUndefined();
   });
 
+  it("moves a stored annotation to a new place under the same reader id, keeping colour and comment", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session } = open(store);
+    await session.saved([fromReader("R1", { color: "#5fb236", comment: "keep" })]);
+    const moved = await session.move("core-1", { page: 2, rects: [[60, 300, 120, 310]], quote: { exact: "People and agents read", prefix: "x", suffix: "y" } });
+    expect(moved).toMatchObject({ id: "core-2", page: 2, rects: [[60, 300, 120, 310]], color: "#5fb236", comment: "keep" });
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove", "add"]);
+    expect([...rows.keys()]).toEqual(["core-2"]);
+    expect(session.storedIdFor("R1")).toBe("core-2");
+    expect(await session.move("core-1", { page: 0, rects: [[1, 2, 3, 4]] })).toBeUndefined();
+  });
+
   it("removes the stored annotation when the reader deletes it", async () => {
     const { store, rows } = fakeStore();
     const { session } = open(store);

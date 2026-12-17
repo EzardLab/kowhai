@@ -29,6 +29,7 @@ export interface AnnotationSession {
   readonly readerIdFor: (storedId: string) => string | undefined;
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly discard: (storedId: string) => Promise<void>;
+  readonly move: (storedId: string, place: Pick<AnnotationDraft, "page" | "rects" | "quote">) => Promise<StoredAnnotation | undefined>;
   readonly settled: () => Promise<void>;
 }
 
@@ -141,6 +142,30 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
       });
       publish();
       return result.updated;
+    },
+    move: async (storedId, place) => {
+      const readerId = readerIdFor(storedId) ?? storedId;
+      const result: { moved: StoredAnnotation | undefined } = { moved: undefined };
+      await enqueue(readerId, async () => {
+        const previous = current.get(storedId);
+        if (previous === undefined) {
+          return;
+        }
+        const draft: AnnotationDraft = {
+          kind: previous.kind,
+          page: place.page,
+          rects: place.rects,
+          color: previous.color,
+          comment: previous.comment,
+          ...(place.quote === undefined ? {} : { quote: place.quote }),
+        };
+        await remove(storedId);
+        await add(readerId, draft);
+        const movedId = storedIdByReaderId.get(readerId);
+        result.moved = movedId === undefined ? undefined : current.get(movedId);
+      });
+      publish();
+      return result.moved;
     },
     discard: async (storedId) => {
       const readerId = readerIdFor(storedId) ?? storedId;
