@@ -4,11 +4,16 @@ import { join } from "node:path";
 import { ensureMember, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
   LibrarySync,
+  LocalPaperFiles,
+  PaperFileSync,
   SyncScheduler,
   decodeDeviceFile,
   encodeDeviceFile,
   isValidDeviceId,
+  paperFileHashes,
   syncOrigin,
+  type PaperFileSyncResult,
+  type RemotePaperFiles,
   type RemoteStore,
   type SchedulerTimers,
   type SyncResult,
@@ -19,6 +24,7 @@ import type { LibraryChange, SyncMode, SyncOverview, SyncStatus } from "../share
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
+const paperFilesFolder = "papers";
 const noteName = "test-note";
 const owner = { id: "owner", name: "Owner", color: "#F2B705" } as const;
 
@@ -26,6 +32,7 @@ export interface LibraryHostOptions {
   readonly dataDir: string;
   readonly mode: SyncMode;
   readonly store: RemoteStore | undefined;
+  readonly paperStore?: RemotePaperFiles;
   readonly saveDelayMs?: number;
   readonly autoSync?: boolean;
   readonly timers?: SchedulerTimers;
@@ -48,11 +55,27 @@ const stoppedSchedule: SyncSchedulerStatus = {
   nextSyncAt: undefined,
 };
 
-function describeResult(result: SyncResult): string {
+function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefined): string {
   if (!result.ok) {
     return result.message;
   }
-  return `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`;
+  const library = `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`;
+  if (papers === undefined || !papers.ok) {
+    return library;
+  }
+  const problems = papers.missing.length + papers.damaged.length;
+  return `${library} Paper files: ${String(papers.uploaded.length)} uploaded, ${String(papers.downloaded.length)} downloaded${problems === 0 ? "" : `, ${String(problems)} not available`}.`;
+}
+
+function asSyncFailure(library: SyncResult, papers: PaperFileSyncResult & { readonly ok: false }): SyncResult {
+  return {
+    ok: false,
+    storeCalls: library.storeCalls + papers.storeCalls,
+    downloaded: library.downloaded,
+    message: `Paper files: ${papers.message}`,
+    status: papers.status,
+    retryable: papers.retryable,
+  };
 }
 
 function isMissing(error: unknown): boolean {
@@ -111,6 +134,7 @@ async function loadDoc(dataDir: string): Promise<Y.Doc> {
 export class LibraryHost {
   readonly deviceId: string;
   readonly library: Library;
+  readonly paperFiles: LocalPaperFiles;
   readonly #dataDir: string;
   readonly #doc: Y.Doc;
   #mode: SyncMode;
@@ -119,6 +143,7 @@ export class LibraryHost {
   #stopListening: (() => void) | undefined;
   #schedule: SyncSchedulerStatus = stoppedSchedule;
   #lastResult: SyncResult | undefined;
+  #lastPaperResult: PaperFileSyncResult | undefined;
   #autoSync: boolean;
   readonly #timers: SchedulerTimers | undefined;
   readonly #scheduleOptions: SyncSchedule;
@@ -136,6 +161,7 @@ export class LibraryHost {
     this.#dataDir = options.dataDir;
     this.#doc = doc;
     this.library = openLibrary(doc, { now: () => new Date().toISOString(), newId: randomUUID });
+    this.paperFiles = new LocalPaperFiles(join(options.dataDir, paperFilesFolder));
     this.#mode = options.mode;
     this.#saveDelayMs = options.saveDelayMs ?? 500;
     this.#autoSync = options.autoSync ?? false;
@@ -144,7 +170,7 @@ export class LibraryHost {
     this.#status = { mode: "off", state: "never", message: "", deviceId };
     doc.on("update", this.#onUpdate);
     doc.on("afterTransaction", this.#afterTransaction);
-    this.useStore(options.mode, options.store);
+    this.useStore(options.mode, options.store, options.paperStore);
   }
 
   static async open(options: LibraryHostOptions): Promise<LibraryHost> {
@@ -220,19 +246,26 @@ export class LibraryHost {
     };
   }
 
-  useStore(mode: SyncMode, store: RemoteStore | undefined): void {
+  useStore(mode: SyncMode, store: RemoteStore | undefined, paperStore?: RemotePaperFiles): void {
     this.#stopSync();
     if (store !== undefined && !this.#closed) {
       const sync = new LibrarySync({ doc: this.#doc, deviceId: this.deviceId, store });
+      const papers =
+        paperStore === undefined
+          ? undefined
+          : new PaperFileSync({ local: this.paperFiles, remote: paperStore, wanted: () => paperFileHashes(this.library) });
       const scheduler = new SyncScheduler({
         ...this.#scheduleOptions,
         ...(this.#timers === undefined ? {} : { timers: this.#timers }),
         sync: async () => {
           const result = await sync.sync();
+          const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
+          const combined = paperResult !== undefined && !paperResult.ok ? asSyncFailure(result, paperResult) : result;
           if (this.#sync === sync) {
-            this.#lastResult = result;
+            this.#lastResult = combined;
+            this.#lastPaperResult = paperResult;
           }
-          return result;
+          return combined;
         },
       });
       this.#sync = sync;
@@ -249,6 +282,16 @@ export class LibraryHost {
     if (this.#autoSync) {
       this.#scheduler?.start();
     }
+  }
+
+  async savePaperFile(content: Uint8Array): Promise<string> {
+    const sha256 = await this.paperFiles.write(content);
+    this.#scheduler?.localChange();
+    return sha256;
+  }
+
+  readPaperFile(sha256: string): Promise<Uint8Array | undefined> {
+    return this.paperFiles.read(sha256);
   }
 
   async syncNow(): Promise<SyncStatus> {
@@ -298,6 +341,7 @@ export class LibraryHost {
     this.#sync = undefined;
     this.#schedule = stoppedSchedule;
     this.#lastResult = undefined;
+    this.#lastPaperResult = undefined;
   }
 
   #refreshStatus(): void {
@@ -306,7 +350,7 @@ export class LibraryHost {
     this.#status = {
       mode: this.#mode,
       state,
-      message: state === "syncing" || result === undefined ? "" : describeResult(result),
+      message: state === "syncing" || result === undefined ? "" : describeResult(result, this.#lastPaperResult),
       deviceId: this.deviceId,
     };
     this.#emitSync();
