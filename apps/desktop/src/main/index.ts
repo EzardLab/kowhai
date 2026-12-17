@@ -54,6 +54,8 @@ function createWindow(): void {
   });
 }
 
+const sendUnsyncedEditOnQuitMs = 5_000;
+
 const systemCipher: SecretCipher = {
   available: async () =>
     (await safeStorage.isAsyncEncryptionAvailable()) &&
@@ -163,7 +165,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     closing = true;
     event.preventDefault();
     host
-      .close()
+      .close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs })
       .catch((error: unknown) => {
         console.error("Failed to save the library on quit", error);
       })
