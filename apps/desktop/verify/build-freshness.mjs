@@ -1,8 +1,12 @@
 import { readdir, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 const skipped = new Set(["node_modules", "out", "dist", "coverage", "test-results"]);
 const testFile = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+function shown(root, path) {
+  return relative(root, path).split(sep).join("/");
+}
 
 export function buildInputs(appDir, repoRoot) {
   return [
@@ -55,7 +59,7 @@ export async function buildState({ inputs, outputs, root }) {
   for (const output of outputs) {
     const mtime = await mtimeOf(output);
     if (mtime === undefined) {
-      return { state: "missing", missing: relative(root, output) };
+      return { state: "missing", missing: shown(root, output) };
     }
     builtAt.push(mtime);
   }
@@ -64,7 +68,7 @@ export async function buildState({ inputs, outputs, root }) {
   for (const input of inputs) {
     for await (const file of files(input)) {
       if (file.mtimeMs > oldest) {
-        newer.push(relative(root, file.path));
+        newer.push(shown(root, file.path));
       }
     }
   }
