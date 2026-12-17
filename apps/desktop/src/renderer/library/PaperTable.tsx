@@ -31,6 +31,7 @@ function PaperLine({ paper, selected, onSelect }: { readonly paper: LibraryPaper
       title={`${paper.title}\n${paper.authors}`}
       data-testid="library-row"
       data-paper-id={paper.id}
+      draggable
       onClick={onSelect}
     >
       <span className="library-cell library-cell-title" data-testid="library-row-title">

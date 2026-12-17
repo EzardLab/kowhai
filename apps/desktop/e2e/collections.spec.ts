@@ -10,7 +10,7 @@ test("a Zotero RDF export puts the library's papers into its folders in the side
   const window = await app.firstWindow();
   const folder = (name: string) => window.getByTestId("nav-collection").filter({ hasText: name });
 
-  await expect(window.getByTestId("nav-collections-empty")).toHaveText("還沒有收藏集");
+  await expect(window.getByTestId("nav-collections-empty")).toHaveText("還沒有資料夾");
 
   await window.getByTestId("nav-import").click();
   await window.getByTestId("import-file").setInputFiles(fixture("library.json"));
