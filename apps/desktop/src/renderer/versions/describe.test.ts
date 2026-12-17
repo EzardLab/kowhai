@@ -23,7 +23,8 @@ describe("version text", () => {
   });
 
   it("describes a restore", () => {
-    expect(restoreText({ ok: true, restored: "v1", backup: "v2", added: 1, removed: 2, changed: 3 }, [version])).toContain("新增 1、移除 2、更改 3");
+    expect(restoreText({ ok: true, restored: "v1", backup: "v2", added: 1, removed: 2, changed: 3 }, [version])).toMatch(/^已回到 2026\/12\/1[34] \d{2}:05 的版本，書庫現在有 3 篇論文。回復前的書庫存成「回復前的備份」。$/);
+    expect(restoreText({ ok: true, restored: "gone", backup: "v2", added: 0, removed: 0, changed: 0 }, [version])).toBe("已回到這一版。回復前的書庫存成「回復前的備份」。");
     expect(restoreText({ ok: false, message: "No version v9" }, [])).toBe("沒有回復：No version v9");
   });
 

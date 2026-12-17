@@ -5,7 +5,41 @@ type Node = Y.XmlElement | Y.XmlText | Y.XmlHook;
 const blockNames = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "codeBlock", "horizontalRule", "taskList", "taskItem"]);
 
 function escapeInline(text: string): string {
-  return text.replace(/([\\`*_[\]])/g, "\\$1");
+  return text.replace(/([\\`*_[\]<])/g, "\\$1");
+}
+
+function wrapMark(piece: string, delimiter: string, tag: string): string {
+  const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(piece);
+  const core = match?.[2] ?? "";
+  if (core === "") {
+    return piece;
+  }
+  const wrapped = /^[\p{P}\p{S}]|[\p{P}\p{S}]$/u.test(core) ? `<${tag}>${core}</${tag}>` : `${delimiter}${core}${delimiter}`;
+  return `${match?.[1] ?? ""}${wrapped}${match?.[3] ?? ""}`;
+}
+
+function protectLine(line: string): string {
+  return line
+    .trimStart()
+    .replace(/^(#{1,6})(?=\s|$)/, "\\$1")
+    .replace(/^([-+*])(?=\s|$)/, "\\$1")
+    .replace(/^([>=])/, "\\$1")
+    .replace(/^(-[\s-]*)$/, "\\$1")
+    .replace(/^(\d{1,9})([.)])(?=\s|$)/, "$1\\$2");
+}
+
+function protectLines(text: string): string {
+  return text.split("\n").map(protectLine).join("\n");
+}
+
+function longestRun(text: string, character: string): number {
+  let longest = 0;
+  let run = 0;
+  for (const each of text) {
+    run = each === character ? run + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  return longest;
 }
 
 function attribute(attributes: unknown, key: string): unknown {
@@ -26,13 +60,13 @@ function deltaText(text: Y.XmlText, code: boolean): string {
     }
     let piece = escapeInline(insert);
     if (attribute(marks, "bold") !== undefined) {
-      piece = `**${piece}**`;
+      piece = wrapMark(piece, "**", "strong");
     }
     if (attribute(marks, "italic") !== undefined) {
-      piece = `*${piece}*`;
+      piece = wrapMark(piece, "*", "em");
     }
     if (attribute(marks, "strike") !== undefined) {
-      piece = `~~${piece}~~`;
+      piece = wrapMark(piece, "~~", "del");
     }
     const href: unknown = attribute(attribute(marks, "link"), "href");
     if (typeof href === "string" && /^(https?:|mailto:)/.test(href)) {
@@ -91,7 +125,7 @@ function block(node: Node): string {
   }
   switch (node.nodeName) {
     case "paragraph":
-      return inline(node);
+      return protectLines(inline(node));
     case "heading": {
       const level = Number(node.getAttribute("level"));
       const hashes = "#".repeat(Number.isInteger(level) && level >= 1 && level <= 6 ? level : 1);
@@ -106,12 +140,14 @@ function block(node: Node): string {
       return indentLines(blocks(node).trimEnd(), "> ").replace(/^$/gm, ">");
     case "codeBlock": {
       const language = node.getAttribute("language");
-      return `\`\`\`${typeof language === "string" ? language : ""}\n${inline(node, true)}\n\`\`\``;
+      const code = inline(node, true);
+      const fence = "`".repeat(Math.max(3, longestRun(code, "`") + 1));
+      return `${fence}${typeof language === "string" ? language.replace(/[`\s]/g, "") : ""}\n${code}\n${fence}`;
     }
     case "horizontalRule":
       return "---";
     default:
-      return hasBlockChildren(node) ? blocks(node).trimEnd() : inline(node);
+      return hasBlockChildren(node) ? blocks(node).trimEnd() : protectLines(inline(node));
   }
 }
 
