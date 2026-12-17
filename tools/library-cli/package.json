@@ -16,7 +16,9 @@
     "@kowhai/core": "workspace:*",
     "@kowhai/importer": "workspace:*",
     "@kowhai/reader-bridge": "workspace:*",
-    "@kowhai/sync": "workspace:*"
+    "@kowhai/sync": "workspace:*",
+    "@kowhai/versions": "workspace:*",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "tsx": "^4.23.16"
