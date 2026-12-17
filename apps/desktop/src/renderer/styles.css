@@ -380,6 +380,13 @@ input:focus-visible + .reader-pick {
   color: var(--danger-ink);
 }
 
+.reader-notice {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--person-soft);
+  color: var(--ink);
+}
+
 .reader-bar-page {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;

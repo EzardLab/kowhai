@@ -1,3 +1,5 @@
+import { createPendingStore, type PendingStore } from "./pending-store";
+
 export interface ReaderJump {
   readonly paperId: string;
   readonly paperTitle: string;
@@ -5,43 +7,10 @@ export interface ReaderJump {
   readonly page: number;
 }
 
-export interface JumpStore {
-  readonly request: (jump: ReaderJump) => void;
-  readonly pending: () => ReaderJump | null;
-  readonly settle: (jump: ReaderJump) => void;
-  readonly drop: () => void;
-  readonly subscribe: (listener: () => void) => () => void;
-}
+export type JumpStore = PendingStore<ReaderJump>;
 
 export function createJumpStore(): JumpStore {
-  const state: { pending: ReaderJump | null } = { pending: null };
-  const listeners = new Set<() => void>();
-  const set = (next: ReaderJump | null) => {
-    state.pending = next;
-    for (const listener of listeners) {
-      listener();
-    }
-  };
-  return {
-    request: (jump) => {
-      set({ ...jump });
-    },
-    pending: () => state.pending,
-    settle: (jump) => {
-      if (state.pending === jump) {
-        set(null);
-      }
-    },
-    drop: () => {
-      set(null);
-    },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
+  return createPendingStore<ReaderJump>();
 }
 
 export const readerJumps: JumpStore = createJumpStore();

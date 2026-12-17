@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAddRequest, parseChange, parsePaper, parsePaperRequest, parseRecord, parseUpdateRequest } from "./reader";
+import { parseAddRequest, parseChange, parsePaper, parsePaperId, parsePaperRequest, parseRecord, parseStoredPaperResult, parseUpdateRequest } from "./reader";
 
 const draft = { kind: "underline", page: 2, rects: [[1, 2, 3, 4]], quote: { exact: "x", prefix: "", suffix: "y" }, color: "#ffd400", comment: "" };
 const record = { ...draft, id: "a1", authorId: "owner", createdAt: "t1", updatedAt: "t2" };
@@ -35,5 +35,23 @@ describe("reader bridge shapes", () => {
     expect(parseRecord({ ...record, id: "" })).toBeUndefined();
     expect(parsePaper({ paperId: "p", title: "T", viewerId: "o", members: [], annotations: [{}] })).toBeUndefined();
     expect(parsePaper(null)).toBeUndefined();
+  });
+
+  it("reads the result of opening a stored PDF", () => {
+    const content = new Uint8Array([37, 80, 68, 70]);
+    const paper = { paperId: "p", title: "T", viewerId: "owner", members: [], annotations: [record] };
+    expect(parseStoredPaperResult({ kind: "opened", fileName: "T.pdf", content, paper })).toEqual({ kind: "opened", fileName: "T.pdf", content, paper });
+    expect(parseStoredPaperResult({ kind: "no-pdf", title: "T" })).toEqual({ kind: "no-pdf", title: "T" });
+    expect(parseStoredPaperResult({ kind: "not-here", title: "T", extra: 1 })).toEqual({ kind: "not-here", title: "T" });
+    expect(parseStoredPaperResult({ kind: "unknown" })).toEqual({ kind: "unknown" });
+    expect(parseStoredPaperResult({ kind: "opened", fileName: "T.pdf", content: new Uint8Array(), paper })).toBeUndefined();
+    expect(parseStoredPaperResult({ kind: "opened", fileName: "T.pdf", content: [37], paper })).toBeUndefined();
+    expect(parseStoredPaperResult({ kind: "opened", fileName: "T.pdf", content, paper: {} })).toBeUndefined();
+    expect(parseStoredPaperResult({ kind: "not-here" })).toBeUndefined();
+    expect(parseStoredPaperResult({ kind: "gone" })).toBeUndefined();
+    expect(parseStoredPaperResult(undefined)).toBeUndefined();
+    expect(parsePaperId("p")).toBe("p");
+    expect(parsePaperId("")).toBeUndefined();
+    expect(parsePaperId(3)).toBeUndefined();
   });
 });
