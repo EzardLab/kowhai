@@ -20,6 +20,7 @@ export interface ReaderHandle {
   readonly setAnnotations: (annotations: readonly unknown[]) => void;
   readonly unsetAnnotations: (ids: readonly string[]) => void;
   readonly pageText: (page: number) => Promise<string | undefined>;
+  readonly show: (readerId: string) => void;
 }
 
 const ignore = (): void => undefined;
@@ -88,6 +89,10 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
       texts.set(page, reading);
       return reading;
     },
+    show: (readerId) => {
+      reader.navigate({ annotationID: readerId });
+      reader.setSelectedAnnotations([readerId]);
+    },
   };
 }
 
@@ -108,11 +113,16 @@ export interface AnnotatedReader {
   readonly handle: ReaderHandle;
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly remove: (storedId: string) => Promise<void>;
+  readonly show: (storedId: string) => boolean;
 }
 
 export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnotatedReaderRequest): AnnotatedReader {
+  return connectAnnotatedReader((readerRequest) => openReader(frame, readerRequest), request);
+}
+
+export function connectAnnotatedReader(open: (request: OpenReaderRequest) => ReaderHandle, request: OpenAnnotatedReaderRequest): AnnotatedReader {
   const pending: { session: AnnotationSession | undefined } = { session: undefined };
-  const handle = openReader(frame, {
+  const handle = open({
     pdf: request.pdf,
     authorName: request.authorName,
     annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
@@ -154,6 +164,14 @@ export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnot
       if (readerId !== undefined) {
         handle.unsetAnnotations([readerId]);
       }
+    },
+    show: (storedId) => {
+      const readerId = session.readerIdFor(storedId);
+      if (readerId === undefined) {
+        return false;
+      }
+      handle.show(readerId);
+      return true;
     },
   };
 }
