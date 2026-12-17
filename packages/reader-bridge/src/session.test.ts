@@ -140,6 +140,27 @@ describe("createAnnotationSession", () => {
     expect(await session.edit("core-1", { color: "#5fb236" })).toBeUndefined();
   });
 
+  it("does not bring back an annotation removed from the app's list when a late save from the reader arrives", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session, seen } = open(store);
+    await session.saved([fromReader("R1")]);
+    await session.discard("core-1");
+    await session.saved([fromReader("R1", { comment: "late" })]);
+    expect(rows.size).toBe(0);
+    expect(session.annotations()).toEqual([]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove"]);
+    expect(seen.errors).toEqual([]);
+  });
+
+  it("keeps an annotation the reader brings back after the reader itself deleted it", async () => {
+    const { store, rows } = fakeStore();
+    const { session } = open(store);
+    await session.saved([fromReader("R1")]);
+    await session.deleted(["R1"]);
+    await session.saved([fromReader("R1")]);
+    expect(rows.size).toBe(1);
+  });
+
   it("moves a stored annotation to a new place under the same reader id, keeping colour and comment", async () => {
     const { store, rows, calls } = fakeStore();
     const { session } = open(store);

@@ -39,6 +39,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
   const current = new Map<string, StoredAnnotation>(options.stored.map((annotation) => [annotation.id, annotation]));
   const storedIdByReaderId = new Map<string, string>(options.stored.map((annotation) => [annotation.id, annotation.id]));
   const queues = new Map<string, Promise<void>>();
+  const removedInApp = new Set<string>();
 
   const publish = () => {
     options.onChange([...current.values()]);
@@ -74,6 +75,9 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
   };
 
   const apply = async (annotation: ReaderAnnotation, unsupported: UnsupportedAnnotation[]) => {
+    if (removedInApp.has(annotation.id)) {
+      return;
+    }
     const storedId = storedIdByReaderId.get(annotation.id);
     const previous = storedId === undefined ? undefined : current.get(storedId);
     const quick = readerToDraft(annotation, undefined);
@@ -173,6 +177,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
     discard: async (storedId) => {
       const readerId = readerIdFor(storedId) ?? storedId;
       await enqueue(readerId, async () => {
+        removedInApp.add(readerId);
         storedIdByReaderId.delete(readerId);
         if (current.has(storedId)) {
           await remove(storedId);
