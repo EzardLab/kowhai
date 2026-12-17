@@ -15,4 +15,4 @@ These builds are **not code-signed**, so your computer will warn you the first t
 - Windows: when SmartScreen appears, choose More info, then Run anyway.
 - Linux: run `chmod +x kowhai-*.AppImage` and open it. Some distributions need `libfuse2` first.
 
-`SHA256SUMS.txt` lists a checksum for every file. More detail is in [docs/packaging.md](https://github.com/EzardShih/kowhai/blob/main/docs/packaging.md).
+`SHA256SUMS.txt` lists a checksum for every file. More detail is in [docs/packaging.md](https://github.com/EzardLab/kowhai/blob/main/docs/packaging.md).
