@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { selectedZoteroText, zoteroMarks } from "./zotero-marks";
+import { wideWindow } from "./wide-window";
 
 const paperFile = (): string => join(test.info().project.testDir, "fixtures/eight-page-paper.pdf");
 const lineOnPageSix = "Quote this line from the sixth page.";
@@ -13,6 +14,7 @@ const neverWritten = "Words this paper never had.";
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-reader").click();
   return { app, window };
 }

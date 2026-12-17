@@ -18,12 +18,18 @@ export interface ImportedCollection {
   readonly paperIndexes: readonly number[];
 }
 
+export interface ImportedAttachment {
+  readonly paperIndex: number;
+  readonly paths: readonly string[];
+}
+
 export type ExportResult =
   | {
       readonly ok: true;
       readonly format: ExportFormat;
       readonly papers: readonly ImportedPaper[];
       readonly collections: readonly ImportedCollection[];
+      readonly attachments: readonly ImportedAttachment[];
       readonly problems: readonly ImportProblem[];
     }
   | { readonly ok: false; readonly message: string };
@@ -89,7 +95,7 @@ function cleanItems(items: readonly unknown[], earlier: readonly ImportProblem[]
 
 function clean(items: readonly unknown[], earlier: readonly ImportProblem[], format: ExportFormat): ExportResult {
   const { papers, problems } = cleanItems(items, earlier);
-  return { ok: true, format, papers, collections: [], problems };
+  return { ok: true, format, papers, collections: [], attachments: [], problems };
 }
 
 function readRdf(body: string): ExportResult {
@@ -117,7 +123,11 @@ function readRdf(body: string): ExportResult {
     ...(found.parentKey === undefined ? {} : { parentKey: found.parentKey }),
     paperIndexes: found.itemKeys.flatMap((key) => paperAt.get(key) ?? []),
   }));
-  return { ok: true, format: "zotero-rdf", papers, collections, problems };
+  const attachments = read.items.flatMap((item, index) => {
+    const position = positions[index];
+    return position === undefined || item.files.length === 0 ? [] : [{ paperIndex: position, paths: item.files }];
+  });
+  return { ok: true, format: "zotero-rdf", papers, collections, attachments, problems };
 }
 
 export function parseZoteroExport(text: string, fileName?: string): ExportResult {

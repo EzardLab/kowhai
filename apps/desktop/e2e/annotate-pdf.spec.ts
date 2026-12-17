@@ -3,12 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { selectedZoteroText, zoteroMarks } from "./zotero-marks";
+import { wideWindow } from "./wide-window";
 
 const sample = (): string => join(test.info().project.testDir, "fixtures/sample-paper.pdf");
 
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(sample());
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");

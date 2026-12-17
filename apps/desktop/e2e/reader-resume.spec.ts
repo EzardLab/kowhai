@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
+import { wideWindow } from "./wide-window";
 
 const fixture = (name: string) => join(test.info().project.testDir, "fixtures", name);
 
@@ -30,6 +31,7 @@ test("reopens each paper on the page and zoom where it was left, also after a re
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-resume-"));
   let app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   let window = await app.firstWindow();
+  await wideWindow(app, window);
 
   const { reader } = await openInReader(window, fixture("eight-page-paper.pdf"));
   await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "1");
@@ -49,6 +51,7 @@ test("reopens each paper on the page and zoom where it was left, also after a re
   await app.close();
   app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   window = await app.firstWindow();
+  await wideWindow(app, window);
 
   await openInReader(window, fixture("eight-page-paper.pdf"));
   await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "5");

@@ -17,6 +17,7 @@ import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
 import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
+import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -87,12 +88,24 @@ const features = {
     const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
     await both("sync");
     await go("#/library?sample");
-    const rows = window.getByTestId("library-rows").locator(".k-paper-row");
+    const rows = window.getByTestId("library-rows").getByTestId("library-row");
     await rows.first().waitFor({ state: "visible", timeout: 5_000 });
     const rowCount = await rows.count();
-    await rows.nth(0).click();
+    const rowHeight = (await rows.first().boundingBox())?.height ?? 0;
+    const firstTitle = () => rows.first().getByTestId("library-row-title").textContent();
+    const addedFirst = await firstTitle();
+    await window.locator('[data-paper-id="sample-rom-review"]').click();
     const detail = await window.getByTestId("paper-detail").textContent();
     await both("library-sample");
+    await window.getByTestId("library-sort-year").click();
+    const newestYearFirst = await firstTitle();
+    await window.getByTestId("library-sort-title").click();
+    const titleFirst = await firstTitle();
+    const titleDirection = await window.getByTestId("library-sort-title").getAttribute("data-direction");
+    await both("library-sorted-title");
+    await window.getByTestId("library-sort-title").click();
+    await window.getByTestId("library-sort-title").click();
+    const backToAdded = await firstTitle();
     await window.getByTestId("library-search").fill("鉛");
     const filtered = await rows.count();
     await window.evaluate(() => {
@@ -107,7 +120,12 @@ const features = {
         { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
         { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
+        { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
+        { name: "the most recently added paper comes first", pass: addedFirst === "Uncertainty quantification for reduced-order reactor models", actual: addedFirst },
         { name: "selecting a paper shows it in the side panel", pass: detail?.includes("反應器數位分身") === true, actual: detail },
+        { name: "the year column sorts newest first", pass: newestYearFirst === "Coupled CFD and system codes for lead-cooled fast reactors", actual: newestYearFirst },
+        { name: "the title column sorts A to Z", pass: titleFirst === "Coupled CFD and system codes for lead-cooled fast reactors" && titleDirection === "asc", actual: `${titleFirst} (${titleDirection})` },
+        { name: "a third click on a column goes back to the added order", pass: backToAdded === addedFirst, actual: backToAdded },
         { name: "searching narrows the list", pass: filtered === 1, actual: filtered },
       ],
       screenshots: shots,
@@ -631,6 +649,7 @@ const features = {
       screenshots: [importShot, treeShot],
     };
   },
+  "zotero-pdfs": zoteroPdfsFeature,
 };
 
 async function loadSeed() {

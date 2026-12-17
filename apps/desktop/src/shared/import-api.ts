@@ -8,11 +8,18 @@ export interface ImportReport {
   readonly repeated: readonly string[];
   readonly problems: readonly ImportProblemLine[];
   readonly folders?: readonly string[];
+  readonly pdfs?: ImportedPdfCount;
+}
+
+export interface ImportedPdfCount {
+  readonly added: number;
+  readonly missing: number;
 }
 
 export interface ImportExportFileInput {
   readonly fileName: string;
   readonly text: string;
+  readonly path?: string;
 }
 
 export interface ImportPdfInput {
@@ -21,6 +28,7 @@ export interface ImportPdfInput {
 }
 
 export interface ImportBridge {
+  readonly pathOf: (file: File) => string;
   readonly exportFile: (input: ImportExportFileInput) => Promise<ImportReport>;
   readonly identifiers: (text: string) => Promise<ImportReport>;
   readonly pdf: (input: ImportPdfInput) => Promise<ImportReport>;
@@ -41,14 +49,21 @@ const isProblem = (value: unknown): value is ImportProblemLine =>
   typeof Reflect.get(value, "where") === "string" &&
   typeof Reflect.get(value, "message") === "string";
 
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+const isPdfCount = (value: unknown): value is ImportedPdfCount =>
+  typeof value === "object" && value !== null && isCount(Reflect.get(value, "added")) && isCount(Reflect.get(value, "missing"));
+
 export function isImportReport(value: unknown): value is ImportReport {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   const problems: unknown = Reflect.get(value, "problems");
   const folders: unknown = Reflect.get(value, "folders");
+  const pdfs: unknown = Reflect.get(value, "pdfs");
   return (
     (folders === undefined || isStringList(folders)) &&
+    (pdfs === undefined || isPdfCount(pdfs)) &&
     isStringList(Reflect.get(value, "added")) &&
     isStringList(Reflect.get(value, "repeated")) &&
     Array.isArray(problems) &&
@@ -62,7 +77,14 @@ export function parseExportFileInput(value: unknown): ImportExportFileInput | un
   }
   const fileName: unknown = Reflect.get(value, "fileName");
   const text: unknown = Reflect.get(value, "text");
-  return typeof fileName === "string" && typeof text === "string" ? { fileName, text } : undefined;
+  const path: unknown = Reflect.get(value, "path");
+  if (typeof fileName !== "string" || typeof text !== "string") {
+    return undefined;
+  }
+  if (path === undefined) {
+    return { fileName, text };
+  }
+  return typeof path === "string" ? { fileName, text, path } : undefined;
 }
 
 export function parsePdfInput(value: unknown): ImportPdfInput | undefined {

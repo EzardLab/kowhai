@@ -11,7 +11,7 @@ Zotero keeps papers in folders (collections), which can sit inside each other. B
 
 ## How to get to it (user POV)
 
-In Zotero choose File › Export Library…, format Zotero RDF, leave "Export Files" unticked, and save. In Kowhai click 匯入 and pick that file under "Zotero 匯出檔". The folders appear under 收藏集 in the side bar.
+In Zotero choose File › Export Library…, format Zotero RDF, and save. Ticking "Export Files" also brings the PDFs, see [zotero-pdfs](zotero-pdfs.md). In Kowhai click 匯入 and pick that file under "Zotero 匯出檔". The folders appear under 收藏集 in the side bar.
 
 ## Driving it with Playwright Electron
 
