@@ -250,6 +250,7 @@ const bridge: KowhaiBridge = {
   importer: {
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
+    pdf: (input) => invokeImport(importChannels.pdf, input),
   },
   reader,
 };
