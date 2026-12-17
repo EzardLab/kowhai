@@ -61,6 +61,7 @@ describe("libraryPapers", () => {
       ],
       annotations: [annotation("a1", "p1"), annotation("a2", "p1"), annotation("a3", "p2")],
       claims: [claim("c1", "p1", "pending"), claim("c2", "p1", "rejected"), claim("c3", "p2", "pending")],
+      collections: [],
     });
     expect(rows).toEqual([
       { id: "p1", title: "First", authors: "作者不明", doi: "10.1000/one", tags: [], personCount: 2, agentCount: 1, pendingCount: 1 },

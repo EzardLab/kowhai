@@ -1,6 +1,7 @@
 import {
   addImportedPapers,
   addImportedPdf,
+  fileImportedCollections,
   findIdentifiers,
   identifyPdf,
   pagesSearched,
@@ -49,7 +50,17 @@ export function importExportFile(host: LibraryHost, input: ImportExportFileInput
   if (!parsed.ok) {
     return { added: [], repeated: [], problems: [{ where: input.fileName, message: parsed.message }] };
   }
-  return report(addImportedPapers(host.library, host.owner().id, parsed.papers), parsed.problems);
+  const memberId = host.owner().id;
+  const imported = report(addImportedPapers(host.library, memberId, parsed.papers), parsed.problems);
+  if (parsed.collections.length === 0) {
+    return imported;
+  }
+  const filed = fileImportedCollections(host.library, memberId, parsed.papers, parsed.collections);
+  return {
+    ...imported,
+    problems: [...imported.problems, ...filed.problems],
+    folders: filed.folders.map((folder) => `${folder.path.join(" / ")}（${String(folder.papers)} 篇）`),
+  };
 }
 
 export async function importIdentifiers(host: LibraryHost, lookup: MetadataLookup, text: string): Promise<ImportReport> {

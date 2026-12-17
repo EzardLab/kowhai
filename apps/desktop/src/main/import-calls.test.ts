@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listPapers } from "@kowhai/core";
+import { listPaperCollections, listPapers } from "@kowhai/core";
 import { createMetadataLookup, pdfSha256 } from "@kowhai/importer";
 import { doiOrgRecording, fixtureText, replayHttp } from "@kowhai/importer/testing";
 import { describe, expect, it } from "vitest";
@@ -23,9 +23,30 @@ describe("importExportFile", () => {
     expect(first.added).toHaveLength(20);
     expect(first.added).toContain("Deep learning");
     expect(first.problems).toEqual([]);
+    expect(first.folders).toBeUndefined();
     const second = importExportFile(library, input);
     expect(second.added).toEqual([]);
     expect(second.repeated).toHaveLength(20);
+    expect(listPapers(library.library)).toHaveLength(20);
+    await library.close();
+  });
+
+  it("puts the papers of a Zotero RDF export into its folders, including papers imported before", async () => {
+    const library = await host();
+    importExportFile(library, { fileName: "library.json", text: fixtureText("zotero/library.json") });
+    const result = importExportFile(library, { fileName: "My Library.rdf", text: fixtureText("zotero/library.rdf") });
+    expect(result.added).toEqual([]);
+    expect(result.repeated).toHaveLength(4);
+    expect(result.folders).toEqual([
+      "Thermal hydraulics（1 篇）",
+      "Machine learning（3 篇）",
+      "Empty for now（0 篇）",
+      "Thermal hydraulics / Thermal striping（1 篇）",
+    ]);
+    const collections = listPaperCollections(library.library);
+    expect(collections.map((found) => found.name).sort()).toEqual(["Empty for now", "Machine learning", "Thermal hydraulics", "Thermal striping"]);
+    const parent = collections.find((found) => found.name === "Thermal hydraulics");
+    expect(collections.find((found) => found.name === "Thermal striping")?.parentId).toBe(parent?.id);
     expect(listPapers(library.library)).toHaveLength(20);
     await library.close();
   });
