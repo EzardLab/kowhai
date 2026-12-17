@@ -10,12 +10,17 @@ class FakeProcess implements TerminalProcess {
   readonly sizes: string[] = [];
   killed = 0;
   say: (text: string) => void = () => undefined;
-  end: (code: number) => void = () => undefined;
+  private readonly exits: ((code: number) => void)[] = [];
   onData(listener: (text: string) => void): void {
     this.say = listener;
   }
   onExit(listener: (code: number) => void): void {
-    this.end = listener;
+    this.exits.push(listener);
+  }
+  end(code: number): void {
+    for (const exit of this.exits) {
+      exit(code);
+    }
   }
   write(text: string): void {
     this.written.push(text);
@@ -99,14 +104,38 @@ describe("AgentTerminals", () => {
     expect(events).toEqual([]);
   });
 
-  it("stops a window's agents when the window goes, and every agent on quit", () => {
+  it("stops a window's agents when the window goes, and every agent on quit", async () => {
     const { terminals, open, processAt } = setup();
     open(1, first);
     open(2, second);
     terminals.closeOwner(1);
     expect([processAt(0).killed, processAt(1).killed]).toEqual([1, 0]);
-    terminals.closeAll();
+    await terminals.closeAll(1);
     expect([processAt(0).killed, processAt(1).killed]).toEqual([1, 1]);
+  });
+
+  it("waits on quit until every agent has ended, also one whose tab closed just before", async () => {
+    const { terminals, open, processAt } = setup();
+    open(1, first);
+    open(1, second);
+    terminals.close(1, first);
+    let done = false;
+    const closing = terminals.closeAll(60_000).then(() => {
+      done = true;
+    });
+    processAt(1).end(0);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect([done, terminals.anyRunning]).toEqual([false, true]);
+    processAt(0).end(0);
+    await closing;
+    expect(terminals.anyRunning).toBe(false);
+  });
+
+  it("stops waiting on quit for an agent that will not end", async () => {
+    const { terminals, open } = setup();
+    open(1, first);
+    await terminals.closeAll(10);
+    expect(terminals.anyRunning).toBe(true);
   });
 
   it("returns the reason when the agent cannot start", () => {

@@ -15,6 +15,7 @@ It lands in three pull requests: this panel, then `library-cli` commands that re
 - **One work folder, `agent/` in the user data folder.** Claude asks once whether to trust it, and `claude --continue` finds earlier talks.
 - **`ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are removed,** as in 0002, so the person's own sign-in is used. Codex set up only through `OPENAI_API_KEY` has to sign in once.
 - **Closing stops the whole process tree.** Closing a tab, reloading, closing the window and quitting all end the agent. On Windows main runs `taskkill /T /F`, because node-pty's own kill starts a helper that fails with `AttachConsole failed`.
+- **Quitting waits for the agents to end,** up to 5 seconds. Without the wait, quitting on Windows with two talks open hung in 4 of 40 runs, because node-pty was torn down while its terminals were still closing. With it, 0 of 100 hung and quitting takes about a second longer, after the window has gone.
 - **node-pty sits beside the app, not in the asar.** `scripts/stage-app.mjs` copies it to `resources/node-pty`, since it starts helper programs that must be real files. It is loaded when the first talk starts, so a broken copy shows a message in the panel and the rest of Kowhai still opens.
 
 ## New dependencies

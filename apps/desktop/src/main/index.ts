@@ -60,6 +60,7 @@ function createWindow(): void {
 }
 
 const sendUnsyncedEditOnQuitMs = 5_000;
+const waitForAgentsOnQuitMs = 5_000;
 
 const systemCipher: SecretCipher = {
   available: async () =>
@@ -208,8 +209,20 @@ function serveTerminals(): void {
     }),
   );
   serveAgentTerminals(ipcMain, terminals);
-  app.on("will-quit", () => {
-    terminals.closeAll();
+  let waited = false;
+  app.on("will-quit", (event) => {
+    if (waited || !terminals.anyRunning) {
+      return;
+    }
+    event.preventDefault();
+    waited = true;
+    void terminals.closeAll(waitForAgentsOnQuitMs).then(() => {
+      if (terminals.anyRunning) {
+        app.exit(0);
+      } else {
+        app.quit();
+      }
+    });
   });
 }
 
