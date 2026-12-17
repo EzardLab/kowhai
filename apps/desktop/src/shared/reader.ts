@@ -33,6 +33,7 @@ export interface ReaderAnnotationChange {
 export interface ReaderPaperRequest {
   readonly sha256: string;
   readonly fileName: string;
+  readonly content: Uint8Array;
 }
 
 export interface ReaderMember {
@@ -172,10 +173,11 @@ export function parsePaperRequest(value: unknown): ReaderPaperRequest | undefine
   }
   const sha256 = stringAt(value, "sha256");
   const fileName = nonEmptyAt(value, "fileName");
-  if (sha256 === undefined || !sha256Pattern.test(sha256) || fileName === undefined) {
+  const content: unknown = Reflect.get(value, "content");
+  if (sha256 === undefined || !sha256Pattern.test(sha256) || fileName === undefined || !(content instanceof Uint8Array) || content.byteLength === 0) {
     return undefined;
   }
-  return { sha256, fileName };
+  return { sha256, fileName, content };
 }
 
 export function parseAddRequest(value: unknown): ReaderAddRequest | undefined {
