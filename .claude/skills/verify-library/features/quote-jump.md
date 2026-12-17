@@ -15,10 +15,10 @@ Highlight something in 閱讀器, open 筆記, pick the paper, click "引用到�
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature quote-jump`. The driver uses a fresh profile and `apps/desktop/e2e/fixtures/three-page-paper.pdf`:
+`pnpm verify --feature quote-jump`. The driver uses a fresh profile and `apps/desktop/e2e/fixtures/eight-page-paper.pdf`:
 
-1. Open the PDF, highlight the line on page 3, scroll back to page 1 (`reader-page` reads 1 and the line is off screen).
-2. Quote the highlight in the note; `note-quote-jump` reads "第 3 頁 · 回到原文". Screenshot `quote-jump-note`.
+1. Open the PDF, highlight the line on page 6, scroll back to page 1 (`reader-page` reads 1 and the line is off screen).
+2. Quote the highlight in the note; `note-quote-jump` reads "第 6 頁 · 回到原文". Screenshot `quote-jump-note`.
 3. Click it: the reader shows with the highlighted line on screen and no `reader-jump`. Screenshot `quote-jump-landed`.
 4. Restart, click the quote again: `reader-jump` asks for this paper's PDF. Screenshot `quote-jump-ask`.
 5. Open the PDF: the line is on screen and the bar is gone. Screenshot `quote-jump-reopened`.
@@ -30,3 +30,4 @@ End state that proves it: six passing checks and the four screenshots.
 - Navigating the reader while its frame is still hidden does nothing, because React runs effects before the switched screen has laid out. `navigate` waits until the frame has a size and two more animation frames have passed.
 - Jumping to a highlight centres it, so the page shown in `reader-page` can be the page before the highlight's page. Check that the line is on screen, not the page number.
 - There is no local PDF store yet, so after a restart the PDF has to be picked again; the jump waits for a file whose hash matches the paper.
+- CI windows on macOS and Windows are small, so the reader shows pages about 190px tall and three pages fit on screen at once. The fixture has eight pages with the quote on page 6 so that page 1 and the quote can't both be in view.
