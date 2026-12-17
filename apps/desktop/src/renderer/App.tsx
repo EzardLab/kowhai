@@ -5,6 +5,7 @@ import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
 import { LibraryScreen } from "./library/LibraryScreen";
 import { samplePapers } from "./library/sample-library";
+import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import type { Route, Screen } from "./shell/route";
 import { useRoute } from "./hooks/use-route";
@@ -154,6 +155,12 @@ export function App() {
               papers={papers}
               loadError={sampleLibrary ? null : realLibrary.error}
               onOpenReader={() => {
+                go("reader");
+              }}
+              onOpenPaper={(paper) => {
+                if (!sampleLibrary) {
+                  readerOpens.request({ paperId: paper.id });
+                }
                 go("reader");
               }}
             />

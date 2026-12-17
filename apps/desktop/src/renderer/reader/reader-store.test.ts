@@ -33,6 +33,7 @@ describe("reader store in the renderer", () => {
     const calls: unknown[] = [];
     const bridge: ReaderBridge = {
       openPaper: () => Promise.reject(new Error("not used")),
+      openStoredPaper: () => Promise.reject(new Error("not used")),
       addAnnotation: (request) => {
         calls.push(["add", request]);
         return Promise.resolve(record);
