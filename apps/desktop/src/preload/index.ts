@@ -26,6 +26,7 @@ import {
   type VersionSummary,
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
+import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 
 const versionFlag = "--kowhai-version=";
 
@@ -65,6 +66,14 @@ async function invokeReviewOutcome(channel: string, input: unknown): Promise<Rev
   const value: unknown = await ipcRenderer.invoke(channel, input);
   if (!isReviewOutcome(value)) {
     throw new Error("Main returned an unexpected review outcome");
+  }
+  return value;
+}
+
+async function invokeImport(channel: string, input: unknown): Promise<ImportReport> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isImportReport(value)) {
+    throw new Error("Main returned an unexpected import report");
   }
   return value;
 }
@@ -208,6 +217,10 @@ const bridge: KowhaiBridge = {
     },
     confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
     reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
+  },
+  importer: {
+    exportFile: (input) => invokeImport(importChannels.exportFile, input),
+    identifiers: (text) => invokeImport(importChannels.identifiers, text),
   },
 };
 

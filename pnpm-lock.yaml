@@ -49,6 +49,9 @@ importers:
       '@kowhai/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kowhai/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       '@kowhai/reader-bridge':
         specifier: workspace:*
         version: link:../../packages/reader-bridge

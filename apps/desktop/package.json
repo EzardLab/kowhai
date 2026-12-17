@@ -16,6 +16,7 @@
   "dependencies": {
     "@kowhai/agent-runner": "workspace:*",
     "@kowhai/core": "workspace:*",
+    "@kowhai/importer": "workspace:*",
     "@kowhai/reader-bridge": "workspace:*",
     "@kowhai/sync": "workspace:*",
     "@kowhai/versions": "workspace:*",
