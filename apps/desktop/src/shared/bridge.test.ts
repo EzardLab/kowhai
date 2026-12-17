@@ -15,17 +15,26 @@ describe("isAgentSelfTestResult", () => {
   });
 });
 
+const plain = { problem: null, papers: null } as const;
+const paperSummary = { uploaded: 1, downloaded: 0, notUploadedYet: 2, damaged: 0, failed: 1, problem: "drive-full" } as const;
+
 describe("isSyncStatus", () => {
   it("accepts a status", () => {
-    expect(isSyncStatus({ mode: "folder", state: "ok", message: "Synced.", deviceId: "a" })).toBe(true);
-    expect(isSyncStatus({ mode: "off", state: "never", message: "", deviceId: "a" })).toBe(true);
+    expect(isSyncStatus({ mode: "folder", state: "ok", message: "Synced.", deviceId: "a", ...plain })).toBe(true);
+    expect(isSyncStatus({ mode: "off", state: "never", message: "", deviceId: "a", ...plain })).toBe(true);
+    expect(isSyncStatus({ mode: "drive", state: "failed", message: "x", deviceId: "a", problem: "offline", papers: null })).toBe(true);
+    expect(isSyncStatus({ mode: "drive", state: "ok", message: "x", deviceId: "a", problem: null, papers: paperSummary })).toBe(true);
   });
 
   it("rejects anything else", () => {
     expect(isSyncStatus(null)).toBe(false);
-    expect(isSyncStatus({ mode: "cloud", state: "ok", message: "", deviceId: "a" })).toBe(false);
-    expect(isSyncStatus({ mode: "off", state: "done", message: "", deviceId: "a" })).toBe(false);
-    expect(isSyncStatus({ mode: "off", state: "ok", deviceId: "a" })).toBe(false);
+    expect(isSyncStatus({ mode: "cloud", state: "ok", message: "", deviceId: "a", ...plain })).toBe(false);
+    expect(isSyncStatus({ mode: "off", state: "done", message: "", deviceId: "a", ...plain })).toBe(false);
+    expect(isSyncStatus({ mode: "off", state: "ok", deviceId: "a", ...plain })).toBe(false);
+    expect(isSyncStatus({ mode: "off", state: "ok", message: "", deviceId: "a" })).toBe(false);
+    expect(isSyncStatus({ mode: "drive", state: "failed", message: "", deviceId: "a", problem: "lost", papers: null })).toBe(false);
+    expect(isSyncStatus({ mode: "drive", state: "ok", message: "", deviceId: "a", problem: null, papers: { ...paperSummary, failed: -1 } })).toBe(false);
+    expect(isSyncStatus({ mode: "drive", state: "ok", message: "", deviceId: "a", problem: null, papers: { ...paperSummary, problem: "lost" } })).toBe(false);
   });
 });
 
@@ -77,7 +86,7 @@ describe("isLibraryPapersSnapshot", () => {
 });
 
 describe("isSyncOverview", () => {
-  const status = { mode: "folder", state: "ok", message: "Synced.", deviceId: "device" };
+  const status = { mode: "folder", state: "ok", message: "Synced.", deviceId: "device", problem: null, papers: null };
 
   it("accepts an overview with or without times", () => {
     expect(isSyncOverview({ status, autoSync: true, lastSyncedAt: 1_000, nextSyncAt: 61_000, failuresInARow: 0 })).toBe(true);
