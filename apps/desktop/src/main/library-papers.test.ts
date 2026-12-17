@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addAnnotation, addPaper } from "@kowhai/core";
+import { addAnnotation, addPaper, addToPaperCollection, createPaperCollection } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import { isLibraryPapersSnapshot } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
@@ -25,11 +25,18 @@ describe("library papers for the renderer", () => {
     addAnnotation(library.library, owner, { paperId: added.value.id, kind: "highlight", page: 0, rects: [], color: "#ffd400" });
     addAnnotation(library.library, owner, { paperId: added.value.id, kind: "note", page: 1, rects: [], color: "#2ea8e5", visibility: "private" });
 
+    const folder = createPaperCollection(library.library, owner, "Reactors");
+    if (!folder.ok) {
+      throw new Error(folder.message);
+    }
+    addToPaperCollection(library.library, folder.value.id, [added.value.id]);
+
     const snapshot = libraryPapersSnapshot(library);
     expect(snapshot).toEqual({
       papers: [{ id: added.value.id, csl: { type: "article-journal", title: "Digital twins", "container-title": "Nucl. Eng. Des." }, doi: "10.1000/twins" }],
       annotations: [{ paperId: added.value.id }, { paperId: added.value.id }],
       claims: [],
+      collections: [{ id: folder.value.id, name: "Reactors", paperIds: [added.value.id] }],
     });
     expect(isLibraryPapersSnapshot(structuredClone(snapshot))).toBe(true);
     await library.close();

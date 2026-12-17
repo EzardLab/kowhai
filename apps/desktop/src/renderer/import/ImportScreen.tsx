@@ -77,10 +77,10 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
       </div>
       <div className="import-card">
         <span className="text-label">Zotero 匯出檔</span>
-        <p className="import-muted">在 Zotero 選「匯出文獻庫」，格式選 CSL JSON 或 BibTeX。</p>
+        <p className="import-muted">在 Zotero 選「檔案 › 匯出文獻庫」。要保留資料夾，格式選 Zotero RDF，不勾「匯出檔案」；CSL JSON 和 BibTeX 只帶論文。</p>
         <input
           type="file"
-          accept=".json,.bib,.bibtex,application/json"
+          accept=".json,.bib,.bibtex,.rdf,application/json,application/rdf+xml"
           data-testid="import-file"
           disabled={busy}
           onChange={onFile}
@@ -117,7 +117,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
         <div className="import-card" data-testid="import-report">
           <div className="import-row">
             <span data-testid="import-summary">{describeImport(report)}</span>
-            {report.added.length === 0 ? null : (
+            {report.added.length === 0 && (report.folders ?? []).length === 0 ? null : (
               <Button size="sm" className="import-open" data-testid="import-open-library" onClick={onOpenLibrary}>
                 看書庫
               </Button>
@@ -125,6 +125,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
           </div>
           <ReportList testId="import-added" title="已加入" lines={report.added} />
           <ReportList testId="import-repeated" title="已在書庫" lines={report.repeated} />
+          <ReportList testId="import-folders" title="資料夾" lines={report.folders ?? []} />
           <ReportList
             testId="import-problems"
             title="無法讀取"

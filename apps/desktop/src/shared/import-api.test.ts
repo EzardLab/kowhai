@@ -5,6 +5,7 @@ describe("isImportReport", () => {
   it("accepts a report", () => {
     expect(isImportReport({ added: ["Deep learning"], repeated: [], problems: [{ where: "a.bib", message: "bad" }] })).toBe(true);
     expect(isImportReport({ added: [], repeated: [], problems: [] })).toBe(true);
+    expect(isImportReport({ added: [], repeated: [], problems: [], folders: ["Thermal hydraulics（1 篇）"] })).toBe(true);
   });
 
   it("rejects anything else", () => {
@@ -12,6 +13,7 @@ describe("isImportReport", () => {
     expect(isImportReport({ added: [1], repeated: [], problems: [] })).toBe(false);
     expect(isImportReport({ added: [], repeated: [], problems: [{ where: "a" }] })).toBe(false);
     expect(isImportReport({ added: [], problems: [] })).toBe(false);
+    expect(isImportReport({ added: [], repeated: [], problems: [], folders: [3] })).toBe(false);
   });
 });
 

@@ -7,6 +7,7 @@ export interface ImportReport {
   readonly added: readonly string[];
   readonly repeated: readonly string[];
   readonly problems: readonly ImportProblemLine[];
+  readonly folders?: readonly string[];
 }
 
 export interface ImportExportFileInput {
@@ -45,7 +46,9 @@ export function isImportReport(value: unknown): value is ImportReport {
     return false;
   }
   const problems: unknown = Reflect.get(value, "problems");
+  const folders: unknown = Reflect.get(value, "folders");
   return (
+    (folders === undefined || isStringList(folders)) &&
     isStringList(Reflect.get(value, "added")) &&
     isStringList(Reflect.get(value, "repeated")) &&
     Array.isArray(problems) &&

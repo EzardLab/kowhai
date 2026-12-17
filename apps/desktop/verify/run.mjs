@@ -602,6 +602,50 @@ const features = {
       screenshots: [firstShot, problemShot, pdfShot],
     };
   },
+  "zotero-folders": async ({ window, evidence }) => {
+    const rdfFile = join(repoRoot, "packages/importer/test/fixtures/zotero/library.rdf");
+    const folder = (name) => window.getByTestId("nav-collection").filter({ hasText: name });
+    const title = window.getByTestId("library-title");
+    const rows = window.getByTestId("library-rows").locator(":scope > *");
+    await window.getByTestId("nav-import").click();
+    await window.getByTestId("import-file").setInputFiles(rdfFile);
+    const summary = window.getByTestId("import-summary");
+    const imported = await summary.filter({ hasText: "放進 4 個資料夾" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const summaryText = await summary.textContent();
+    const folderLines = await window.getByTestId("import-folders").locator("li").allTextContents();
+    const importShot = await evidence.screenshot(window, "zotero-folders-import.png");
+    const topLevel = await window.getByTestId("nav-collection").locator(".nav-item-label").allTextContents();
+    await folder("Machine learning").click();
+    const mlTitle = await title.textContent();
+    const mlRows = await rows.count();
+    await window.getByTestId("nav-collection-toggle").first().click();
+    const opened = await folder("Thermal striping").waitFor({ timeout: 5_000 }).then(() => true, () => false);
+    await folder("Thermal striping").click();
+    const childTitle = await title.textContent();
+    const childRows = await rows.count();
+    const treeShot = await evidence.screenshot(window, "zotero-folders-tree.png");
+    await window.getByTestId("nav-library").click();
+    const allTitle = await title.textContent();
+    return {
+      checks: [
+        { name: "a Zotero RDF export files papers into 4 folders", pass: imported, actual: summaryText },
+        {
+          name: "the report lists each folder with its paper count",
+          pass: folderLines.join("|") === "Thermal hydraulics（1 篇）|Machine learning（3 篇）|Empty for now（0 篇）|Thermal hydraulics / Thermal striping（1 篇）",
+          actual: folderLines,
+        },
+        { name: "the side bar lists the top folders by name", pass: topLevel.join("|") === "Empty for now|Machine learning|Thermal hydraulics", actual: topLevel },
+        { name: "a folder shows only its papers", pass: mlTitle === "Machine learning" && mlRows === 3, actual: `${mlTitle} ${mlRows}` },
+        {
+          name: "a subfolder opens under its parent and shows its paper",
+          pass: opened && childTitle === "Thermal hydraulics / Thermal striping" && childRows === 1,
+          actual: `${childTitle} ${childRows}`,
+        },
+        { name: "全部論文 shows the whole library again", pass: allTitle === "全部論文", actual: allTitle },
+      ],
+      screenshots: [importShot, treeShot],
+    };
+  },
 };
 
 async function loadSeed() {
