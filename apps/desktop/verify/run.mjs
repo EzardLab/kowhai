@@ -332,7 +332,7 @@ const features = {
       await item.getByTestId("version-restore").click();
       const confirmShot = await evidence.screenshot(window, "versions-confirm.png");
       await item.getByTestId("version-restore-confirm").click();
-      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("移除"));
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("書庫現在有"));
       const restoreText = await window.getByTestId("versions-message").textContent();
       const backupShown = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="before-restore"]').count()) === 1);
       const counts = await window.evaluate(async () => {
@@ -351,7 +351,7 @@ const features = {
           { name: "export writes kowhai-library with its manifest", pass: manifest },
           { name: "the export folder is a git repository", pass: gitRepo },
           { name: "the screen says where it exported", pass: exportText?.includes("kowhai-library") === true, actual: exportText },
-          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("移除 2") === true, actual: restoreText },
+          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("書庫現在有 1 篇論文") === true, actual: restoreText },
           { name: "a before-restore backup appears and holds both papers", pass: backupShown && counts.backup === 2, actual: counts },
           { name: "the library holds one paper after the restore", pass: counts.now === 1, actual: counts },
         ],
