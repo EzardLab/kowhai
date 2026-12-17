@@ -5,7 +5,7 @@ import { listPapers } from "@kowhai/core";
 import { createMetadataLookup } from "@kowhai/importer";
 import { doiOrgRecording, fixtureText, replayHttp } from "@kowhai/importer/testing";
 import { describe, expect, it } from "vitest";
-import { importExportFile, importIdentifiers, paperLabel } from "./import-calls";
+import { importExportFile, importIdentifiers, importPdf, paperLabel } from "./import-calls";
 import { LibraryHost } from "./library-host";
 
 async function host(): Promise<LibraryHost> {
@@ -57,6 +57,56 @@ describe("importIdentifiers", () => {
     const missing = await importIdentifiers(library, lookup(), "10.5555/kowhai-does-not-exist");
     expect(missing.added).toEqual([]);
     expect(missing.problems).toHaveLength(1);
+    await library.close();
+  });
+});
+
+const pdf = (text: string) => ({ fileName: "paper.pdf", bytes: new TextEncoder().encode(text) });
+const pagesOf = (bytes: Uint8Array): Promise<readonly string[]> => Promise.resolve([new TextDecoder().decode(bytes)]);
+
+describe("importPdf", () => {
+  it("looks up the DOI on the first page, adds the paper with its file, then reports it as repeated", async () => {
+    const library = await host();
+    const first = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
+    expect(first).toEqual({ added: ["Deep learning"], repeated: [], problems: [] });
+    const papers = listPapers(library.library);
+    expect(papers).toHaveLength(1);
+    expect(papers[0]?.sha256).toMatch(/^[0-9a-f]{64}$/u);
+    expect(papers[0]?.pageCount).toBe(1);
+    const again = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
+    expect(again).toEqual({ added: [], repeated: ["Deep learning"], problems: [] });
+    await library.close();
+  });
+
+  it("attaches the file to a paper already in the library without one", async () => {
+    const library = await host();
+    await importIdentifiers(library, lookup(), "10.1038/nature14539");
+    const result = await importPdf(library, pagesOf, lookup(), pdf("doi:10.1038/nature14539"));
+    expect(result.added).toEqual(["Deep learning"]);
+    expect(listPapers(library.library)).toHaveLength(1);
+    expect(listPapers(library.library)[0]?.sha256).toBeDefined();
+    const other = await importPdf(library, pagesOf, lookup(), pdf("another copy, doi:10.1038/nature14539"));
+    expect(other.added).toEqual([]);
+    expect(other.problems).toEqual([{ where: "Deep learning", message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" }]);
+    await library.close();
+  });
+
+  it("asks for a DOI when the first pages have none, and adds nothing", async () => {
+    const library = await host();
+    const result = await importPdf(library, pagesOf, lookup(), pdf("A paper with no identifier"));
+    expect(result.problems).toEqual([{ where: "paper.pdf", message: "前 2 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI" }]);
+    expect(listPapers(library.library)).toEqual([]);
+    await library.close();
+  });
+
+  it("reports a PDF it cannot read or look up, and adds nothing", async () => {
+    const library = await host();
+    const unreadable = await importPdf(library, () => Promise.reject(new Error("bad xref")), lookup(), pdf("x"));
+    expect(unreadable.problems.map((line) => line.message)).toEqual(["無法讀取這個 PDF：bad xref"]);
+    const missing = await importPdf(library, pagesOf, lookup(), pdf("doi:10.5555/kowhai-does-not-exist"));
+    expect(missing.problems).toHaveLength(1);
+    expect(missing.problems[0]?.message).toMatch(/^查不到它的資料（.+），請在下方貼上它的 DOI$/u);
+    expect(listPapers(library.library)).toEqual([]);
     await library.close();
   });
 });

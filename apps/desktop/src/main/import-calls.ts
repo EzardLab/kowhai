@@ -1,13 +1,24 @@
 import {
   addImportedPapers,
+  addImportedPdf,
   findIdentifiers,
+  identifyPdf,
+  pagesSearched,
   parseZoteroExport,
   type ImportOutcome,
   type ImportedPaper,
   type ImportProblem,
   type MetadataLookup,
+  type PageTextReader,
 } from "@kowhai/importer";
-import { importChannels, parseExportFileInput, type ImportExportFileInput, type ImportReport } from "../shared/import-api";
+import {
+  importChannels,
+  parseExportFileInput,
+  parsePdfInput,
+  type ImportExportFileInput,
+  type ImportPdfInput,
+  type ImportReport,
+} from "../shared/import-api";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
 
@@ -62,6 +73,44 @@ export async function importIdentifiers(host: LibraryHost, lookup: MetadataLooku
   return report(addImportedPapers(host.library, host.owner().id, papers), problems);
 }
 
+const unreadablePrefix = /^Could not read the PDF: /u;
+
+const nothing = { added: [], repeated: [], problems: [] } as const;
+
+function problem(where: string, message: string): ImportReport {
+  return { ...nothing, problems: [{ where, message }] };
+}
+
+export async function importPdf(
+  host: LibraryHost,
+  readPages: PageTextReader,
+  lookup: MetadataLookup,
+  input: ImportPdfInput,
+): Promise<ImportReport> {
+  const found = await identifyPdf(input.bytes, readPages, lookup);
+  if (!found.ok) {
+    if (found.reason === "unreadable") {
+      return problem(input.fileName, `無法讀取這個 PDF：${found.message.replace(unreadablePrefix, "")}`);
+    }
+    if (found.reason === "no-identifier") {
+      return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+    }
+    return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
+  }
+  const outcome = addImportedPdf(host.library, host.owner().id, found.paper, found.file);
+  switch (outcome.kind) {
+    case "added":
+    case "attached":
+      return { ...nothing, added: [paperLabel(outcome.paper)] };
+    case "already-in-library":
+      return { ...nothing, repeated: [paperLabel(outcome.paper)] };
+    case "has-other-file":
+      return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");
+    case "failed":
+      return problem(input.fileName, outcome.message);
+  }
+}
+
 export const importExportFileCall: LibraryCall<ImportExportFileInput, ImportReport> = {
   channel: importChannels.exportFile,
   parse: parseExportFileInput,
@@ -73,5 +122,13 @@ export function importIdentifiersCall(lookup: MetadataLookup): LibraryCall<strin
     channel: importChannels.identifiers,
     parse: (input) => (typeof input === "string" ? input : undefined),
     run: (host, text) => importIdentifiers(host, lookup, text),
+  };
+}
+
+export function importPdfCall(readPages: PageTextReader, lookup: MetadataLookup): LibraryCall<ImportPdfInput, ImportReport> {
+  return {
+    channel: importChannels.pdf,
+    parse: parsePdfInput,
+    run: (host, input) => importPdf(host, readPages, lookup, input),
   };
 }
