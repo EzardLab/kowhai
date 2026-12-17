@@ -22,6 +22,7 @@ export interface PaperFileSyncFailure {
   readonly storeCalls: number;
   readonly uploaded: readonly string[];
   readonly downloaded: readonly string[];
+  readonly failedFiles: readonly string[];
   readonly message: string;
   readonly status: number | undefined;
   readonly retryable: boolean;
@@ -72,6 +73,18 @@ export class PaperFileSync {
     const downloaded: string[] = [];
     const missing: string[] = [];
     const damaged: DamagedPaperFile[] = [];
+    const refused: { readonly sha256: string; readonly error: RemoteStoreError }[] = [];
+    const keepGoing = async (sha256: string, step: () => Promise<void>): Promise<void> => {
+      try {
+        await step();
+      } catch (error) {
+        if (error instanceof RemoteStoreError && error.status !== undefined && error.status !== 401) {
+          refused.push({ sha256, error });
+          return;
+        }
+        throw error;
+      }
+    };
     try {
       const wanted = [...new Set(this.#wanted())].filter(isSha256).sort();
       if (wanted.length === 0) {
@@ -96,10 +109,12 @@ export class PaperFileSync {
             damaged.push({ sha256, where: "local" });
             continue;
           }
-          await this.#remote.createPaperFile(sha256, content);
-          storeCalls += 1;
-          this.#uploaded.add(sha256);
-          uploaded.push(sha256);
+          await keepGoing(sha256, async () => {
+            storeCalls += 1;
+            await this.#remote.createPaperFile(sha256, content);
+            this.#uploaded.add(sha256);
+            uploaded.push(sha256);
+          });
           continue;
         }
         const usable = copies.filter((copy) => !this.#damagedRemote.has(seenKey(copy)));
@@ -111,25 +126,36 @@ export class PaperFileSync {
           }
           continue;
         }
-        let saved = false;
-        for (const copy of usable) {
-          const content = await this.#remote.readPaperFile(copy.id);
-          storeCalls += 1;
-          if (sha256Of(content) === sha256) {
-            await this.#local.write(content);
-            downloaded.push(sha256);
-            saved = true;
-            break;
+        await keepGoing(sha256, async () => {
+          for (const copy of usable) {
+            storeCalls += 1;
+            const content = await this.#remote.readPaperFile(copy.id);
+            if (sha256Of(content) === sha256) {
+              await this.#local.write(content);
+              downloaded.push(sha256);
+              return;
+            }
+            this.#damagedRemote.add(seenKey(copy));
           }
-          this.#damagedRemote.add(seenKey(copy));
-        }
-        if (!saved) {
           damaged.push({ sha256, where: "remote" });
-        }
+        });
+      }
+      const firstRefused = refused[0];
+      if (firstRefused !== undefined) {
+        return {
+          ok: false,
+          storeCalls,
+          uploaded,
+          downloaded,
+          failedFiles: refused.map((entry) => entry.sha256),
+          message: `${String(refused.length)} paper file(s) could not sync. ${firstRefused.error.message}`,
+          status: firstRefused.error.status,
+          retryable: refused.some((entry) => entry.error.retryable),
+        };
       }
       return { ok: true, storeCalls, uploaded, downloaded, missing, damaged };
     } catch (error) {
-      return failure(error, storeCalls, uploaded, downloaded);
+      return failure(error, storeCalls, uploaded, downloaded, refused.map((entry) => entry.sha256));
     }
   }
 }
@@ -149,10 +175,16 @@ function byHash(files: readonly RemotePaperFile[]): Map<string, RemotePaperFile[
   return found;
 }
 
-function failure(error: unknown, storeCalls: number, uploaded: readonly string[], downloaded: readonly string[]): PaperFileSyncFailure {
+function failure(
+  error: unknown,
+  storeCalls: number,
+  uploaded: readonly string[],
+  downloaded: readonly string[],
+  failedFiles: readonly string[],
+): PaperFileSyncFailure {
   if (error instanceof RemoteStoreError) {
-    return { ok: false, storeCalls, uploaded, downloaded, message: error.message, status: error.status, retryable: error.retryable };
+    return { ok: false, storeCalls, uploaded, downloaded, failedFiles, message: error.message, status: error.status, retryable: error.retryable };
   }
   const message = error instanceof Error ? error.message : String(error);
-  return { ok: false, storeCalls, uploaded, downloaded, message, status: undefined, retryable: true };
+  return { ok: false, storeCalls, uploaded, downloaded, failedFiles, message, status: undefined, retryable: true };
 }
