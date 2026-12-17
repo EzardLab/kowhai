@@ -87,6 +87,9 @@ export function findQuote(quote: TextQuote, text: string): Span | undefined {
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
+const descent = 0.207;
+const ascent = 0.718;
+
 export function rectsForSpan(layout: PageLayout, span: Span): Rect[] {
   const rects: Rect[] = [];
   let offset = 0;
@@ -95,7 +98,7 @@ export function rectsForSpan(layout: PageLayout, span: Span): Rect[] {
     const to = Math.min(span.end, offset + item.str.length);
     if (from < to && item.str.length > 0) {
       const perChar = item.width / item.str.length;
-      const rect: Rect = [round(item.x + perChar * (from - offset)), round(item.y), round(item.x + perChar * (to - offset)), round(item.y + item.height)];
+      const rect: Rect = [round(item.x + perChar * (from - offset)), round(item.y - item.height * descent), round(item.x + perChar * (to - offset)), round(item.y + item.height * ascent)];
       const previous = rects.at(-1);
       if (previous !== undefined && Math.abs(previous[1] - rect[1]) < 0.5 && Math.abs(previous[3] - rect[3]) < 0.5 && rect[0] <= previous[2] + 2) {
         rects[rects.length - 1] = [previous[0], previous[1], Math.max(previous[2], rect[2]), previous[3]];

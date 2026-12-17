@@ -47,18 +47,25 @@ describe("findQuote", () => {
 });
 
 describe("rectsForSpan", () => {
+  it("places the rectangle from the descent below the baseline to the ascent above it, as zotero/reader draws it", () => {
+    const sample: PageLayout = { items: [{ str: "People and agents read this sentence together.", hasEOL: true, x: 72, y: 690, width: 252.156, height: 12 }] };
+    const [rect] = rectsForSpan(sample, { start: 0, end: 22 });
+    expect(rect?.[1]).toBe(687.516);
+    expect(rect?.[3]).toBe(698.616);
+  });
+
   it("covers part of one line with one rectangle", () => {
     const text = layoutText(page);
     const start = text.indexOf("People");
-    expect(rectsForSpan(page, { start, end: start + "People".length })).toEqual([[50 + 16 * 5, 700, 50 + 22 * 5, 710]]);
+    expect(rectsForSpan(page, { start, end: start + "People".length })).toEqual([[50 + 16 * 5, 697.93, 50 + 22 * 5, 707.18]]);
   });
 
   it("gives one rectangle per line and joins pieces on the same line", () => {
     const split: PageLayout = { items: [line("agents ", 688, 50, false), line("read", 688, 85), line("more", 676)] };
     const text = layoutText(split);
     expect(rectsForSpan(split, { start: 0, end: text.length })).toEqual([
-      [50, 688, 105, 698],
-      [50, 676, 70, 686],
+      [50, 685.93, 105, 695.18],
+      [50, 673.93, 70, 683.18],
     ]);
   });
 });
