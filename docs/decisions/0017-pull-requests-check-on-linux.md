@@ -10,7 +10,7 @@ Every pull request ran the whole check on macOS, Windows and Linux, then ran it 
 
 - On `pull_request`, `ci.yml` runs the whole check (typecheck, lint, boundaries, unit and property tests, build, e2e, verify) on Linux only.
 - The `check (macos-latest)` and `check (windows-latest)` jobs still run on a pull request, because the ruleset requires those three names before a pull request can enter the queue. On a pull request they run on a Linux runner and only print a line saying the merge queue runs that system.
-- On `merge_group`, `push` to `main` and `workflow_dispatch`, all three systems run the whole check, as before.
+- On `merge_group` and `workflow_dispatch`, all three systems run the whole check, as before. (`push` to `main` ran all three too until decision 0018.)
 
 ## Why
 

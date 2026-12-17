@@ -17,12 +17,12 @@ concurrency:
 jobs:
   check:
     name: check (${{ matrix.os }})
-    # Pull requests run the whole check on Linux only. The macOS and Windows
-    # checks the ruleset requires still report, from a short Linux job, and
-    # the merge queue runs the whole check on all three (decision 0017).
-    runs-on: ${{ (github.event_name == 'pull_request' && matrix.os != 'ubuntu-latest') && 'ubuntu-latest' || matrix.os }}
+    # Pull requests and pushes to main run the whole check on Linux only. The
+    # macOS and Windows checks still report, from a short Linux job, and the
+    # merge queue and manual runs check all three systems (decisions 0017, 0018).
+    runs-on: ${{ ((github.event_name == 'pull_request' || github.event_name == 'push') && matrix.os != 'ubuntu-latest') && 'ubuntu-latest' || matrix.os }}
     env:
-      FULL_RUN: ${{ github.event_name != 'pull_request' || matrix.os == 'ubuntu-latest' }}
+      FULL_RUN: ${{ (github.event_name != 'pull_request' && github.event_name != 'push') || matrix.os == 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Leave ${{ matrix.os }} to the merge queue
         if: ${{ env.FULL_RUN != 'true' }}
-        run: echo "Pull requests run the whole check on Linux only. The merge queue runs it on ${{ matrix.os }}."
+        run: echo "Pull requests and pushes to main run the whole check on Linux only. The merge queue runs it on ${{ matrix.os }}."
 
       - uses: actions/checkout@v4
         if: ${{ env.FULL_RUN == 'true' }}
