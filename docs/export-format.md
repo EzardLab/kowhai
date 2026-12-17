@@ -29,3 +29,14 @@ Folder names are the paper and member ids when those are safe file names (letter
 The same library always gives the same bytes, so a git commit of a new export shows only what changed.
 
 Citation keys are the first author's family name, the year and the first word of the title that is not a short word like "the", in ASCII (`shih2024digital`). Papers that would share a key get `a`, `b`, `c`. A paper with no author in Latin letters starts with `paper`.
+
+## From the command line
+
+`tools/library-cli` exports and checks without the app:
+
+```sh
+pnpm --filter @kowhai/library-cli start export <sync folder> <out folder> [--as <member id>]
+pnpm --filter @kowhai/library-cli start export-check <out folder>
+```
+
+`export` reads the `device-*.kowhai` files of a sync folder without writing to it, so it is safe on a folder another computer syncs. It writes only into an empty folder or one that already has `kowhai-export.json`, runs the same check as the app, and commits the folder with isomorphic-git when something changed. With more than one member in the library it needs `--as`, because private annotations are exported for that member only. `export-check` runs `checkExportFolder` on a folder on disk, lists every problem and the folder's git commits, and exits with 1 when the check fails, so agents and CI can use it.
