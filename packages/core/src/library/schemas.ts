@@ -47,6 +47,7 @@ export const paperSchema = z.object({
 export const paperCollectionFieldsSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(100),
+  parentId: idSchema.optional(),
   createdBy: idSchema,
   createdAt: timestampSchema,
 });

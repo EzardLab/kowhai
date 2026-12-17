@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
-import type { LibraryPapersSnapshot } from "../../shared/bridge";
+import type { LibraryCollectionRecord, LibraryPapersSnapshot } from "../../shared/bridge";
 import { libraryPapers } from "../library/from-core";
 import type { LibraryPaper } from "../library/papers";
 
-const partsShownInRows: readonly string[] = ["papers", "annotations", "claims"];
+const partsShownInRows: readonly string[] = ["papers", "annotations", "claims", "paperCollections"];
 
 export interface LibraryPapers {
   readonly papers: readonly LibraryPaper[];
+  readonly collections: readonly LibraryCollectionRecord[];
   readonly error: string | null;
 }
 
 const noPapers: readonly LibraryPaper[] = [];
+const noCollections: readonly LibraryCollectionRecord[] = [];
 
 export function useLibraryPapers(): LibraryPapers {
   const [papers, setPapers] = useState<readonly LibraryPaper[]>(noPapers);
+  const [collections, setCollections] = useState<readonly LibraryCollectionRecord[]>(noCollections);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +31,7 @@ export function useLibraryPapers(): LibraryPapers {
         .then((snapshot: LibraryPapersSnapshot) => {
           if (active && thisLoad === loads) {
             setPapers(libraryPapers(snapshot));
+            setCollections(snapshot.collections);
             setError(null);
           }
         })
@@ -49,5 +53,5 @@ export function useLibraryPapers(): LibraryPapers {
     };
   }, []);
 
-  return { papers, error };
+  return { papers, collections, error };
 }

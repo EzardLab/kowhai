@@ -5,7 +5,7 @@ The window frame every screen sits in, built from the design tokens and componen
 ## Sub-features
 
 - Top bar: kowhai icon, "Kowhai", `app-crumb` (書庫, 閱讀器 or 閱讀器 / file name, 同步, 設計系統), `app-sync-status` (a short sync state that opens the sync screen) and the platform and version (`platform`, `app-version`).
-- Side bar `app-nav`: `nav-library` (全部論文, with the paper count), `nav-reader` (閱讀器, "1 篇開著" once a PDF is open), 收藏集 (empty for now) and `nav-sync` at the bottom. The current item has `aria-current="page"`.
+- Side bar `app-nav`: `nav-library` (全部論文, with the paper count), `nav-reader` (閱讀器, "1 篇開著" once a PDF is open), 收藏集 ("還沒有收藏集" until a Zotero RDF import or sync adds collections; see [zotero-folders](zotero-folders.md)) and `nav-sync` at the bottom. The current item has `aria-current="page"`.
 - Screens are hash routes: `#/library` (also the empty hash), `#/reader`, `#/sync`, `#design`. Unknown hashes open the library.
 - Library `library-screen`: title, `library-summary`, "開啟 PDF" (`library-open-pdf`). With no papers it shows `library-empty` with a button to the reader. With papers it shows `library-search`, `library-rows` (`PaperRow`), `library-no-match` when the search finds nothing, and the selected paper in `paper-detail` in the right panel.
 - Reader `reader-screen`: see [read-pdf.md](read-pdf.md). It stays mounted (hidden) on other screens, so an open PDF survives navigation.

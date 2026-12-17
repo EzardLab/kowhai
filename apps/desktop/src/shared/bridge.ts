@@ -70,8 +70,16 @@ export interface LibraryPaperRecord {
 
 export type ClaimState = "pending" | "verified" | "rejected";
 
+export interface LibraryCollectionRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly parentId?: string | undefined;
+  readonly paperIds: readonly string[];
+}
+
 export interface LibraryPapersSnapshot {
   readonly papers: readonly LibraryPaperRecord[];
+  readonly collections: readonly LibraryCollectionRecord[];
   readonly annotations: readonly { readonly paperId: string }[];
   readonly claims: readonly { readonly paperId: string; readonly state: ClaimState }[];
 }
@@ -238,6 +246,20 @@ function isPaperRecord(value: unknown): value is LibraryPaperRecord {
 
 const claimStates: readonly unknown[] = ["pending", "verified", "rejected"];
 
+function isCollectionRecord(value: unknown): value is LibraryCollectionRecord {
+  if (!isObject(value)) {
+    return false;
+  }
+  const paperIds: unknown = Reflect.get(value, "paperIds");
+  return (
+    hasString(value, "id") &&
+    hasString(value, "name") &&
+    hasOptionalString(value, "parentId") &&
+    Array.isArray(paperIds) &&
+    paperIds.every((paperId) => typeof paperId === "string")
+  );
+}
+
 export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersSnapshot {
   if (!isObject(value)) {
     return false;
@@ -245,9 +267,12 @@ export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersS
   const papers: unknown = Reflect.get(value, "papers");
   const annotations: unknown = Reflect.get(value, "annotations");
   const claims: unknown = Reflect.get(value, "claims");
+  const collections: unknown = Reflect.get(value, "collections");
   return (
     Array.isArray(papers) &&
     papers.every(isPaperRecord) &&
+    Array.isArray(collections) &&
+    collections.every(isCollectionRecord) &&
     Array.isArray(annotations) &&
     annotations.every((each) => isObject(each) && hasString(each, "paperId")) &&
     Array.isArray(claims) &&

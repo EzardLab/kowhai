@@ -5,6 +5,7 @@ import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
 
 export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
+  readonly collectionName?: string;
   readonly loadError?: string | null;
   readonly onOpenReader: () => void;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
@@ -55,7 +56,7 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | un
   );
 }
 
-export function LibraryScreen({ papers, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const shown = matchPapers(papers, query);
@@ -67,7 +68,9 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader, onOpenPa
         <div className="screen-head">
           <div className="screen-head-top">
             <div className="screen-head-grow">
-              <h1 className="text-title">全部論文</h1>
+              <h1 className="text-title" data-testid="library-title">
+                {collectionName ?? "全部論文"}
+              </h1>
               <p className="screen-head-summary" data-testid="library-summary">
                 {summarizeLibrary(papers)}
               </p>
@@ -93,7 +96,11 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader, onOpenPa
             />
           )}
         </div>
-        {papers.length === 0 ? (
+        {papers.length === 0 && collectionName !== undefined ? (
+          <p className="library-no-match" data-testid="collection-empty">
+            這個收藏集裡還沒有論文。
+          </p>
+        ) : papers.length === 0 ? (
           <div className="library-empty">
             <EmptyState
               title="書庫還沒有論文"

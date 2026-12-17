@@ -3,8 +3,10 @@ import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
+import { CollectionNav } from "./library/CollectionNav";
+import { collectionPath } from "./library/collections";
 import { LibraryScreen } from "./library/LibraryScreen";
-import { samplePapers } from "./library/sample-library";
+import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import type { Route, Screen } from "./shell/route";
@@ -70,6 +72,11 @@ export function App() {
     setSampleLibrary(true);
   }
   const papers = sampleLibrary ? samplePapers : realLibrary.papers;
+  const collections = sampleLibrary ? sampleData.collections : realLibrary.collections;
+  const [chosenCollectionId, setCollectionId] = useState<string | null>(null);
+  const collection = collections.find((found) => found.id === chosenCollectionId);
+  const collectionId = collection?.id ?? null;
+  const shownPapers = collection === undefined ? papers : papers.filter((paper) => collection.paperIds.includes(paper.id));
   const go = (screen: Screen) => {
     const next: Route = { screen, sample: screen === "library" && sampleLibrary };
     navigate(next);
@@ -119,10 +126,11 @@ export function App() {
           <p className="text-label app-nav-label">書庫</p>
           <NavItem
             testId="nav-library"
-            active={route.screen === "library"}
+            active={route.screen === "library" && collectionId === null}
             label="全部論文"
             detail={String(papers.length)}
             onSelect={() => {
+              setCollectionId(null);
               go("library");
             }}
           />
@@ -139,7 +147,14 @@ export function App() {
           {viewsIn("work").length === 0 ? null : <p className="text-label app-nav-label">工作</p>}
           {viewNav("work")}
           <p className="text-label app-nav-label">收藏集</p>
-          <p className="app-nav-empty">還沒有收藏集</p>
+          <CollectionNav
+            collections={collections}
+            selectedId={route.screen === "library" ? collectionId : null}
+            onSelect={(id) => {
+              setCollectionId(id);
+              go("library");
+            }}
+          />
           <div className="app-nav-end">
             {viewNav("end")}
             <NavItem
@@ -156,7 +171,9 @@ export function App() {
         <main className="app-main">
           {route.screen === "library" ? (
             <LibraryScreen
-              papers={papers}
+              key={collectionId ?? "all"}
+              papers={shownPapers}
+              {...(collectionId === null ? {} : { collectionName: collectionPath(collections, collectionId).join(" / ") })}
               loadError={sampleLibrary ? null : realLibrary.error}
               onOpenReader={() => {
                 go("reader");
