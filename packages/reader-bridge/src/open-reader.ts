@@ -5,7 +5,7 @@ import { readerViewControls, watchViewContextMenus } from "./boundaries/reader-v
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
-import { locationFor, pageIndexFromViewState } from "./view-state";
+import { locationFor, viewStateHandler, type SavedViewState } from "./view-state";
 import { viewModeFromViewState, type SpreadMode, type ViewMode } from "./view-menu";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
@@ -16,7 +16,9 @@ export interface OpenReaderRequest {
   readonly authorName: string;
   readonly annotations: readonly unknown[];
   readonly location?: ReaderLocation;
+  readonly viewState?: SavedViewState;
   readonly onPageChange?: (page: number) => void;
+  readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
@@ -90,11 +92,13 @@ function guard<T>(parse: (value: unknown) => T, deliver: (parsed: T) => void, on
 
 export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest): ReaderHandle {
   const target = zoteroReaderWindow(frame);
+  const handleViewState = viewStateHandler(request);
   const reader = target.createReader({
     ...Object.fromEntries(unusedCallbacks.map((name) => [name, ignore])),
     type: "pdf",
     data: { buf: request.pdf, url: frame.ownerDocument.location.href },
     ...(request.location === undefined ? {} : { location: request.location }),
+    ...(request.viewState === undefined ? {} : { primaryViewState: request.viewState }),
     annotations: request.annotations,
     readOnly: false,
     authorName: request.authorName,
@@ -105,12 +109,9 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     onSaveAnnotations: guard(parseReaderAnnotations, request.onAnnotationsSaved, request.onError),
     onDeleteAnnotations: guard(parseAnnotationIds, request.onAnnotationsDeleted, request.onError),
     onChangeViewState: (state: unknown, primary: unknown) => {
+      handleViewState(state, primary);
       if (primary === false) {
         return;
-      }
-      const page = pageIndexFromViewState(state);
-      if (page !== undefined) {
-        request.onPageChange?.(page);
       }
       const mode = viewModeFromViewState(state);
       if (mode !== undefined) {
@@ -177,7 +178,9 @@ export interface OpenAnnotatedReaderRequest {
   readonly stored: readonly StoredAnnotation[];
   readonly store: AnnotationStore;
   readonly startAt?: { readonly storedId: string; readonly page: number };
+  readonly viewState?: SavedViewState;
   readonly onPageChange?: (page: number) => void;
+  readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
@@ -210,7 +213,9 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     authorName: request.authorName,
     annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
     ...(request.startAt === undefined ? {} : { location: startLocation(request.stored, request.startAt) }),
+    ...(request.viewState === undefined ? {} : { viewState: request.viewState }),
     ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
+    ...(request.onViewStateChange === undefined ? {} : { onViewStateChange: request.onViewStateChange }),
     ...(request.onViewModeChange === undefined ? {} : { onViewModeChange: request.onViewModeChange }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations);

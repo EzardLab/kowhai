@@ -3,6 +3,7 @@ export type ReaderLocation = { readonly annotationID: string } | { readonly page
 export interface ZoteroReaderOptions {
   readonly type: "pdf";
   readonly location?: ReaderLocation;
+  readonly primaryViewState?: object;
   readonly data: { readonly buf: Uint8Array; readonly url: string };
   readonly annotations: readonly unknown[];
   readonly readOnly: boolean;

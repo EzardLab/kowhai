@@ -21,6 +21,9 @@ import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
 import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
+import { viewMemoryIn } from "./view-memory";
+
+const readerViews = viewMemoryIn(window.localStorage);
 
 interface OpenedPdf {
   readonly name: string;
@@ -312,6 +315,8 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
     }
     const pending = readerJumps.pending();
     const start = jumpFits(pending, pdf.paper.paperId) ? pending : undefined;
+    const paperId = pdf.paper.paperId;
+    const remembered = readerViews.recall(paperId);
     try {
       reader.current = openAnnotatedReader(event.currentTarget, {
         pdf: pdf.bytes,
@@ -320,7 +325,11 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
         stored: pdf.paper.annotations.map(toStored),
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
         ...(start === undefined ? {} : { startAt: { storedId: start.annotationId, page: start.page } }),
+        ...(remembered === undefined ? {} : { viewState: remembered }),
         onPageChange: setPage,
+        onViewStateChange: (view) => {
+          readerViews.remember(paperId, view);
+        },
         onViewModeChange: setViewMode,
         onChange: setAnnotations,
         onNeedsRelocation: setNeedsRelocation,

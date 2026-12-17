@@ -150,6 +150,28 @@ describe("connectAnnotatedReader", () => {
     expect(connect().reader.opened.request?.location).toBeUndefined();
   });
 
+  it("hands the remembered view to the reader and passes view changes back", () => {
+    const reader = fakeReader(layouts);
+    const views: unknown[] = [];
+    connectAnnotatedReader(reader.open, {
+      pdf: new Uint8Array(),
+      authorName: "Ezard",
+      authorNameOf: () => "Ezard",
+      stored: [],
+      store: fakeStore().store,
+      viewState: { pageIndex: 4, scale: 150 },
+      onViewStateChange: (view) => views.push(view),
+      onChange: () => undefined,
+      onNeedsRelocation: () => undefined,
+      onUnsupported: () => undefined,
+      onError: () => undefined,
+    });
+    expect(reader.opened.request?.viewState).toEqual({ pageIndex: 4, scale: 150 });
+    reader.opened.request?.onViewStateChange?.({ pageIndex: 5, scale: 150 });
+    expect(views).toEqual([{ pageIndex: 5, scale: 150 }]);
+    expect(connect().reader.opened.request?.viewState).toBeUndefined();
+  });
+
   it("passes the reader's spread and scroll changes on to the screen", () => {
     const reader = fakeReader(layouts);
     const modes: unknown[] = [];
