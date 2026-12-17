@@ -1,4 +1,4 @@
-import { verified } from "./boundaries/reviewed";
+import { rejectedReview, verified } from "./boundaries/reviewed";
 import { requireJob } from "./jobs";
 import { requirePaper } from "./papers";
 import { pendingEntry, readAllReviewed, readOneReviewed, rejection, type ReviewTarget } from "./review";
@@ -91,7 +91,7 @@ export function rejectClaim(library: Library, claim: Claim<"pending">, by: Membe
   transact(library, () => {
     pending.value.stored.set("review", review.value);
   });
-  return ok({ ...pending.value.fields, ...review.value });
+  return ok({ ...pending.value.fields, ...rejectedReview(review.value) });
 }
 
 export function getClaim(library: Library, id: string): AnyClaim | undefined {

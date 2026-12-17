@@ -165,6 +165,9 @@ describe("candidates", () => {
       ["rejected", "跟主題無關"],
       ["verified", undefined],
     ]);
+    const rejected = listCandidates(host.library).find((candidate) => candidate.state === "rejected");
+    expect(rejected?.reason).toBe(surrogates.reason);
+    expect(rejected?.reason).not.toBe("跟主題無關");
     expect(listPaperCandidates(host.library, { state: "pending" })).toEqual([]);
   });
 

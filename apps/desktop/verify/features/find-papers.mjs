@@ -98,6 +98,8 @@ export async function findPapersFeature({ evidence }) {
     await again.window.getByTestId("find-done").locator("summary").click();
     const verified = await again.window.locator('[data-testid="find-candidate"][data-state="verified"]').count();
     const reason = await again.window.getByTestId("find-reject-reason-shown").textContent();
+    const agentReason = await again.window.locator('[data-testid="find-candidate"][data-state="rejected"]').getByTestId("find-candidate-reason").textContent();
+    shots.push(await evidence.screenshot(again.window, "find-papers-rejected.png"));
     return {
       checks: [
         { name: "nothing waits before a search", pass: emptyCount === "0 篇等你確認", actual: emptyCount },
@@ -107,6 +109,7 @@ export async function findPapersFeature({ evidence }) {
         { name: "a card shows the looked-up authors, journal and year", pass: citation?.includes("Rivera、Okafor · Journal of Synthetic Test Data · 2025") === true, actual: citation },
         { name: "adding one and rejecting one leaves one waiting", pass: afterReview === "1 篇等你確認", actual: afterReview },
         { name: "the added paper is in the library", pass: inLibrary },
+        { name: "a rejected paper still shows the AI's reason", pass: agentReason?.includes("Trains a surrogate that runs fast enough for online use.") === true, actual: agentReason },
         { name: "the review is kept after a restart", pass: keptCount === "1 篇等你確認" && verified === 1 && reason === "退回原因：跟主題無關", actual: { keptCount, verified, reason } },
       ],
       screenshots: shots,

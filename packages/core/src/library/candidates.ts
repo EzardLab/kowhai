@@ -1,4 +1,4 @@
-import { verified } from "./boundaries/reviewed";
+import { rejectedReview, verified } from "./boundaries/reviewed";
 import { requireJob } from "./jobs";
 import { insertPaper } from "./papers";
 import { pendingEntry, readAllReviewed, readOneReviewed, rejection, type ReviewTarget } from "./review";
@@ -87,7 +87,7 @@ export function rejectPaperCandidate(library: Library, candidate: PaperCandidate
   transact(library, () => {
     pending.value.stored.set("review", review.value);
   });
-  return ok({ ...pending.value.fields, ...review.value });
+  return ok({ ...pending.value.fields, ...rejectedReview(review.value) });
 }
 
 export function getPaperCandidate(library: Library, id: string): AnyPaperCandidate | undefined {
