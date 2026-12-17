@@ -11,6 +11,22 @@ const shown = (locator) =>
     () => true,
     () => false,
   );
+const hoverShows = async (target, selector) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    await target.hover();
+    const visible = await target
+      .locator(selector)
+      .waitFor({ state: "visible", timeout: 2_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (visible) {
+      return true;
+    }
+  }
+  return false;
+};
 const gone = (locator) =>
   locator.waitFor({ state: "detached", timeout: 5_000 }).then(
     () => true,
@@ -46,8 +62,7 @@ export async function twoColumnNavFeature({ evidence }) {
     const railWidth = (await rail.boundingBox())?.width;
     const paused = await rail.getByTestId("rail-paused").getByRole("button").allTextContents();
     const allCount = await window.getByTestId("nav-all-papers").locator(".nav-item-detail").textContent();
-    await window.getByTestId("nav-reader").hover();
-    const tip = await shown(window.getByTestId("nav-reader").locator(".rail-tip"));
+    const tip = await hoverShows(window.getByTestId("nav-reader"), ".rail-tip");
     await window.getByTestId("nav-collection").filter({ hasText: "機器學習" }).click();
     const folderCrumb = await crumb.textContent();
     shots.push(await evidence.screenshot(window, "nav-rail-and-folders.png"));
