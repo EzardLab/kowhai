@@ -49,6 +49,12 @@ export interface ReaderPaper {
   readonly annotations: readonly ReaderAnnotationRecord[];
 }
 
+export type StoredPaperResult =
+  | { readonly kind: "opened"; readonly fileName: string; readonly content: Uint8Array; readonly paper: ReaderPaper }
+  | { readonly kind: "no-pdf"; readonly title: string }
+  | { readonly kind: "not-here"; readonly title: string }
+  | { readonly kind: "unknown" };
+
 export interface ReaderAddRequest {
   readonly paperId: string;
   readonly draft: ReaderAnnotationDraft;
@@ -61,6 +67,7 @@ export interface ReaderUpdateRequest {
 
 export interface ReaderBridge {
   readonly openPaper: (request: ReaderPaperRequest) => Promise<ReaderPaper>;
+  readonly openStoredPaper: (paperId: string) => Promise<StoredPaperResult>;
   readonly addAnnotation: (request: ReaderAddRequest) => Promise<ReaderAnnotationRecord>;
   readonly updateAnnotation: (request: ReaderUpdateRequest) => Promise<ReaderAnnotationRecord>;
   readonly removeAnnotation: (id: string) => Promise<void>;
@@ -68,6 +75,7 @@ export interface ReaderBridge {
 
 export const readerChannels = {
   openPaper: "reader:open-paper",
+  openStoredPaper: "reader:open-stored-paper",
   addAnnotation: "reader:add-annotation",
   updateAnnotation: "reader:update-annotation",
   removeAnnotation: "reader:remove-annotation",
@@ -239,4 +247,32 @@ export function parsePaper(value: unknown): ReaderPaper | undefined {
     return undefined;
   }
   return { paperId, title, viewerId, members, annotations };
+}
+
+export function parsePaperId(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+export function parseStoredPaperResult(value: unknown): StoredPaperResult | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const kind: unknown = Reflect.get(value, "kind");
+  if (kind === "unknown") {
+    return { kind };
+  }
+  if (kind === "no-pdf" || kind === "not-here") {
+    const title = nonEmptyAt(value, "title");
+    return title === undefined ? undefined : { kind, title };
+  }
+  if (kind !== "opened") {
+    return undefined;
+  }
+  const fileName = nonEmptyAt(value, "fileName");
+  const content: unknown = Reflect.get(value, "content");
+  const paper = parsePaper(Reflect.get(value, "paper"));
+  if (fileName === undefined || !(content instanceof Uint8Array) || content.byteLength === 0 || paper === undefined) {
+    return undefined;
+  }
+  return { kind, fileName, content, paper };
 }

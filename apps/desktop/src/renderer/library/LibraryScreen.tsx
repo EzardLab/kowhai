@@ -7,9 +7,10 @@ export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
   readonly loadError?: string | null;
   readonly onOpenReader: () => void;
+  readonly onOpenPaper: (paper: LibraryPaper) => void;
 }
 
-function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | undefined; readonly onOpenReader: () => void }) {
+function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | undefined; readonly onOpenPaper: (paper: LibraryPaper) => void }) {
   if (paper === undefined) {
     return <p className="panel-empty">選一篇論文，這裡會顯示它的資料、標註和待確認的 AI 擷取。</p>;
   }
@@ -29,7 +30,14 @@ function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | u
         </div>
       )}
       <div className="paper-detail-row">
-        <Button variant="primary" size="sm" onClick={onOpenReader}>
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="paper-read"
+          onClick={() => {
+            onOpenPaper(paper);
+          }}
+        >
           開始閱讀
         </Button>
       </div>
@@ -47,7 +55,7 @@ function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | u
   );
 }
 
-export function LibraryScreen({ papers, loadError = null, onOpenReader }: LibraryScreenProps) {
+export function LibraryScreen({ papers, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const shown = matchPapers(papers, query);
@@ -131,7 +139,7 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader }: Librar
           <span className="text-label">選中的論文</span>
         </div>
         <div className="panel-body">
-          <PaperDetail paper={selected} onOpenReader={onOpenReader} />
+          <PaperDetail paper={selected} onOpenPaper={onOpenPaper} />
         </div>
       </aside>
     </section>
