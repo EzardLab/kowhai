@@ -53,8 +53,11 @@ export async function readerLayoutFeature({ evidence }) {
   let current;
   try {
     current = await launch(userDataDir);
+    await current.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
+    const sized = await waitFor(async () => (await current.window.evaluate(() => globalThis.innerWidth)) === 1200);
+    const width = await current.window.evaluate(() => globalThis.innerWidth);
     const opened = await open(current.window);
-    const toolbarFits = await waitFor(async () => (await overflow(current.window)) === 0);
+    const toolbarFits = sized && (await waitFor(async () => (await overflow(current.window)) === 0));
     const sidebarShown = await reader(current.window).locator(".sidebar-content").isVisible();
     const crowded = await pdfWidth(current.window);
     shots.push(await evidence.screenshot(current.window, "reader-layout-default.png"));
@@ -81,7 +84,7 @@ export async function readerLayoutFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "a fresh profile opens the paper with the reader sidebar and the annotation panel, and the reader toolbar fits", pass: opened && sidebarShown && toolbarFits, actual: { sidebarShown, toolbarFits } },
+        { name: "a fresh profile opens the paper with the reader sidebar and the annotation panel, and the reader toolbar fits in a 1200px window", pass: opened && sidebarShown && toolbarFits, actual: { width, sidebarShown, toolbarFits } },
         { name: "收起標註欄 and the reader's sidebar toggle hide both and the page gets wider", pass: panelHidden && sidebarHidden && roomy > crowded + 300, actual: { crowded, roomy } },
         { name: "the layout is kept on this computer", pass: saved },
         { name: "after a restart both stay hidden and the page is as wide as before", pass: reopened && stillHidden && sameRoom },

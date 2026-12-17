@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, test, type Page } from "@playwright/test";
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 
 const fixture = (name: string) => join(test.info().project.testDir, "fixtures", name);
 
@@ -23,6 +23,11 @@ async function pdfWidth(window: Page): Promise<number> {
   return box?.width ?? 0;
 }
 
+async function sizeWindow(app: ElectronApplication, window: Page) {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
+  await expect.poll(() => window.evaluate<number>("innerWidth")).toBe(1200);
+}
+
 function readerOverflow(window: Page): Promise<number> {
   const frame = window.frames().find((each) => each.url().includes("reader.html"));
   if (frame === undefined) {
@@ -36,6 +41,7 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
   let app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   let window = await app.firstWindow();
 
+  await sizeWindow(app, window);
   let reader = await openPaper(window);
   await expect(reader.locator(".sidebar-content")).toBeVisible();
   await expect(window.getByTestId("reader-panel")).toBeVisible();
