@@ -35,8 +35,11 @@ export function restoreText(outcome: RestoreOutcome, versions: readonly VersionS
     return `沒有回復：${outcome.message}`;
   }
   const restored = versions.find((version) => version.id === outcome.restored);
-  const when = restored === undefined ? "" : `${versionTime(restored.createdAt)} 的`;
-  return `已回到${when}版本：新增 ${outcome.added}、移除 ${outcome.removed}、更改 ${outcome.changed} 筆。回復前的書庫存成「回復前的備份」。`;
+  const backup = "回復前的書庫存成「回復前的備份」。";
+  if (restored === undefined) {
+    return `已回到這一版。${backup}`;
+  }
+  return `已回到 ${versionTime(restored.createdAt)} 的版本，書庫現在有 ${restored.counts.papers} 篇論文。${backup}`;
 }
 
 export function exportText(outcome: ExportOutcome): string | null {
