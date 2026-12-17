@@ -10,7 +10,7 @@ The window frame every screen sits in, built from the design tokens and componen
 - Library `library-screen`: title, `library-summary`, "開啟 PDF" (`library-open-pdf`). With no papers it shows `library-empty` with a button to the reader. With papers it shows `library-search`, `library-rows` (`PaperRow`), `library-no-match` when the search finds nothing, and the selected paper in `paper-detail` in the right panel.
 - Reader `reader-screen`: see [read-pdf.md](read-pdf.md). It stays mounted (hidden) on other screens, so an open PDF survives navigation.
 - Sync `sync-screen`: see [sync-folder.md](sync-folder.md).
-- Until #1 (core data model) lands, the library has no real papers. `#/library?sample` loads five placeholder papers from `apps/desktop/src/renderer/library/papers.ts`, and stays on for the session.
+- The library shows the real papers from the library in Electron main (`window.kowhai.library.listPapers`), and reloads when papers, annotations or AI items change. If that call fails it shows `library-error`. A fresh profile has no papers, so the library opens empty. `#/library?sample` loads five placeholder papers from `apps/desktop/src/renderer/library/papers.ts`, and stays on for the session.
 
 ## How to get to it (user POV)
 
@@ -20,9 +20,9 @@ Start Kowhai: it opens on the empty library. Click the side bar items or the syn
 
 `pnpm verify --feature app-shell`. The driver opens `#/library`, checks the empty state, clicks its button to reach the empty reader, clicks `nav-sync`, then opens `#/library?sample`, clicks the first row and searches for 鉛. It screenshots each screen with `data-theme` set to light and then dark, and reloads on the empty hash at the end so later features start fresh.
 
-End state that proves it: six passing checks and light and dark screenshots of `library-empty`, `reader-empty`, `sync` and `library-sample`.
+End state that proves it: seven passing checks and light and dark screenshots of `library-empty`, `reader-empty`, `sync` and `library-sample`.
 
 ## Gotchas
 
-- `#/library?sample` is a stand-in route like `#design`. Once the library reads real papers from core it goes away, together with the sample-library checks.
+- `#/library?sample` is a stand-in route like `#design`. Once papers can be imported, it goes away, together with the sample-library checks.
 - The theme is set on `<html>` directly for the screenshots; the app itself follows the system theme.

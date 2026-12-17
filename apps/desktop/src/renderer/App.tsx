@@ -2,8 +2,8 @@ import { useState } from "react";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useLibraryNote } from "./hooks/use-library-note";
+import { useLibraryPapers } from "./hooks/use-library-papers";
 import { LibraryScreen } from "./library/LibraryScreen";
-import type { LibraryPaper } from "./library/papers";
 import { samplePapers } from "./library/sample-library";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import type { Route, Screen } from "./shell/route";
@@ -13,7 +13,6 @@ import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
 
-const noPapers: readonly LibraryPaper[] = [];
 const viewIds = registeredViews.map((view) => view.id);
 
 function viewsIn(section: NavSection): readonly AppView[] {
@@ -59,12 +58,13 @@ function NavItem(props: {
 export function App() {
   const [route, navigate] = useRoute(viewIds);
   const library = useLibraryNote();
+  const realLibrary = useLibraryPapers();
   const [pdfName, setPdfName] = useState<string | null>(null);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
     setSampleLibrary(true);
   }
-  const papers = sampleLibrary ? samplePapers : noPapers;
+  const papers = sampleLibrary ? samplePapers : realLibrary.papers;
   const go = (screen: Screen) => {
     const next: Route = { screen, sample: screen === "library" && sampleLibrary };
     navigate(next);
@@ -152,6 +152,7 @@ export function App() {
           {route.screen === "library" ? (
             <LibraryScreen
               papers={papers}
+              loadError={sampleLibrary ? null : realLibrary.error}
               onOpenReader={() => {
                 go("reader");
               }}

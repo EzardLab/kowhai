@@ -7,6 +7,7 @@ test("opens on the empty library and moves between the screens", async () => {
   await expect(window.getByTestId("library-screen")).toBeVisible();
   await expect(window.getByTestId("library-empty")).toBeVisible();
   await expect(window.getByTestId("library-summary")).toHaveText("還沒有論文");
+  await expect(window.getByTestId("library-error")).toHaveCount(0);
   await expect(window.getByTestId("nav-library")).toHaveAttribute("aria-current", "page");
 
   await window.getByTestId("library-empty").getByRole("button").click();

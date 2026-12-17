@@ -1,13 +1,16 @@
-import { openReader, zoteroReaderPage, type ReaderAnnotation } from "@kowhai/reader-bridge";
-import { useState, type ChangeEvent, type SyntheticEvent } from "react";
+import { openAnnotatedReader, zoteroReaderPage, type AnnotatedReader, type StoredAnnotation, type UnsupportedAnnotation } from "@kowhai/reader-bridge";
+import { useRef, useState, type ChangeEvent, type SyntheticEvent } from "react";
+import type { ReaderPaper } from "../../shared/reader";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import { EmptyState } from "../shell/EmptyState";
-import { AnnotationItem } from "../ui";
+import { AnnotationItem, Button, Tag } from "../ui";
+import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 
 interface OpenedPdf {
   readonly name: string;
   readonly bytes: Uint8Array;
   readonly openedAt: number;
+  readonly paper: ReaderPaper;
 }
 
 export interface ReaderScreenProps {
@@ -26,24 +29,69 @@ function PdfPicker({ label, primary }: { readonly label: string; readonly primar
   );
 }
 
-function AnnotationList({ annotations, authorName }: { readonly annotations: readonly ReaderAnnotation[]; readonly authorName: string }) {
+interface AnnotationListProps {
+  readonly annotations: readonly StoredAnnotation[];
+  readonly needsRelocation: ReadonlySet<string>;
+  readonly authorNameOf: (authorId: string) => string;
+  readonly onRecolor: (id: string, color: string) => void;
+  readonly onRemove: (id: string) => void;
+}
+
+function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor, onRemove }: AnnotationListProps) {
   if (annotations.length === 0) {
     return <p className="panel-empty">在左邊的論文上選取文字，就會在這裡出現標註。</p>;
   }
   return (
     <ul className="annotation-list" data-testid="annotation-events">
       {annotations.map((annotation) => {
-        const view = describeAnnotation(annotation);
+        const view = describeAnnotation({ type: annotation.kind, pageLabel: String(annotation.page + 1), text: annotation.quote?.exact ?? "" });
+        const lost = needsRelocation.has(annotation.id);
         return (
-          <li key={annotation.id} data-testid="annotation-event" data-type={annotation.type} data-page={annotation.pageLabel}>
+          <li
+            key={annotation.id}
+            data-testid="annotation-event"
+            data-id={annotation.id}
+            data-type={annotation.kind}
+            data-page={String(annotation.page + 1)}
+            data-color={annotation.color}
+            data-relocate={lost ? "yes" : "no"}
+          >
             <AnnotationItem
               color={annotationColorFor(annotation.color)}
               reader="person"
-              author={annotation.authorName ?? authorName}
+              author={authorNameOf(annotation.authorId)}
               page={`${view.kind} · ${view.page}`}
               quote={view.quote}
               {...(annotation.comment === "" ? {} : { note: annotation.comment })}
+              {...(lost ? { status: <Tag tone="danger">需重新定位</Tag> } : {})}
             />
+            <div className="annotation-actions">
+              {annotationSwatches.map((swatch) => (
+                <button
+                  key={swatch.color}
+                  type="button"
+                  className="annotation-swatch"
+                  data-testid="annotation-color"
+                  data-color={swatch.color}
+                  aria-label={`改成${swatch.label}`}
+                  aria-pressed={swatch.color === annotation.color}
+                  style={{ backgroundColor: swatch.color }}
+                  onClick={() => {
+                    onRecolor(annotation.id, swatch.color);
+                  }}
+                />
+              ))}
+              <Button
+                variant="quiet"
+                size="sm"
+                data-testid="annotation-delete"
+                onClick={() => {
+                  onRemove(annotation.id);
+                }}
+              >
+                刪除
+              </Button>
+            </div>
           </li>
         );
       })}
@@ -53,25 +101,42 @@ function AnnotationList({ annotations, authorName }: { readonly annotations: rea
 
 export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps) {
   const [pdf, setPdf] = useState<OpenedPdf | null>(null);
-  const [annotations, setAnnotations] = useState<ReadonlyMap<string, ReaderAnnotation>>(new Map());
+  const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>([]);
+  const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
+  const [unsupported, setUnsupported] = useState<readonly UnsupportedAnnotation[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const reader = useRef<AnnotatedReader | null>(null);
+
+  const report = (reason: unknown) => {
+    setError(reason instanceof Error ? reason.message : String(reason));
+  };
 
   const choosePdf = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (file === undefined) {
       return;
     }
-    file
-      .arrayBuffer()
-      .then((buffer) => {
-        setAnnotations(new Map());
-        setError(null);
-        setPdf({ name: file.name, bytes: new Uint8Array(buffer), openedAt: event.timeStamp });
-        onOpened(file.name);
-      })
-      .catch((reason: unknown) => {
-        setError(String(reason));
-      });
+    const openedAt = event.timeStamp;
+    const open = async () => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const paper = await window.kowhai.reader.openPaper({ sha256: await sha256Hex(bytes), fileName: file.name });
+      reader.current = null;
+      setAnnotations(paper.annotations.map(toStored));
+      setNeedsRelocation(new Set());
+      setUnsupported([]);
+      setError(null);
+      setPdf({ name: file.name, bytes, openedAt, paper });
+      onOpened(file.name);
+    };
+    open().catch(report);
+  };
+
+  const authorNameOf = (authorId: string): string => {
+    if (pdf === null || authorId === pdf.paper.viewerId) {
+      return authorName;
+    }
+    return pdf.paper.members.find((member) => member.id === authorId)?.name ?? authorName;
   };
 
   const startReader = (event: SyntheticEvent<HTMLIFrameElement>) => {
@@ -79,26 +144,33 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
       return;
     }
     try {
-      openReader(event.currentTarget, {
+      reader.current = openAnnotatedReader(event.currentTarget, {
         pdf: pdf.bytes,
         authorName,
-        annotations: [],
-        onAnnotationsSaved: (saved) => {
-          setAnnotations((current) => new Map([...current, ...saved.map((each) => [each.id, each] as const)]));
+        authorNameOf,
+        stored: pdf.paper.annotations.map(toStored),
+        store: storeFor(window.kowhai.reader, pdf.paper.paperId),
+        onChange: setAnnotations,
+        onNeedsRelocation: setNeedsRelocation,
+        onUnsupported: (found) => {
+          setUnsupported((current) => [...current, ...found]);
         },
-        onAnnotationsDeleted: (ids) => {
-          setAnnotations((current) => new Map([...current].filter(([id]) => !ids.includes(id))));
-        },
-        onError: (reason) => {
-          setError(String(reason));
-        },
+        onError: report,
       });
     } catch (reason) {
-      setError(String(reason));
+      report(reason);
     }
   };
 
-  const list = [...annotations.values()];
+  const recolor = (id: string, color: string) => {
+    reader.current?.edit(id, { color }).catch(report);
+  };
+
+  const remove = (id: string) => {
+    reader.current?.remove(id).catch(report);
+  };
+
+  const list = inReadingOrder(annotations);
 
   return (
     <section className="screen reader-screen" hidden={hidden} aria-label="閱讀器" data-testid="reader-screen">
@@ -145,7 +217,12 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
               <span className="text-label">標註 · {list.length}</span>
             </div>
             <div className="panel-body">
-              <AnnotationList annotations={list} authorName={authorName} />
+              {unsupported.length === 0 ? null : (
+                <p className="panel-note" data-testid="annotation-unsupported" role="status">
+                  {unsupported.length} 個文字框、圖片或手繪標註還不能保存，已從論文上移除。
+                </p>
+              )}
+              <AnnotationList annotations={list} needsRelocation={needsRelocation} authorNameOf={authorNameOf} onRecolor={recolor} onRemove={remove} />
             </div>
           </aside>
         </div>
