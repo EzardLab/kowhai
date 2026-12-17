@@ -1,0 +1,110 @@
+.find-screen {
+  min-height: 0;
+}
+
+.find-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.find-muted {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.find-error {
+  margin: 0;
+  color: var(--danger-ink);
+}
+
+.find-topic {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 560px;
+}
+
+.find-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.find-form {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.find-report {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.find-report-line {
+  margin: 0;
+}
+
+.find-skipped {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: 13px;
+}
+
+.find-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+.find-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-6) var(--space-6);
+}
+
+.find-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.find-card > .k-capture {
+  flex: 1;
+}
+
+.find-title {
+  display: block;
+  font-weight: 600;
+}
+
+.find-citation {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.find-why {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  text-decoration: underline dashed var(--agent-line);
+  text-underline-offset: 4px;
+}
+
+.find-done {
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+.find-done > summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+}
+
+.find-done > .find-grid {
+  padding: var(--space-3) 0 0;
+}
