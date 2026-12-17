@@ -19,6 +19,7 @@ FAILED = {"failure", "timed_out", "startup_failure"}
 
 TS = re.compile(r"^\ufeff?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z ?")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+QUEUE_BRANCH = re.compile(r"^gh-readonly-queue/[^/]+/pr-(\d+)-[0-9a-f]+$")
 
 
 def gh(*args, data=None, raw=False):
@@ -83,6 +84,9 @@ def job_section(repo, job):
 
 
 def pull_numbers(repo, run):
+    if run["event"] == "merge_group":
+        match = QUEUE_BRANCH.match(run["head_branch"] or "")
+        return [int(match.group(1))] if match else []
     numbers = [p["number"] for p in run.get("pull_requests") or []]
     if numbers:
         return numbers
@@ -129,6 +133,11 @@ def main():
             f"[Run #{run['run_number']}, attempt {run['run_attempt']}]({run['html_url']}) · {len(bad)} of {len(jobs)} jobs failed",
             "",
         ]
+        if run["event"] == "merge_group":
+            lines += [
+                "This ran in the merge queue, on this pull request merged with the latest `main` and any pull requests ahead of it in the queue. GitHub took the pull request out of the queue. Fix the failure (or wait for the one ahead of it to be fixed), then add it to the queue again.",
+                "",
+            ]
         if not bad:
             lines.append("No job started. Open the run page for the reason GitHub gives.")
         for job in bad:
