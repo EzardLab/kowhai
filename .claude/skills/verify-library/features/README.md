@@ -19,3 +19,5 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |
 | Import papers | `import` | [import.md](import.md) |
+| Zotero folders (收藏集) | `zotero-folders` | [zotero-folders.md](zotero-folders.md) |
+| PDFs from a Zotero export with files | `zotero-pdfs` | [zotero-pdfs.md](zotero-pdfs.md) |
