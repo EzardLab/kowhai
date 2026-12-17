@@ -73,12 +73,10 @@ function CandidateCard(props: CandidateCardProps) {
           <>
             <span className="find-title" data-testid="find-candidate-title">{candidate.title}</span>
             {citation === "" ? null : <span className="find-muted find-citation">{citation}</span>}
-            {candidate.state === "rejected" ? null : (
-              <span className="find-why" data-testid="find-candidate-reason">
-                <Tag tone="agent">AI</Tag>
-                <span>{candidate.reason}</span>
-              </span>
-            )}
+            <span className="find-why" data-testid="find-candidate-reason">
+              <Tag tone="agent">AI</Tag>
+              <span>{candidate.reason}</span>
+            </span>
           </>
         }
         state={candidate.state === "verified" ? "confirmed" : candidate.state}

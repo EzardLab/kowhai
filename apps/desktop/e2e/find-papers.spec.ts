@@ -79,6 +79,9 @@ test("finds papers on a topic, then adds one to the library and rejects another"
   await again.window.getByTestId("find-done").locator("summary").click();
   await expect(again.window.locator('[data-testid="find-candidate"][data-state="verified"]')).toHaveCount(1);
   await expect(again.window.getByTestId("find-reject-reason-shown")).toHaveText("退回原因：跟主題無關");
+  const rejected = again.window.locator('[data-testid="find-candidate"][data-state="rejected"]');
+  await expect(rejected.getByTestId("find-candidate-reason")).toContainText("Trains a surrogate that runs fast enough for online use.");
+  await again.window.screenshot({ path: test.info().outputPath("find-papers-rejected.png") });
   await again.app.close();
 });
 

@@ -30,9 +30,18 @@ export interface VerifiedMark {
   readonly [verifiedByCore]: true;
 }
 
+export interface RejectedReview {
+  readonly state: "rejected";
+  readonly rejectedBy: string;
+  readonly rejectedAt: string;
+  readonly rejectionReason: string;
+}
+
 export type Review<S extends ReviewState> = S extends "verified"
   ? Extract<StoredReview, { state: "verified" }> & VerifiedMark
-  : Extract<StoredReview, { state: S }>;
+  : S extends "rejected"
+    ? RejectedReview
+    : Extract<StoredReview, { state: S }>;
 
 export type Claim<S extends ReviewState> = z.infer<typeof claimFieldsSchema> & Review<S>;
 export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
