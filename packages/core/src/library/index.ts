@@ -8,6 +8,15 @@ export { finishJob, getJob, listJobs, startJob } from "./jobs";
 export type { JobEnd, NewJob } from "./jobs";
 export { addMember, ensureMember, getMember, listMembers } from "./members";
 export type { KnownMember, NewMember } from "./members";
+export {
+  addToPaperCollection,
+  createPaperCollection,
+  getPaperCollection,
+  listPaperCollections,
+  removeFromPaperCollection,
+  removePaperCollection,
+  renamePaperCollection,
+} from "./paper-collections";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { restoreLibrary } from "./restore";

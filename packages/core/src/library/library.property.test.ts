@@ -5,12 +5,15 @@ import {
   addAnnotation,
   addMember,
   addPaper,
+  addToPaperCollection,
+  createPaperCollection,
   finishJob,
   listAnnotations,
   listClaims,
   listJobs,
   listMembers,
   listPaperCandidates,
+  listPaperCollections,
   listPapers,
   paperNote,
   proposeClaims,
@@ -18,7 +21,10 @@ import {
   rejectClaim,
   rejectPaperCandidate,
   removeAnnotation,
+  removeFromPaperCollection,
   removePaper,
+  removePaperCollection,
+  renamePaperCollection,
   replyToAnnotation,
   restoreLibrary,
   startJob,
@@ -44,6 +50,11 @@ const opKinds = [
   "find-papers",
   "verify-candidate",
   "reject-candidate",
+  "collection",
+  "rename-collection",
+  "remove-collection",
+  "collect",
+  "uncollect",
   "note",
   "sync",
 ] as const;
@@ -95,6 +106,7 @@ function run(libraries: readonly Library[], op: Op): void {
   const job = pick(listJobs(library), op.pick);
   const pendingClaim = pick(listClaims(library).filter((claim) => claim.state === "pending"), op.pick);
   const pendingCandidate = pick(listPaperCandidates(library).filter((candidate) => candidate.state === "pending"), op.pick);
+  const paperCollection = pick(listPaperCollections(library), op.other);
   const quote = { exact: op.text, prefix: "", suffix: "" };
   switch (op.kind) {
     case "member":
@@ -178,6 +190,31 @@ function run(libraries: readonly Library[], op: Op): void {
         rejectPaperCandidate(library, pendingCandidate, member, op.text);
       }
       return;
+    case "collection":
+      if (member !== undefined) {
+        createPaperCollection(library, member.id, op.text);
+      }
+      return;
+    case "rename-collection":
+      if (paperCollection !== undefined) {
+        renamePaperCollection(library, paperCollection.id, op.text);
+      }
+      return;
+    case "remove-collection":
+      if (paperCollection !== undefined) {
+        removePaperCollection(library, paperCollection.id);
+      }
+      return;
+    case "collect":
+      if (paperCollection !== undefined && paper !== undefined) {
+        addToPaperCollection(library, paperCollection.id, [paper.id]);
+      }
+      return;
+    case "uncollect":
+      if (paperCollection !== undefined && paper !== undefined) {
+        removeFromPaperCollection(library, paperCollection.id, [paper.id]);
+      }
+      return;
     case "note": {
       const note = paper === undefined ? undefined : paperNote(library, paper.id);
       if (note !== undefined) {
@@ -212,6 +249,7 @@ function snapshot(library: Library): unknown {
     jobs: listJobs(library),
     claims: listClaims(library),
     candidates: listPaperCandidates(library),
+    collections: listPaperCollections(library),
   };
 }
 
@@ -248,6 +286,7 @@ describe("library merge", () => {
           expect(listPapers(library)).toHaveLength(storedCount(library, "papers"));
           expect(listClaims(library)).toHaveLength(storedCount(library, "claims"));
           expect(listPaperCandidates(library)).toHaveLength(storedCount(library, "paperCandidates"));
+          expect(listPaperCollections(library)).toHaveLength(storedCount(library, "paperCollections"));
           expect(listJobs(library)).toHaveLength(storedCount(library, "jobs"));
           for (const claim of listClaims(library)) {
             if (claim.state === "verified") {
@@ -297,7 +336,7 @@ describe("library merge", () => {
           const restored = restoreLibrary(device, version);
           expect(restored.ok).toBe(true);
           expect(snapshot(device)).toEqual(saved);
-          for (const name of ["members", "papers", "annotations", "jobs", "claims", "paperCandidates"]) {
+          for (const name of ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections"]) {
             expect(device.doc.getMap(name).toJSON()).toEqual(version.doc.getMap(name).toJSON());
           }
           const again = restoreLibrary(device, version);
