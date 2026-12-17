@@ -10,6 +10,10 @@ const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
 const lineOnPageSix = "Quote this line from the sixth page.";
 const neverWritten = "Words this paper never had.";
 
+async function pdfBytes() {
+  return [...(await readFile(paperFile))];
+}
+
 async function waitFor(probe, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -39,8 +43,8 @@ async function openPaper(window) {
 
 async function storeLostHighlights(window, sha256) {
   return window.evaluate(
-    async ({ hash, line, missing }) => {
-      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf" });
+    async ({ hash, bytes, line, missing }) => {
+      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf", content: new Uint8Array(bytes) });
       await globalThis.kowhai.reader.addAnnotation({
         paperId: paper.paperId,
         draft: {
@@ -58,18 +62,18 @@ async function storeLostHighlights(window, sha256) {
       });
       return paper.paperId;
     },
-    { hash: sha256, line: lineOnPageSix, missing: neverWritten },
+    { hash: sha256, bytes: await pdfBytes(), line: lineOnPageSix, missing: neverWritten },
   );
 }
 
 async function storedRects(window, sha256) {
   return window.evaluate(
-    async ({ hash, line }) => {
-      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf" });
+    async ({ hash, bytes, line }) => {
+      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf", content: new Uint8Array(bytes) });
       const found = paper.annotations.find((annotation) => annotation.quote?.exact === line);
       return found === undefined ? null : { page: found.page, rects: found.rects };
     },
-    { hash: sha256, line: lineOnPageSix },
+    { hash: sha256, bytes: await pdfBytes(), line: lineOnPageSix },
   );
 }
 

@@ -27,10 +27,11 @@ function viewerOf(window: Page) {
 }
 
 async function storeLostHighlights(window: Page): Promise<void> {
-  const sha256 = createHash("sha256").update(readFileSync(paperFile())).digest("hex");
+  const content = readFileSync(paperFile());
+  const sha256 = createHash("sha256").update(content).digest("hex");
   await window.evaluate(
-    async ({ sha256: hash, line, missing }) => {
-      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf" });
+    async ({ sha256: hash, bytes, line, missing }) => {
+      const paper = await globalThis.kowhai.reader.openPaper({ sha256: hash, fileName: "eight-page-paper.pdf", content: new Uint8Array(bytes) });
       await globalThis.kowhai.reader.addAnnotation({
         paperId: paper.paperId,
         draft: {
@@ -47,7 +48,7 @@ async function storeLostHighlights(window: Page): Promise<void> {
         draft: { kind: "highlight", page: 0, rects: [[72, 700, 300, 712]], quote: { exact: missing, prefix: "", suffix: "" }, color: "#ff6666", comment: "" },
       });
     },
-    { sha256, line: lineOnPageSix, missing: neverWritten },
+    { sha256, bytes: [...content], line: lineOnPageSix, missing: neverWritten },
   );
 }
 
