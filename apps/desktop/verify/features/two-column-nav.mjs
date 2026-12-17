@@ -78,6 +78,14 @@ export async function twoColumnNavFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "nav-narrow-popover.png"));
     await window.getByTestId("library-screen").click({ position: { x: 400, y: 400 } });
     const outsideCloses = await gone(popover);
+    const detail = window.getByTestId("library-detail");
+    const detailHidden = (await detail.count()) === 0;
+    await window.locator('[data-paper-id="sample-rom-review"]').click();
+    const detailOver = (await shown(detail)) && (await detail.getAttribute("data-overlay")) === "true";
+    await window.mouse.move(300, 700);
+    shots.push(await evidence.screenshot(window, "nav-narrow-detail.png"));
+    await window.keyboard.press("Escape");
+    const detailEscaped = await gone(detail);
     await resize(app, 1280, 800);
     const wideAgain = await shown(column);
 
@@ -99,6 +107,9 @@ export async function twoColumnNavFeature({ evidence }) {
         { name: "a narrow window swaps the column for the 資料夾 button", pass: narrowHidesColumn, actual: narrowHidesColumn },
         { name: "the narrow window opens the folders over the list", pass: narrowPopover, actual: narrowPopover },
         { name: "clicking outside closes it", pass: outsideCloses, actual: outsideCloses },
+        { name: "a narrow window hides the paper panel until a paper is picked", pass: detailHidden, actual: detailHidden },
+        { name: "picking a paper opens its panel over the list", pass: detailOver, actual: detailOver },
+        { name: "Escape closes the paper panel", pass: detailEscaped, actual: detailEscaped },
         { name: "widening the window brings the column back", pass: wideAgain, actual: wideAgain },
       ],
       screenshots: shots,
