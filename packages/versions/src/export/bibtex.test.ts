@@ -1,0 +1,70 @@
+import type { Paper } from "@kowhai/core";
+import { describe, expect, it } from "vitest";
+import { bibtexEntry, bibtexType, escapeBibtex, toBibtex } from "./bibtex";
+import { citationKeys } from "./citation-keys";
+
+function paper(id: string, csl: Paper["csl"], extra: Partial<Paper> = {}): Paper {
+  return { id, csl, addedBy: "m", addedAt: `2026-12-13T00:00:0${id.slice(-1)}Z`, ...extra };
+}
+
+describe("BibTeX", () => {
+  it("writes a journal article with its authors, year, journal, pages and DOI", () => {
+    const entry = bibtexEntry(
+      paper("p1", {
+        type: "article-journal",
+        title: "Digital twins & reactor cores",
+        author: [{ family: "Shih", given: "Ezard" }, { literal: "OECD Nuclear Energy Agency" }],
+        issued: { "date-parts": [[2024, 5]] },
+        "container-title": "Annals of Nuclear Energy",
+        volume: "198",
+        issue: 3,
+        page: "110000-110012",
+      }, { doi: "10.1016/j.anucene.2024.110000" }),
+      "shih2024digital",
+    );
+    expect(entry).toBe(
+      [
+        "@article{shih2024digital,",
+        "  title = {Digital twins \\& reactor cores},",
+        "  author = {Shih, Ezard and {OECD Nuclear Energy Agency}},",
+        "  journal = {Annals of Nuclear Energy},",
+        "  year = {2024},",
+        "  volume = {198},",
+        "  number = {3},",
+        "  pages = {110000--110012},",
+        "  doi = {10.1016/j.anucene.2024.110000}",
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("adds the arXiv id as an eprint", () => {
+    const entry = bibtexEntry(paper("p2", { type: "article", title: "Attention", author: [{ family: "Vaswani", given: "Ashish" }] }, { arxivId: "1706.03762" }), "k");
+    expect(entry).toContain("@misc{k,");
+    expect(entry).toContain("eprint = {1706.03762}");
+    expect(entry).toContain("archiveprefix = {arXiv}");
+  });
+
+  it("maps CSL types to BibTeX types and falls back to misc", () => {
+    expect(bibtexType("paper-conference")).toBe("inproceedings");
+    expect(bibtexType("chapter")).toBe("incollection");
+    expect(bibtexType("thesis")).toBe("phdthesis");
+    expect(bibtexType("something-new")).toBe("misc");
+  });
+
+  it("escapes every special character and keeps braces balanced", () => {
+    expect(escapeBibtex("50% of {x}_1 & $y# ~ ^ \\")).toBe("50\\% of \\{x\\}\\_1 \\& \\$y\\# \\~{} \\^{} \\textbackslash{}");
+  });
+
+  it("gives every paper a different citation key, also when author, year and word repeat", () => {
+    const papers = [
+      paper("p1", { type: "article", title: "The reactor", author: [{ family: "Müller" }], issued: { "date-parts": [[2020]] } }),
+      paper("p2", { type: "article", title: "A reactor study", author: [{ family: "Muller" }], issued: { "date-parts": [[2020]] } }),
+      paper("p3", { type: "article", title: "反應爐" }),
+    ];
+    const keys = citationKeys(papers);
+    expect([...keys.values()]).toEqual(["muller2020reactora", "muller2020reactorb", "paper"]);
+    expect(toBibtex(papers, keys).match(/^@/gm)).toHaveLength(3);
+  });
+});

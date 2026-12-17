@@ -33,6 +33,29 @@ The library is a Yjs document. Each device keeps one file in Google Drive, `devi
 - In the app, `LibraryHost` (`apps/desktop/src/main/library-host.ts`) runs one scheduler for the current store, so signing in, signing out or changing the test folder starts it again. Main pushes a sync overview to windows on `sync:changed` (`window.kowhai.sync.onChanged`): the status, whether automatic sync is on, the last successful sync and the next planned one, and failures in a row. Automatic sync is on unless the person turns it off; the choice is kept in the `auto-sync` file in the app's data folder and changed through `window.kowhai.sync.setAutoSync`. With it off, sync runs only on "Sync now". Waking the computer from sleep counts as the network coming back.
 - For tests only, `KOWHAI_SYNC_INTERVAL_MS` shortens the 60 second interval when `KOWHAI_SYNC_FOLDER` is set; the Drive build ignores it.
 
+## Paper files (phase 1 #7)
+
+PDFs move separately from the library document, named by the sha256 of their bytes. A paper already records `sha256` in core; that hash is the file's name everywhere.
+
+| Part | Where |
+|---|---|
+| Local copies (`LocalPaperFiles`): `<sha256>.pdf` in one folder, written once through a temporary file | `packages/sync/src/local-paper-files.ts` |
+| Remote interface (`RemotePaperFiles`: list, read, create) | `packages/sync/src/paper-files.ts` |
+| Drive: `GoogleDriveStore.listPaperFiles`, `readPaperFile`, `createPaperFile` | `packages/sync/src/google-drive-store.ts` |
+| Engine (`PaperFileSync`, `paperFileHashes(library)`) | `packages/sync/src/paper-file-sync.ts` |
+
+- **The hash is the name and the check.** A file's bytes must hash to its name before it is uploaded and after it is downloaded. A Drive copy that does not match is never saved and is not downloaded again until its Drive version changes; a local copy that does not match (changed by another program) is not uploaded. Both are reported as `damaged`.
+- **Only the files the library asks for.** Each sync takes the hashes of the papers in the library. A file this computer has and Drive does not is uploaded; a file Drive has and this computer does not is downloaded; a file on neither is reported as `missing`. A file whose paper was removed stays where it is and is not uploaded. Nothing is ever deleted, locally or in Drive.
+- **Its own Drive key.** Paper files carry `appProperties` `kowhaiPaperFile = <libraryId>` and `kowhaiSha256 = <hash>`, not `kowhaiLibrary`, so the device file list stays one short request and `LibrarySync` never sees a PDF. They go in the same `Kowhai` folder, as `<sha256>.pdf` with type `application/pdf`.
+- **Resumable upload.** Drive's multipart upload stops at 5 MB and papers are often bigger, so a paper file is uploaded in two requests: one with the metadata that returns an upload address, then one `PUT` with the bytes. The upload address must be on the Drive API's own site.
+- **Requests.** Nothing to do: 0 requests when no paper has a file, otherwise 1 list. Each upload adds 2, each download 1. A file this computer uploaded is not uploaded again while Drive still lists it late. Two computers uploading the same new file at once leave two identical copies; either one serves.
+- **Errors are values,** as in `LibrarySync`: a failed request ends the sync with `ok: false`, the status and whether a retry helps; files already uploaded or downloaded in that sync stay done. Overlapping syncs run one after another.
+- `LocalPaperFiles` also implements `RemotePaperFiles`, so a shared test folder (`KOWHAI_SYNC_FOLDER`) can stand in for Drive the same way `LocalFolderStore` does.
+
+Not yet: wiring into `LibraryHost` and the scheduler, where the app keeps its copies (planned: `papers/` in the user data folder) and how the reader and import hand their PDFs to it. That is Electron main, so it comes as its own pull request for Ezard's review. Real Drive is untested: that `drive.file` lets the other computer read the PDFs, and the resumable upload against Google itself.
+
+Tested (`paper-file-sync.test.ts`, fake Drive): upload on one computer and download on the other with request counts; a 6 MB file with bytes that look like a multipart boundary; a missing file; a damaged Drive copy (not saved, not downloaded twice); a damaged local copy (not uploaded); a failed `PUT` retried on the next sync; Drive listing the new file two lists late (one copy); overlapping syncs; a removed paper; paper files kept out of the device file list; two libraries kept apart; an upload address on another site refused; a shared folder instead of Drive. Removing the late-listing guard or the download hash check on purpose fails a test.
+
 ## Drive requests per sync
 
 Measured against the fake Drive, which answers the same REST routes Drive does:
