@@ -16,7 +16,7 @@ Each rule is enforced by a check, not by asking. When a review correction become
 | `useEffect` only in `apps/desktop/src/renderer/hooks/` | Effects hide data flow | ESLint `no-restricted-syntax` |
 | No comments; a TODO must name an issue: `// TODO(#123): ...` | Comments go stale | ESLint `kowhai/no-comments`; inline `eslint-disable` is turned off |
 | No circular imports; every import resolves | Clear dependency order | dependency-cruiser `no-circular`, `not-to-unresolvable` |
-| Every pull request passes typecheck, lint, boundaries, unit, property and Electron tests on macOS, Windows and Linux | Catch errors before merge | `.github/workflows/ci.yml` |
+| Every pull request passes typecheck, lint, boundaries, unit, property and Electron tests on Linux, and on macOS, Windows and Linux in the merge queue before it lands (decision 0017) | Catch errors before merge | `.github/workflows/ci.yml` |
 | Outside contributors sign the CLA before their pull request is merged | Keeps the right to relicense Kowhai later (decision 0004) | `.github/workflows/cla.yml` (CLA Assistant Lite) |
 | A pull request merges only after CI passed on it combined with the latest `main` | CI must test what will land, not an older `main` | ruleset `branch protection`: with a merge queue, the queue runs `.github/workflows/ci.yml` (`merge_group`) before merging; without one, branches must be up to date and `.github/workflows/update-prs.yml` merges `main` into open pull requests and re-runs CI (decision 0016) |
 | Text colours keep 4.5:1 and control borders, focus rings and the agent's dashed border keep 3:1 on the surfaces they are meant for, in light and dark | Readable in both themes | `apps/desktop/src/renderer/design/tokens.test.ts` |
