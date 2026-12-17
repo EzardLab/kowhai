@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
 import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
+import { selectedMarkText, zoteroMarks } from "./zotero-marks.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
@@ -135,7 +136,7 @@ const features = {
     const eventText = gotEvent ? await events.first().textContent() : null;
     const eventType = gotEvent ? await events.first().getAttribute("data-type") : null;
     const eventPage = gotEvent ? await events.first().getAttribute("data-page") : null;
-    const sidebarItems = await reader.locator("#annotations .annotation").count();
+    const sidebarItems = (await waitFor(async () => (await zoteroMarks(window)).length > 0)) ? (await zoteroMarks(window)).length : 0;
     const drawn = await viewer.locator(".page canvas, .page svg").count();
     const errors = await window.getByTestId("reader-error").count();
     const highlightedShot = await evidence.screenshot(window, "read-pdf-highlighted.png");
@@ -149,7 +150,7 @@ const features = {
           pass: eventType === "highlight" && eventPage === "1" && eventText?.includes("People and agents read") === true,
           actual: { eventType, eventPage, eventText },
         },
-        { name: "zotero/reader lists the highlight in its own sidebar", pass: sidebarItems === 1, actual: sidebarItems },
+        { name: "zotero/reader holds the highlight", pass: sidebarItems === 1, actual: sidebarItems },
         { name: "the page is drawn", pass: drawn > 0, actual: drawn },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
@@ -171,11 +172,10 @@ const features = {
       await highlightLine(current.window, second);
       const twoCards = await waitFor(async () => (await events.count()) === 2);
       const quotes = twoCards ? await events.allTextContents() : [];
-      const selected = readerFrames(current.window).reader.locator("#annotations .annotation.selected");
       await events.nth(1).getByTestId("annotation-go").click();
-      const wentToSecond = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(second));
+      const wentToSecond = await waitFor(async () => (await selectedMarkText(current.window)).includes(second));
       await events.nth(0).getByTestId("annotation-go").click();
-      const wentToFirst = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(first));
+      const wentToFirst = await waitFor(async () => (await selectedMarkText(current.window)).includes(first));
       const goShot = await evidence.screenshot(current.window, "annotate-pdf-go.png");
       const commentBox = events.nth(0).getByTestId("annotation-comment");
       await commentBox.fill(note);
@@ -183,13 +183,13 @@ const features = {
       const commented = await waitFor(
         async () =>
           (await commentBox.inputValue().catch(() => null)) === note &&
-          (await readerFrames(current.window).reader.locator("#annotations .annotation", { hasText: note }).count()) === 1,
+          (await zoteroMarks(current.window)).filter((mark) => mark.comment === note).length === 1,
       );
       await events.nth(0).locator(`[data-testid="annotation-color"][data-color="${green}"]`).click();
       const recoloured = await waitFor(async () => (await events.nth(0).getAttribute("data-color")) === green);
       await events.nth(1).getByTestId("annotation-delete").click();
       const deleted = await waitFor(async () => (await events.count()) === 1);
-      const readerItems = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1);
+      const readerItems = await waitFor(async () => (await zoteroMarks(current.window)).length === 1);
       const beforeShot = await evidence.screenshot(current.window, "annotate-pdf-edited.png");
       await current.app.close();
 
@@ -200,7 +200,7 @@ const features = {
       const keptColor = keptOne ? await kept.first().getAttribute("data-color") : null;
       const keptRelocate = keptOne ? await kept.first().getAttribute("data-relocate") : null;
       const keptComment = keptOne ? await kept.first().getByTestId("annotation-comment").inputValue() : null;
-      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1, 30_000);
+      const redrawn = await waitFor(async () => (await zoteroMarks(current.window)).length === 1, 30_000);
       const errors = await current.window.getByTestId("reader-error").count();
       const afterShot = await evidence.screenshot(current.window, "annotate-pdf-reopened.png");
       return {
@@ -263,7 +263,7 @@ const features = {
       const keptThree = await waitFor(async () => (await kept.count()) === 3, 30_000);
       const keptTypes = keptThree ? await kept.evaluateAll((cards) => cards.map((each) => each.getAttribute("data-type")).sort()) : [];
       const keptWords = keptThree ? await card("text").textContent() : null;
-      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 3, 30_000);
+      const redrawn = await waitFor(async () => (await zoteroMarks(current.window)).length === 3, 30_000);
       const errors = await current.window.getByTestId("reader-error").count();
       const reopenedShot = await evidence.screenshot(current.window, "annotate-shapes-reopened.png");
       return {

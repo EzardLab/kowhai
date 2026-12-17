@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { selectedMarkText } from "../zotero-marks.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
@@ -75,18 +76,6 @@ async function storedRects(window, sha256) {
     },
     { hash: sha256, bytes: await pdfBytes(), line: lineOnPageSix },
   );
-}
-
-async function selectedMarkText(window) {
-  const frame = window.frames().find((each) => each.url().includes("reader.html") && !each.isDetached());
-  if (frame === undefined) {
-    return "";
-  }
-  return frame.evaluate(`(() => {
-    const state = globalThis._reader?._state;
-    if (!state) return "";
-    return state.annotations.filter((mark) => state.selectedAnnotationIDs.includes(mark.id)).map((mark) => mark.text ?? "").join("\\n");
-  })()`);
 }
 
 function lineBox(window, pageIndex, text) {
