@@ -185,6 +185,23 @@ describe("collection suggestions", () => {
     expect(listPaperCollections(library)).toEqual([]);
   });
 
+  it("only a member of the library can verify or reject, so an agent cannot review its own suggestion", () => {
+    const { library, ezard, first, reactors, jobId } = seeded();
+    const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, target: { kind: "existing", collectionId: reactors }, reason: "r" }])).proposed, 0);
+    const stranger: Member = { ...ezard, id: "agent-1", name: "Claude" };
+    expectNoWrite(library, () => { expect(verifyCollectionSuggestion(library, pending, stranger)).toMatchObject({ ok: false, error: "member-not-found" }); });
+    expectNoWrite(library, () => { expect(rejectCollectionSuggestion(library, pending, stranger, "no")).toMatchObject({ ok: false, error: "member-not-found" }); });
+    expect(getCollectionSuggestion(library, pending.id)?.state).toBe("pending");
+  });
+
+  it("refuses to verify a new folder whose parent folder has gone since, and writes nothing", () => {
+    const { library, ezard, first, reactors, jobId } = seeded();
+    const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, target: { kind: "new", name: "SMR", parentId: reactors }, reason: "r" }])).proposed, 0);
+    value(removePaperCollection(library, reactors));
+    expectNoWrite(library, () => { expect(verifyCollectionSuggestion(library, pending, ezard)).toMatchObject({ ok: false, error: "collection-not-found" }); });
+    expect(listPaperCollections(library)).toEqual([]);
+  });
+
   it("rejecting keeps the agent's reason, adds the reviewer's, and leaves the folders alone", () => {
     const { library, ezard, first, reactors, jobId } = seeded();
     const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, target: { kind: "existing", collectionId: reactors }, reason: "About SMR" }])).proposed, 0);
