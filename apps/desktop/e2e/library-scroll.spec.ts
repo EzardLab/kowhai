@@ -48,7 +48,9 @@ test("scrolls a library of 320 papers down to the last one with the mouse wheel"
   }
   expect(await lastBottom()).toBeLessThanOrEqual(await listBottom());
   await expect(last).toBeVisible();
-  expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const firstBox = await rows.locator(":scope > *").first().boundingBox();
+  const listBox = await list.boundingBox();
+  expect(firstBox?.y ?? 0).toBeLessThan(listBox?.y ?? 0);
   await window.screenshot({ path: test.info().outputPath("library-scroll.png") });
 
   await app.close();
