@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locationFor, pageIndexFromViewState, parseViewState, viewStateHandler, type ReaderViewState } from "./view-state";
+import { locationFor, pageIndexFromViewState, parseRememberedViews, parseViewState, viewStateHandler, type ReaderViewState } from "./view-state";
 
 describe("pageIndexFromViewState", () => {
   it("reads the page index zotero/reader reports for a PDF view", () => {
@@ -73,5 +73,17 @@ describe("viewStateHandler", () => {
     handle({ pageIndex: 2, scale: "huge" }, true);
     expect(pages).toEqual([2]);
     expect(views).toEqual([]);
+  });
+});
+
+describe("parseRememberedViews", () => {
+  it("reads saved [paper id, view] pairs and skips the ones it cannot read", () => {
+    const text = JSON.stringify([["paper-a", { pageIndex: -1 }], ["paper-b", { pageIndex: 2, scale: 90 }], ["paper-c"], 5]);
+    expect(parseRememberedViews(text)).toEqual([["paper-b", { pageIndex: 2, scale: 90 }]]);
+  });
+
+  it("gives nothing back for text that is not a saved list", () => {
+    expect(parseRememberedViews("{not json")).toEqual([]);
+    expect(parseRememberedViews(JSON.stringify({ "paper-a": { pageIndex: 1 } }))).toEqual([]);
   });
 });

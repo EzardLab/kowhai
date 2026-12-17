@@ -29,5 +29,5 @@ export {
 export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
 export { annotationsNeedingRelocation } from "./relocate";
 export type { ReaderLocation } from "./boundaries/reader-window";
-export { locationFor, pageIndexFromViewState, parseViewState, viewStateHandler, type ReaderViewState, type ViewStateListeners } from "./view-state";
+export { locationFor, pageIndexFromViewState, parseRememberedViews, parseViewState, viewStateHandler, type ReaderViewState, type ViewStateListeners } from "./view-state";
 export { createAnnotationSession, type AnnotationSession, type AnnotationSessionOptions, type AnnotationStore, type UnsupportedAnnotation } from "./session";

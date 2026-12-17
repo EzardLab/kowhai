@@ -1,3 +1,4 @@
+import { parseJson } from "@kowhai/core";
 import { z } from "zod";
 import type { ReaderLocation } from "./boundaries/reader-window";
 
@@ -28,6 +29,20 @@ export function parseViewState(value: unknown): ReaderViewState | undefined {
     ...(scrollMode === undefined ? {} : { scrollMode }),
     ...(spreadMode === undefined ? {} : { spreadMode }),
   };
+}
+
+const rememberedEntry = z.tuple([z.string(), z.unknown()]);
+
+export function parseRememberedViews(text: string): readonly (readonly [string, ReaderViewState])[] {
+  const parsed = parseJson(z.array(z.unknown()), text);
+  if (!parsed.ok) {
+    return [];
+  }
+  return parsed.value.flatMap((entry) => {
+    const pair = rememberedEntry.safeParse(entry);
+    const state = pair.success ? parseViewState(pair.data[1]) : undefined;
+    return pair.success && state !== undefined ? [[pair.data[0], state] as const] : [];
+  });
 }
 
 export function pageIndexFromViewState(state: unknown): number | undefined {
