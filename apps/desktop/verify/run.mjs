@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -5,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
+import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 
@@ -601,6 +603,28 @@ async function waitFor(probe, timeoutMs = 15_000) {
   return false;
 }
 
+async function ensureFreshBuild({ allowBuild }) {
+  const build = await buildState({ inputs: buildInputs(appDir, repoRoot), outputs: buildOutputs(appDir), root: repoRoot });
+  if (build.state === "fresh") {
+    return;
+  }
+  const reason = build.state === "missing"
+    ? `No build found (${build.missing}).`
+    : `The build in apps/desktop/out is older than ${build.newer.length} source file(s), first ${build.newer.slice(0, 3).join(", ")}.`;
+  if (!allowBuild) {
+    throw new Error(`${reason} Run \`pnpm build\` first, or drop --no-build.`);
+  }
+  console.log(`${reason} Building the app first.`);
+  const result = spawnSync("pnpm", ["run", "build"], { cwd: appDir, stdio: "inherit", shell: process.platform === "win32" });
+  if (result.status !== 0) {
+    throw new Error(`pnpm build failed with exit code ${String(result.status)}.`);
+  }
+  const after = await buildState({ inputs: buildInputs(appDir, repoRoot), outputs: buildOutputs(appDir), root: repoRoot });
+  if (after.state !== "fresh") {
+    throw new Error(`The build is still not fresh after pnpm build: ${JSON.stringify(after)}`);
+  }
+}
+
 async function exists(path) {
   try {
     await stat(path);
@@ -620,6 +644,7 @@ async function main() {
       feature: { type: "string", multiple: true },
       out: { type: "string" },
       doctor: { type: "boolean", default: false },
+      "no-build": { type: "boolean", default: false },
     },
   });
   const selected = values.feature ?? Object.keys(features);
@@ -628,10 +653,7 @@ async function main() {
     throw new Error(`Unknown feature: ${unknown.join(", ")}. Known: ${Object.keys(features).join(", ")}`);
   }
 
-  const mainEntry = join(appDir, "out/main/index.js");
-  if (!(await exists(mainEntry))) {
-    throw new Error("No build found at apps/desktop/out. Run `pnpm build` first.");
-  }
+  await ensureFreshBuild({ allowBuild: !values["no-build"] });
   if (process.platform === "linux" && !process.env["DISPLAY"] && !process.env["WAYLAND_DISPLAY"]) {
     throw new Error("No display on Linux. Run under `xvfb-run -a`.");
   }
