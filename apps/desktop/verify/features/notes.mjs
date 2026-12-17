@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const quoteText = "the twin tracks the core power distribution within 1.5 percent";
@@ -27,6 +28,7 @@ async function launch(userDataDir, syncFolder, withSample) {
   }
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   return { app, window };
 }

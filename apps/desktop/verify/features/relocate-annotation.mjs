@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
 import { selectedMarkText } from "../zotero-marks.mjs";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
@@ -32,6 +33,7 @@ async function launch(userDataDir) {
   delete env["KOWHAI_SYNC_FOLDER"];
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   await window.getByTestId("nav-reader").click();
   return { app, window };

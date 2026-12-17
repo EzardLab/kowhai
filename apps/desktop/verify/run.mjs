@@ -18,6 +18,7 @@ import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
 import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
 import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
+import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -384,6 +385,7 @@ const features = {
         env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_EXPORT_FOLDER: exportParent },
       });
       const window = await opened.firstWindow();
+      await wideWindow(opened, window);
       const syncNow = async () => {
         await window.getByTestId("nav-sync").click();
         await window.getByTestId("sync-now").click();
@@ -671,6 +673,7 @@ async function loadSeed() {
 async function launchReader(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
   await readerFrames(window).viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
@@ -736,6 +739,7 @@ async function launchProfile(userDataDir, syncFolder) {
     env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_SYNC_INTERVAL_MS: "1000" },
   });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-sync").click();
   await window.getByTestId("test-note").waitFor({ state: "visible", timeout: 15_000 });
   await waitFor(() => window.getByTestId("test-note").isEnabled());
@@ -845,6 +849,7 @@ async function main() {
   try {
     app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
     const window = await app.firstWindow();
+    await wideWindow(app, window);
     report.doctor = {
       pid: app.process().pid,
       electron: await app.evaluate(() => process.versions.electron),

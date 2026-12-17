@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/sample-paper.pdf");
@@ -25,6 +26,7 @@ async function launch(userDataDir, syncFolder) {
   delete env["KOWHAI_SAMPLE_LIBRARY"];
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   return { app, window };
 }
