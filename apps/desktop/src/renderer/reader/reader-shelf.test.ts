@@ -3,7 +3,7 @@ import type { LibraryPaper } from "../library/papers";
 import { shelfPapers, shelfSize } from "./reader-shelf";
 
 function paper(index: number): LibraryPaper {
-  return { id: `paper-${index}`, title: `Paper ${index}`, authors: "作者不明", tags: [], personCount: 0, agentCount: 0, pendingCount: 0 };
+  return { id: `paper-${index}`, title: `Paper ${index}`, authors: "作者不明", hasPdf: true, tags: [], personCount: 0, agentCount: 0, pendingCount: 0 };
 }
 
 describe("shelfPapers", () => {

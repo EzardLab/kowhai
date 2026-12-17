@@ -109,6 +109,17 @@ export async function zoteroPdfsFeature({ evidence }) {
     const againText = await summary.textContent();
     const storedAfterAgain = storedPdfs(dirA);
 
+    await showAllPapers(current.window);
+    const marks = current.window.getByTestId("library-row-pdf");
+    await waitFor(async () => (await marks.count()) === 320);
+    const pdfMarks = await marks.evaluateAll((cells) => cells.filter((cell) => cell.getAttribute("data-pdf") === "true" && cell.textContent === "PDF").length);
+    const referenceMarks = await marks.evaluateAll((cells) => cells.filter((cell) => cell.getAttribute("data-pdf") === "false" && cell.textContent === "僅書目").length);
+    const librarySummary = await current.window.getByTestId("library-summary").textContent();
+    await current.window.getByTestId("library-sort-pdf").click();
+    await current.window.getByTestId("library-sort-pdf").click();
+    const referencesFirst = await waitFor(async () => (await marks.evaluateAll((cells) => cells.slice(0, 4).map((cell) => cell.getAttribute("data-pdf")).join())) === "false,false,false,true");
+    shots.push(await evidence.screenshot(current.window, "zotero-pdfs-marks.png"));
+
     const opensOnA = await readPaper(current.window, paperTitle(1));
     shots.push(await evidence.screenshot(current.window, "zotero-pdfs-reader.png"));
     const fallbackOpens = await readPaper(current.window, paperTitle(50), "Supplement 50");
@@ -131,6 +142,11 @@ export async function zoteroPdfsFeature({ evidence }) {
         },
         { name: "317 PDFs are kept under papers/ by their sha256", pass: storedOnA === 317, actual: storedOnA },
         { name: "importing the same export again adds no paper and no PDF", pass: again && !(againText ?? "").includes("帶進") && storedAfterAgain === 317, actual: { againText, storedAfterAgain } },
+        {
+          name: "the library marks 317 papers PDF and 3 僅書目, and sorts by it",
+          pass: pdfMarks === 317 && referenceMarks === 3 && librarySummary === "320 篇，317 篇有 PDF" && referencesFirst,
+          actual: { pdfMarks, referenceMarks, librarySummary, referencesFirst },
+        },
         { name: "開始閱讀 opens an imported paper's PDF", pass: opensOnA, actual: opensOnA },
         { name: "a paper whose first PDF is missing gets its second one", pass: fallbackOpens, actual: fallbackOpens },
         { name: "after a sync, the other computer has all 317 PDFs and opens one", pass: syncedA && syncedB && arrivedOnB && opensOnB, actual: { syncedA, syncedB, arrivedOnB, opensOnB } },

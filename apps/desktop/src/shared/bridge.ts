@@ -72,6 +72,7 @@ export interface PaperCsl {
 export interface LibraryPaperRecord {
   readonly id: string;
   readonly csl: PaperCsl;
+  readonly hasPdf: boolean;
   readonly doi?: string | undefined;
   readonly arxivId?: string | undefined;
 }
@@ -260,6 +261,7 @@ function isPaperRecord(value: unknown): value is LibraryPaperRecord {
     isObject(csl) &&
     hasString(csl, "type") &&
     hasString(csl, "title") &&
+    typeof Reflect.get(value, "hasPdf") === "boolean" &&
     hasOptionalString(value, "doi") &&
     hasOptionalString(value, "arxivId")
   );
