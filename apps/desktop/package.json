@@ -9,13 +9,17 @@
     "build": "electron-vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/renderer/tsconfig.json",
     "e2e": "playwright test",
-    "verify": "node verify/run.mjs"
+    "verify": "node verify/run.mjs",
+    "package": "electron-vite build && node scripts/stage-app.mjs && electron-builder --publish never",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "dependencies": {
     "@kowhai/agent-runner": "workspace:*",
     "@kowhai/core": "workspace:*",
+    "@kowhai/importer": "workspace:*",
     "@kowhai/reader-bridge": "workspace:*",
     "@kowhai/sync": "workspace:*",
+    "@kowhai/versions": "workspace:*",
     "@tiptap/core": "3.35.2",
     "@tiptap/extension-collaboration": "3.35.2",
     "@tiptap/pm": "3.35.2",
@@ -34,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "vite": "^8.4.2"
   }

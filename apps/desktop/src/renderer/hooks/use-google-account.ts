@@ -38,7 +38,7 @@ export function useGoogleAccount(): GoogleAccount {
   }, []);
 
   const signIn = useCallback(async () => {
-    setAccount({ state: "signing-in", message: "Finish signing in in your browser." });
+    setAccount((current) => ({ state: "signing-in", message: "Finish signing in in your browser.", email: current?.email ?? "" }));
     await run(() => window.kowhai.google.signIn());
   }, [run]);
 

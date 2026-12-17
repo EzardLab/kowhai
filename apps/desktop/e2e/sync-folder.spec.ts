@@ -109,6 +109,7 @@ test("turning automatic sync off stops background syncs and is kept after a rest
   await expect(again.window.getByTestId("auto-sync")).not.toBeChecked();
   const b = await launch(mkdtempSync(join(tmpdir(), "kowhai-e2e-manual-b-")), shared, quick);
   await typeNote(b.window, "typed on B");
+  await b.window.evaluate(() => globalThis.kowhai.library.syncNow());
   await expect.poll(() => readdirSync(shared).length).toBeGreaterThanOrEqual(2);
   await again.window.waitForTimeout(2_500);
   await expect(again.window.getByTestId("test-note")).toHaveValue("");

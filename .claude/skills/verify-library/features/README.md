@@ -12,3 +12,6 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Notes on a paper | `notes` | [notes.md](notes.md) |
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
+| Versions and export | `versions` | [versions.md](versions.md) |
+| Review agent claims | `review` | [review.md](review.md) |
+| Import papers | `import` | [import.md](import.md) |
