@@ -1,6 +1,6 @@
 # Read a PDF and highlight it
 
-The reader screen (閱讀器 in the side bar). The user picks a PDF with "開啟 PDF". It opens in zotero/reader (toolbar, annotation sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows as an annotation card in the "標註" panel on the right.
+The reader screen (閱讀器 in the icon rail). The user picks a PDF with "開啟 PDF". It opens in zotero/reader (toolbar, annotation sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows as an annotation card in the "標註" panel on the right.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The reader screen (閱讀器 in the side bar). The user picks a PDF with "開啟
 
 ## How to get to it (user POV)
 
-Start Kowhai, click 閱讀器 in the side bar (or "開啟 PDF" on the library screen), click "選擇 PDF", pick a PDF. Click the highlight tool in the reader's toolbar (the boxed A), then drag across a line of text.
+Start Kowhai, click 閱讀器 in the icon rail (or "開啟 PDF" on the library screen), click "選擇 PDF", pick a PDF. Click the highlight tool in the reader's toolbar (the boxed A), then drag across a line of text.
 
 ## Driving it with Playwright Electron
 

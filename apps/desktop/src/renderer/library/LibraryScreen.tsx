@@ -25,6 +25,7 @@ function saveSort(sort: PaperSort): void {
 export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
   readonly collectionName?: string;
+  readonly emptyText?: string;
   readonly loadError?: string | null;
   readonly onOpenReader: () => void;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
@@ -75,7 +76,7 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | un
   );
 }
 
-export function LibraryScreen({ papers, collectionName, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState(savedSort);
@@ -123,7 +124,7 @@ export function LibraryScreen({ papers, collectionName, loadError = null, onOpen
         </div>
         {papers.length === 0 && collectionName !== undefined ? (
           <p className="library-no-match" data-testid="collection-empty">
-            這個資料夾裡還沒有論文。到「全部論文」把論文拖進左邊的資料夾，或在論文上按右鍵加入。
+            {emptyText ?? "這個資料夾裡還沒有論文。到「全部論文」把論文拖進左邊的資料夾，或在論文上按右鍵加入。"}
           </p>
         ) : papers.length === 0 ? (
           <div className="library-empty">

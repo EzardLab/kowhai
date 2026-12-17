@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { showAllPapers } from "./library-nav.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const repoRoot = resolve(appDir, "../..");
@@ -88,7 +89,7 @@ export async function findPapersFeature({ evidence }) {
     await waitFor(async () => (await count(window)) === "1 篇等你確認");
     const afterReview = await count(window);
     shots.push(await evidence.screenshot(window, "find-papers-reviewed.png"));
-    await window.getByTestId("nav-library").click();
+    await showAllPapers(window);
     const inLibrary = await waitFor(async () => ((await window.getByTestId("library-rows").textContent()) ?? "").includes(twinTitle));
     await app.close();
     app = undefined;

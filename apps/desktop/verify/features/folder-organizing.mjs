@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { openLibrary, showAllPapers } from "./library-nav.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const exportFile = resolve(appDir, "../../packages/importer/test/fixtures/zotero/library.json");
@@ -31,7 +32,7 @@ async function syncNow(window) {
   await window.getByTestId("nav-sync").click();
   await window.getByTestId("sync-now").click();
   const synced = await waitFor(async () => (await window.getByTestId("sync-status").getAttribute("data-state")) === "ok");
-  await window.getByTestId("nav-library").click();
+  await openLibrary(window);
   return synced;
 }
 
@@ -67,7 +68,7 @@ export async function folderOrganizingFeature({ evidence }) {
     await one.window.getByTestId("nav-import").click();
     await one.window.getByTestId("import-file").setInputFiles(exportFile);
     await one.window.getByTestId("import-summary").filter({ hasText: "新增 20 篇" }).waitFor({ timeout: 15_000 });
-    await one.window.getByTestId("nav-library").click();
+    await openLibrary(one.window);
 
     const made = (await newFolder(one.window, "Reading list")) && (await newFolder(one.window, "This week", "Reading list"));
     await paper(one.window, "Deep learning").dragTo(row(one.window, "This week"));
@@ -91,7 +92,7 @@ export async function folderOrganizingFeature({ evidence }) {
       () => true,
       () => false,
     );
-    await one.window.getByTestId("nav-library").click();
+    await showAllPapers(one.window);
     await paper(one.window, "Deep learning").dragTo(row(one.window, "This week"));
     await waitFor(async () => (await count(one.window, "This week")) === "1");
     const syncedA = await syncNow(one.window);

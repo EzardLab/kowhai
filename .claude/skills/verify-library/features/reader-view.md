@@ -1,6 +1,6 @@
 # Reader view: two pages, right-click menu
 
-The reader screen (閱讀器 in the side bar). The reader bar above zotero/reader has "單頁", "雙頁" and "更多檢視". Right-clicking a page opens a menu with zoom, spreads, scrolling and split view; right-clicking a highlight opens zotero/reader's own annotation menu.
+The reader screen (閱讀器 in the icon rail). The reader bar above zotero/reader has "單頁", "雙頁" and "更多檢視". Right-clicking a page opens a menu with zoom, spreads, scrolling and split view; right-clicking a highlight opens zotero/reader's own annotation menu.
 
 ## Sub-features
 

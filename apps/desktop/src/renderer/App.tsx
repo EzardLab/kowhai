@@ -1,32 +1,32 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
+import { useDismiss } from "./hooks/use-dismiss";
 import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
-import { CollectionNav } from "./library/CollectionNav";
-import { collectionPath } from "./library/collections";
+import { useNarrowWindow } from "./hooks/use-narrow-window";
+import { useRoute } from "./hooks/use-route";
+import { FolderColumn } from "./library/FolderColumn";
+import { allPapers, folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
+import { AppRail, type RailState } from "./shell/AppRail";
+import { libraryPress, railGroups } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
-import { useRoute } from "./hooks/use-route";
-import type { AppView, NavSection } from "./shell/view-registry";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
 
 const viewIds = registeredViews.map((view) => view.id);
+const rail = railGroups(registeredViews);
 
-function viewsIn(section: NavSection): readonly AppView[] {
-  return registeredViews.filter((view) => view.section === section);
-}
-
-function crumb(screen: Screen, pdfName: string | null): string {
+function crumb(screen: Screen, pdfName: string | null, folder: string): string {
   switch (screen) {
     case "library":
-      return "書庫";
+      return `書庫 / ${folder}`;
     case "reader":
       return pdfName === null ? "閱讀器" : `閱讀器 / ${pdfName}`;
     case "sync":
@@ -38,24 +38,11 @@ function crumb(screen: Screen, pdfName: string | null): string {
   }
 }
 
-function NavItem(props: {
-  readonly testId: string;
-  readonly active: boolean;
-  readonly label: string;
-  readonly detail?: string;
-  readonly onSelect: () => void;
-}) {
+function FolderIcon() {
   return (
-    <button
-      type="button"
-      className={props.active ? "nav-item nav-item-active" : "nav-item"}
-      aria-current={props.active ? "page" : undefined}
-      data-testid={props.testId}
-      onClick={props.onSelect}
-    >
-      <span className="nav-item-label">{props.label}</span>
-      {props.detail === undefined ? null : <span className="nav-item-detail">{props.detail}</span>}
-    </button>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
   );
 }
 
@@ -63,6 +50,7 @@ export function App() {
   const [route, navigate] = useRoute(viewIds);
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
+  const narrow = useNarrowWindow();
   const [pdfName, setPdfName] = useState<string | null>(null);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
@@ -70,33 +58,69 @@ export function App() {
   }
   const papers = sampleLibrary ? samplePapers : realLibrary.papers;
   const collections = sampleLibrary ? sampleData.collections : realLibrary.collections;
-  const [chosenCollectionId, setCollectionId] = useState<string | null>(null);
-  const collection = collections.find((found) => found.id === chosenCollectionId);
-  const collectionId = collection?.id ?? null;
-  const shownPapers = collection === undefined ? papers : papers.filter((paper) => collection.paperIds.includes(paper.id));
+  const [chosenFolder, setFolder] = useState<LibraryFolder>(allPapers);
+  const folder = shownFolder(collections, chosenFolder);
+  const folderName = folderTitle(collections, folder);
+  const shownPapers = papersInFolder(papers, collections, folder);
+  const [columnHidden, setColumnHidden] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const peekRef = useRef<HTMLDivElement>(null);
+  const onLibrary = route.screen === "library";
+  const columnShown = onLibrary && !narrow && !columnHidden;
+  const peekShown = onLibrary && !columnShown;
+  const popoverShown = peekShown && popoverOpen;
+  useDismiss(popoverShown, peekRef, () => {
+    setPopoverOpen(false);
+  });
+  const changeCollection = sampleLibrary ? undefined : window.kowhai.library.changeCollection;
   const go = (screen: Screen) => {
     const next: Route = { screen, sample: screen === "library" && sampleLibrary };
+    setPopoverOpen(false);
     navigate(next);
   };
-  const viewNav = (section: NavSection) =>
-    viewsIn(section).map((view) => (
-      <NavItem
-        key={view.id}
-        testId={`nav-${view.id}`}
-        active={route.screen === view.id}
-        label={view.label}
-        {...(view.detail === undefined ? {} : { detail: view.detail })}
-        onSelect={() => {
-          go(view.id);
-        }}
-      />
-    ));
-  const activeView = registeredViews.find((view) => view.id === route.screen);
+  const pressRail = (id: string) => {
+    if (id !== "library") {
+      go(id);
+      return;
+    }
+    switch (libraryPress({ onLibrary, narrow })) {
+      case "go":
+        go("library");
+        return;
+      case "toggle-column":
+        setColumnHidden(!columnHidden);
+        setPopoverOpen(false);
+        return;
+      case "toggle-popover":
+        setPopoverOpen(!popoverOpen);
+    }
+  };
+  const pick = (next: LibraryFolder) => {
+    setFolder(next);
+    setPopoverOpen(false);
+    go("library");
+  };
+  const folderProps = {
+    collections,
+    paperCount: papers.length,
+    unfiledCount: unfiledCount(papers, collections),
+    folder,
+    onPick: pick,
+    ...(changeCollection === undefined ? {} : { onChange: changeCollection }),
+  };
+  const libraryTip = !onLibrary ? "全部論文與資料夾" : columnShown ? "再按一次收起資料夾" : "再按一次打開資料夾";
+  const railStates: Record<string, RailState> = {
+    library: { tip: libraryTip },
+    reader: pdfName === null ? {} : { tip: pdfName },
+    sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },
+  };
+  const collectionId = folder.kind === "collection" ? folder.id : null;
   const libraryScreen = (
     <LibraryScreen
-      key={collectionId ?? "all"}
+      key={folder.kind === "collection" ? folder.id : folder.kind}
       papers={shownPapers}
-      {...(collectionId === null ? {} : { collectionName: collectionPath(collections, collectionId).join(" / ") })}
+      {...(folder.kind === "all" ? {} : { collectionName: folderName })}
+      {...(folder.kind === "unfiled" ? { emptyText: "每篇論文都在資料夾裡了。" } : {})}
       loadError={sampleLibrary ? null : realLibrary.error}
       onOpenReader={() => {
         go("reader");
@@ -109,6 +133,7 @@ export function App() {
       }}
     />
   );
+  const activeView = registeredViews.find((view) => view.id === route.screen);
 
   return (
     <div className="app" data-testid="app-root" data-screen={route.screen}>
@@ -116,7 +141,7 @@ export function App() {
         <img src={icon} alt="" width={24} height={24} />
         <span className="app-bar-name">Kowhai</span>
         <span className="app-bar-crumb" data-testid="app-crumb">
-          {crumb(route.screen, pdfName)}
+          {crumb(route.screen, pdfName, folderName)}
         </span>
         <div className="app-bar-end">
           <button
@@ -136,61 +161,59 @@ export function App() {
         </div>
       </header>
       <div className="app-body">
-        <nav className="app-nav" aria-label="主要" data-testid="app-nav">
-          <p className="text-label app-nav-label">書庫</p>
-          <NavItem
-            testId="nav-library"
-            active={route.screen === "library" && collectionId === null}
-            label="全部論文"
-            detail={String(papers.length)}
-            onSelect={() => {
-              setCollectionId(null);
-              go("library");
+        <AppRail groups={rail} activeId={route.screen} states={railStates} hidden={false} onPress={pressRail} />
+        {columnShown ? (
+          <FolderColumn
+            variant="column"
+            {...folderProps}
+            onCollapse={() => {
+              setColumnHidden(true);
             }}
           />
-          <NavItem
-            testId="nav-reader"
-            active={route.screen === "reader"}
-            label="閱讀器"
-            {...(pdfName === null ? {} : { detail: "1 篇開著" })}
-            onSelect={() => {
-              go("reader");
-            }}
-          />
-          {viewNav("library")}
-          {viewsIn("work").length === 0 ? null : <p className="text-label app-nav-label">工作</p>}
-          {viewNav("work")}
-          <p className="text-label app-nav-label">資料夾</p>
-          <CollectionNav
-            collections={collections}
-            selectedId={route.screen === "library" ? collectionId : null}
-            onSelect={(id) => {
-              setCollectionId(id);
-              go("library");
-            }}
-            {...(sampleLibrary ? {} : { onChange: window.kowhai.library.changeCollection })}
-          />
-          <div className="app-nav-end">
-            {viewNav("end")}
-            <NavItem
-              testId="nav-sync"
-              active={route.screen === "sync"}
-              label="同步"
-              detail={shortSync(library.status)}
-              onSelect={() => {
-                go("sync");
-              }}
-            />
-          </div>
-        </nav>
+        ) : null}
         <main className="app-main">
-          {route.screen !== "library" ? null : sampleLibrary ? (
-            libraryScreen
-          ) : (
-            <PaperFolderActions collections={collections} viewingId={collectionId} onChange={window.kowhai.library.changeCollection}>
-              {libraryScreen}
-            </PaperFolderActions>
-          )}
+          {onLibrary ? (
+            <div className="library-stage" data-peek={peekShown}>
+              {peekShown ? (
+                <div className="folder-peek" ref={peekRef}>
+                  <button
+                    type="button"
+                    className="folder-peek-button"
+                    aria-expanded={popoverShown}
+                    data-testid="folder-peek"
+                    onClick={() => {
+                      setPopoverOpen(!popoverOpen);
+                    }}
+                  >
+                    <FolderIcon />
+                    資料夾
+                    <span className="folder-peek-current">{folderName}</span>
+                  </button>
+                  {popoverShown ? (
+                    <FolderColumn
+                      variant="popover"
+                      {...folderProps}
+                      {...(narrow
+                        ? {}
+                        : {
+                            onPin: () => {
+                              setColumnHidden(false);
+                              setPopoverOpen(false);
+                            },
+                          })}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              {changeCollection === undefined ? (
+                libraryScreen
+              ) : (
+                <PaperFolderActions collections={collections} viewingId={collectionId} onChange={changeCollection}>
+                  {libraryScreen}
+                </PaperFolderActions>
+              )}
+            </div>
+          ) : null}
           {route.screen === "sync" ? <SyncScreen library={library} /> : null}
           {route.screen === "design" ? <DesignGallery /> : null}
           {activeView === undefined ? null : (

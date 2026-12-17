@@ -1,6 +1,6 @@
 # Save, recolour, comment and delete highlights
 
-The reader screen (閱讀器 in the side bar). Highlights and underlines made in zotero/reader are saved to the library through Electron main, so they are still there after the app restarts. Each card in the "標註" panel has a "前往" button, five colour swatches, a "刪除" button and a comment box.
+The reader screen (閱讀器 in the icon rail). Highlights and underlines made in zotero/reader are saved to the library through Electron main, so they are still there after the app restarts. Each card in the "標註" panel has a "前往" button, five colour swatches, a "刪除" button and a comment box.
 
 ## Sub-features
 

@@ -1,6 +1,6 @@
 # Find papers on a topic (找論文)
 
-The 找論文 screen (工作 in the side bar). A person writes a topic, the agent searches the web with `claude -p` (web search and fetch only), and Electron main looks each found DOI or arXiv id up through doi.org. New papers wait as cards until a person adds them to the library or rejects them with a reason. The stored metadata always comes from the lookup, never from the agent's text.
+The 找論文 screen (工作 in the icon rail). A person writes a topic, the agent searches the web with `claude -p` (web search and fetch only), and Electron main looks each found DOI or arXiv id up through doi.org. New papers wait as cards until a person adds them to the library or rejects them with a reason. The stored metadata always comes from the lookup, never from the agent's text.
 
 ## Sub-features
 

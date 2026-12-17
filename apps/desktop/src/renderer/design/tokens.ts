@@ -85,7 +85,8 @@ export const radii: readonly LengthToken[] = [
 export const sizes: readonly LengthToken[] = [
   { name: "control-sm", value: "28px", usage: "Height of compact buttons and toolbar controls." },
   { name: "control-md", value: "32px", usage: "Height of buttons and inputs." },
-  { name: "sidebar-width", value: "248px", usage: "Library sidebar width." },
+  { name: "rail-width", value: "48px", usage: "Icon rail on the far left that moves between sections." },
+  { name: "folder-column-width", value: "232px", usage: "Folders column beside the library list." },
   { name: "panel-width", value: "320px", usage: "Annotation, review and chat side panel width." },
   { name: "reader-panel-width", value: "288px", usage: "Annotation panel beside the PDF, narrower so the reader's toolbar fits." },
 ];

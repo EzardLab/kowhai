@@ -14,6 +14,7 @@ export interface AppView {
   readonly section: NavSection;
   readonly order: number;
   readonly detail?: string;
+  readonly icon?: string;
   readonly render: (context: ViewContext) => ReactNode;
 }
 
