@@ -6,7 +6,8 @@ const record = { ...draft, id: "a1", authorId: "owner", createdAt: "t1", updated
 
 describe("reader bridge shapes", () => {
   it("accepts well-formed requests and results", () => {
-    expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "a.pdf" })).toEqual({ sha256: "0".repeat(64), fileName: "a.pdf" });
+    const content = new Uint8Array([37, 80, 68, 70]);
+    expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "a.pdf", content })).toEqual({ sha256: "0".repeat(64), fileName: "a.pdf", content });
     expect(parseAddRequest({ paperId: "p", draft })).toEqual({ paperId: "p", draft });
     expect(parseAddRequest({ paperId: "p", draft: { ...draft, quote: undefined } })).toEqual({ paperId: "p", draft: { ...draft, quote: undefined } });
     expect(parseUpdateRequest({ id: "a1", change: { color: "#5fb236" } })).toEqual({ id: "a1", change: { color: "#5fb236" } });
@@ -21,7 +22,10 @@ describe("reader bridge shapes", () => {
   });
 
   it("refuses malformed input", () => {
-    expect(parsePaperRequest({ sha256: "ABC", fileName: "a.pdf" })).toBeUndefined();
+    expect(parsePaperRequest({ sha256: "ABC", fileName: "a.pdf", content: new Uint8Array([1]) })).toBeUndefined();
+    expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "a.pdf" })).toBeUndefined();
+    expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "a.pdf", content: new Uint8Array() })).toBeUndefined();
+    expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "a.pdf", content: [37, 80] })).toBeUndefined();
     expect(parsePaperRequest({ sha256: "0".repeat(64), fileName: "" })).toBeUndefined();
     expect(parseAddRequest({ paperId: "p", draft: { ...draft, kind: "ink" } })).toBeUndefined();
     expect(parseAddRequest({ paperId: "p", draft: { ...draft, page: -1 } })).toBeUndefined();

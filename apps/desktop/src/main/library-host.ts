@@ -11,6 +11,7 @@ import {
   encodeDeviceFile,
   isValidDeviceId,
   paperFileHashes,
+  sha256Of,
   syncOrigin,
   type PaperFileSyncResult,
   type RemotePaperFiles,
@@ -285,8 +286,11 @@ export class LibraryHost {
   }
 
   async savePaperFile(content: Uint8Array): Promise<string> {
+    const known = await this.paperFiles.has(sha256Of(content));
     const sha256 = await this.paperFiles.write(content);
-    this.#scheduler?.localChange();
+    if (!known) {
+      this.#scheduler?.localChange();
+    }
     return sha256;
   }
 
