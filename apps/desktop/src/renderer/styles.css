@@ -285,6 +285,7 @@ body {
 }
 
 .library-rows {
+  flex: none;
   margin: 0 var(--space-6) var(--space-6);
   overflow: hidden;
   background: var(--surface-raised);
