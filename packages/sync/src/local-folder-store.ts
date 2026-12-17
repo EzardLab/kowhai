@@ -3,11 +3,31 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { basename, join } from "node:path";
 import { RemoteStoreError, type RemoteFile, type RemoteStore } from "./remote-store";
 
+export interface LocalFolderStoreOptions {
+  readonly rename?: (from: string, to: string) => Promise<void>;
+  readonly retryDelaysMs?: readonly number[];
+}
+
+const lockedCodes = new Set(["EPERM", "EACCES", "EBUSY"]);
+const defaultRetryDelaysMs = [50, 100, 200, 400, 800];
+
+function isLocked(error: unknown): boolean {
+  return error instanceof Error && lockedCodes.has(String(Reflect.get(error, "code")));
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class LocalFolderStore implements RemoteStore {
   readonly #folder: string;
+  readonly #rename: (from: string, to: string) => Promise<void>;
+  readonly #retryDelaysMs: readonly number[];
 
-  constructor(folder: string) {
+  constructor(folder: string, options: LocalFolderStoreOptions = {}) {
     this.#folder = folder;
+    this.#rename = options.rename ?? rename;
+    this.#retryDelaysMs = options.retryDelaysMs ?? defaultRetryDelaysMs;
   }
 
   async list(): Promise<readonly RemoteFile[]> {
@@ -54,12 +74,34 @@ export class LocalFolderStore implements RemoteStore {
     const temp = join(this.#folder, `.${name}.${randomUUID()}.tmp`);
     try {
       await writeFile(temp, content);
-      await rename(temp, target);
+      await this.#replace(temp, target);
     } catch (error) {
       await rm(temp, { force: true });
       throw error;
     }
     return { id: name, name, version: hash(content) };
+  }
+
+  async #replace(temp: string, target: string): Promise<void> {
+    for (const delay of this.#retryDelaysMs) {
+      try {
+        await this.#rename(temp, target);
+        return;
+      } catch (error) {
+        if (!isLocked(error)) {
+          throw error;
+        }
+        await wait(delay);
+      }
+    }
+    try {
+      await this.#rename(temp, target);
+    } catch (error) {
+      if (isLocked(error)) {
+        throw new RemoteStoreError(`Another program is using ${basename(target)}: ${error instanceof Error ? error.message : String(error)}`, { retryable: true });
+      }
+      throw error;
+    }
   }
 
   #path(name: string): string {
