@@ -20,6 +20,14 @@ describe("parseCollectionAction", () => {
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: [1] })).toBeUndefined();
     expect(parseCollectionAction({ kind: "move", id: "c1" })).toBeUndefined();
   });
+
+  it("refuses ids, names and paper lists far past anything the library makes", () => {
+    expect(parseCollectionAction({ kind: "remove", id: "c".repeat(201) })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "rename", id: "c1", name: "名".repeat(1001) })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p".repeat(201)] })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: Array.from({ length: 50_001 }, (_, index) => `p${String(index)}`) })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: Array.from({ length: 50_000 }, (_, index) => `p${String(index)}`) })).toBeDefined();
+  });
 });
 
 describe("isCollectionOutcome", () => {

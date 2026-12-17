@@ -9,9 +9,16 @@ export type CollectionOutcome = { readonly ok: true; readonly id: string } | { r
 
 export const collectionChannel = "library:collection";
 
-const text = (value: unknown): value is string => typeof value === "string";
+const longestId = 200;
+const longestName = 1000;
+const mostPapers = 50_000;
 
-const ids = (value: unknown): value is readonly string[] => Array.isArray(value) && value.length > 0 && value.every(text);
+const text = (value: unknown, longest = longestId): value is string => typeof value === "string" && value.length <= longest;
+
+const name = (value: unknown): value is string => text(value, longestName);
+
+const ids = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.length > 0 && value.length <= mostPapers && value.every((each) => text(each));
 
 export function parseCollectionAction(value: unknown): CollectionAction | undefined {
   if (typeof value !== "object" || value === null) {
@@ -19,20 +26,20 @@ export function parseCollectionAction(value: unknown): CollectionAction | undefi
   }
   const kind: unknown = Reflect.get(value, "kind");
   const id: unknown = Reflect.get(value, "id");
-  const name: unknown = Reflect.get(value, "name");
+  const label: unknown = Reflect.get(value, "name");
   const parentId: unknown = Reflect.get(value, "parentId");
   const paperIds: unknown = Reflect.get(value, "paperIds");
   switch (kind) {
     case "create":
-      if (!text(name)) {
+      if (!name(label)) {
         return undefined;
       }
       if (parentId === undefined) {
-        return { kind, name };
+        return { kind, name: label };
       }
-      return text(parentId) ? { kind, name, parentId } : undefined;
+      return text(parentId) ? { kind, name: label, parentId } : undefined;
     case "rename":
-      return text(id) && text(name) ? { kind, id, name } : undefined;
+      return text(id) && name(label) ? { kind, id, name: label } : undefined;
     case "remove":
       return text(id) ? { kind, id } : undefined;
     case "add":
@@ -48,5 +55,5 @@ export function isCollectionOutcome(value: unknown): value is CollectionOutcome 
     return false;
   }
   const ok: unknown = Reflect.get(value, "ok");
-  return ok === true ? text(Reflect.get(value, "id")) : ok === false && text(Reflect.get(value, "message"));
+  return ok === true ? text(Reflect.get(value, "id")) : ok === false && name(Reflect.get(value, "message"));
 }
