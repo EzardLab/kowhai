@@ -14,14 +14,21 @@ export interface ImportExportFileInput {
   readonly text: string;
 }
 
+export interface ImportPdfInput {
+  readonly fileName: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface ImportBridge {
   readonly exportFile: (input: ImportExportFileInput) => Promise<ImportReport>;
   readonly identifiers: (text: string) => Promise<ImportReport>;
+  readonly pdf: (input: ImportPdfInput) => Promise<ImportReport>;
 }
 
 export const importChannels = {
   exportFile: "import:export-file",
   identifiers: "import:identifiers",
+  pdf: "import:pdf",
 } as const;
 
 const isStringList = (value: unknown): value is readonly string[] =>
@@ -53,4 +60,13 @@ export function parseExportFileInput(value: unknown): ImportExportFileInput | un
   const fileName: unknown = Reflect.get(value, "fileName");
   const text: unknown = Reflect.get(value, "text");
   return typeof fileName === "string" && typeof text === "string" ? { fileName, text } : undefined;
+}
+
+export function parsePdfInput(value: unknown): ImportPdfInput | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const fileName: unknown = Reflect.get(value, "fileName");
+  const bytes: unknown = Reflect.get(value, "bytes");
+  return typeof fileName === "string" && bytes instanceof Uint8Array ? { fileName, bytes } : undefined;
 }

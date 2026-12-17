@@ -51,6 +51,19 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
     });
   };
 
+  const onPdf = (event: ChangeEvent<HTMLInputElement>): void => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (file === undefined) {
+      return;
+    }
+    run(async () => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      input.value = "";
+      return window.kowhai.importer.pdf({ fileName: file.name, bytes });
+    });
+  };
+
   const onLookup = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     run(() => window.kowhai.importer.identifiers(identifiers));
@@ -60,7 +73,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
     <section className="screen import-screen" aria-label="匯入" data-testid="import-screen">
       <div className="screen-head">
         <h1 className="text-title">匯入</h1>
-        <p className="import-muted">從 Zotero 匯出的檔案加入論文，或貼上 DOI、arXiv 編號。已在書庫的論文不會重複加入。</p>
+        <p className="import-muted">從 Zotero 匯出的檔案或 PDF 加入論文，或貼上 DOI、arXiv 編號。已在書庫的論文不會重複加入。</p>
       </div>
       <div className="import-card">
         <span className="text-label">Zotero 匯出檔</span>
@@ -72,6 +85,11 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
           disabled={busy}
           onChange={onFile}
         />
+      </div>
+      <div className="import-card">
+        <span className="text-label">PDF</span>
+        <p className="import-muted">從 PDF 前兩頁找出 DOI 或 arXiv 編號，查到資料後加入書庫。找不到時，請在下方貼上 DOI。</p>
+        <input type="file" accept=".pdf,application/pdf" data-testid="import-pdf" disabled={busy} onChange={onPdf} />
       </div>
       <form className="import-card" onSubmit={onLookup}>
         <TextField
