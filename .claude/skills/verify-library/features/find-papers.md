@@ -8,7 +8,7 @@ The 找論文 screen (工作 in the side bar). A person writes a topic, the agen
 - `find-report` (`data-ok`) with `find-report-line`, e.g. "AI 找到 7 篇，3 篇新的等你確認。", or the reason a search failed ("找不到 Claude Code。…", timeout, bad answer). `find-skipped` lists the found papers that were not stored, each with why (已在書庫, 之前找過, 重複列出, 查不到資料).
 - `find-count` reads "N 篇等你確認". Each `find-candidate` card (`data-state` `pending`, `verified`, `rejected`) shows the DOI or arXiv id, `find-candidate-title`, authors · journal · year from the lookup, and the agent's reason (`find-candidate-reason`, marked AI).
 - Pending cards have `find-confirm` ("加入書庫", adds the paper to the library through core) and `find-reject` (opens `find-reject-reason` and `find-reject-save`, disabled until a reason is typed).
-- Handled cards sit under `find-done` ("處理過的 N 篇"); a rejected card shows `find-reject-reason-shown`.
+- Handled cards sit under `find-done` ("處理過的 N 篇"); a rejected card shows `find-reject-reason-shown` and still shows the agent's reason (`find-candidate-reason`).
 - Data comes from main through `window.kowhai.findPapers` (`find-papers:start`, `cancel`, `running`, `candidates`, `confirm`, `reject`; `apps/desktop/src/main/find-papers-calls.ts`) and the list refreshes on every library change.
 
 ## How to get to it (user POV)
@@ -19,7 +19,7 @@ Start Kowhai with Claude Code installed and signed in, click 找論文 under 工
 
 `pnpm verify --feature find-papers`. The driver writes a `claude` shim that runs `packages/agent-runner/test/fake-claude.mjs` in replay mode with the synthetic stream `packages/agent-runner/test/fixtures/find-papers/synthetic-loop-twin.jsonl`, sets `KOWHAI_CLAUDE_PATH` to it and `KOWHAI_LOOKUP_RECORDINGS` to `apps/desktop/e2e/fixtures/find-papers-lookup.json` (hand-written doi.org answers), searches, takes light and dark screenshots, adds one paper, rejects another, checks the library, then restarts on the same profile.
 
-End state that proves it: eight passing checks, "AI 找到 7 篇，3 篇新的等你確認。", "1 篇等你確認" after the review and after the restart, and `find-papers-empty.png`, `find-papers-found-light.png`, `find-papers-found-dark.png` and `find-papers-reviewed.png`.
+End state that proves it: nine passing checks, "AI 找到 7 篇，3 篇新的等你確認。", "1 篇等你確認" after the review and after the restart, and `find-papers-empty.png`, `find-papers-found-light.png`, `find-papers-found-dark.png`, `find-papers-reviewed.png` and `find-papers-rejected.png` (after the restart: the rejected card with both reasons).
 
 ## Gotchas
 
