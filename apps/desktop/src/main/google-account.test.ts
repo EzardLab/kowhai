@@ -1,3 +1,4 @@
+import { addPaper } from "@kowhai/core";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +101,16 @@ describe("GoogleAccount", () => {
     expect(host.status.mode).toBe("drive");
     expect(drive.fileNames()).toContain(`device-${host.deviceId}.kowhai`);
     expect(drive.folderCount("Kowhai")).toBe(1);
+  });
+
+  it("syncs paper files through the same Drive after sign-in", async () => {
+    const { account, host, drive } = await setup({ saved: "refresh-saved" });
+    await account.start();
+    const sha256 = await host.savePaperFile(new TextEncoder().encode("%PDF-1.7\nsigned in\n"));
+    addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "On Drive" }, sha256 });
+    expect((await host.syncNow()).message).toContain("Paper files: 1 uploaded");
+    expect(drive.fileNames()).toContain(`${sha256}.pdf`);
+    expect(drive.paperFileCount()).toBe(1);
   });
 
   it("starts signed in from a saved token", async () => {
