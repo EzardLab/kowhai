@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useLibraryNote } from "./hooks/use-library-note";
@@ -64,6 +64,10 @@ export function App() {
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
   const [pdfName, setPdfName] = useState<string | null>(null);
+  const [readerReading, setReaderReading] = useState(false);
+  const onReadingChange = useCallback((reading: boolean) => {
+    setReaderReading(reading);
+  }, []);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
     setSampleLibrary(true);
@@ -136,7 +140,7 @@ export function App() {
         </div>
       </header>
       <div className="app-body">
-        <nav className="app-nav" aria-label="主要" data-testid="app-nav">
+        <nav className="app-nav" aria-label="主要" data-testid="app-nav" hidden={route.screen === "reader" && readerReading}>
           <p className="text-label app-nav-label">書庫</p>
           <NavItem
             testId="nav-library"
@@ -198,7 +202,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} />
+          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} onReadingChange={onReadingChange} />
         </main>
       </div>
     </div>

@@ -1,7 +1,10 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { anchorQuote, type PageLayout } from "./anchor";
 import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-text";
-import { readerViewControls, watchViewContextMenus } from "./boundaries/reader-view";
+import { readerViewControls, setSidebarOpen, watchReaderKeys, watchViewContextMenus } from "./boundaries/reader-view";
+import { styleReader } from "./boundaries/reader-style";
+import { readerCss } from "./reader-css";
+import { readerShortcut, type ReaderShortcut } from "./shortcuts";
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
@@ -23,9 +26,15 @@ export interface OpenReaderRequest {
   readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
+  readonly shortcuts?: ReaderShortcuts;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
+}
+
+export interface ReaderShortcuts {
+  readonly platform: string;
+  readonly onShortcut: (shortcut: ReaderShortcut) => void;
 }
 
 export interface ReaderHandle {
@@ -38,6 +47,7 @@ export interface ReaderHandle {
   readonly show: (readerId: string) => void;
   readonly setSpreadMode: (mode: SpreadMode) => void;
   readonly openViewOptions: () => void;
+  readonly setSidebarOpen: (open: boolean) => void;
 }
 
 const ignore = (): void => undefined;
@@ -123,7 +133,19 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     onConfirm: (title: string, text: string) => frame.ownerDocument.defaultView?.confirm(`${title}\n\n${text}`) ?? false,
   });
   const controls = readerViewControls(reader);
+  styleReader(frame, readerCss);
   watchViewContextMenus(frame, reader, request.onError);
+  const shortcuts = request.shortcuts;
+  if (shortcuts !== undefined) {
+    watchReaderKeys(frame, (event) => {
+      const shortcut = readerShortcut(event, shortcuts.platform);
+      if (shortcut !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        shortcuts.onShortcut(shortcut);
+      }
+    });
+  }
   const texts = new Map<number, Promise<string | undefined>>();
   return {
     setAnnotations: (annotations) => {
@@ -170,6 +192,13 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
         request.onError(error);
       }
     },
+    setSidebarOpen: (open) => {
+      try {
+        setSidebarOpen(reader, open);
+      } catch (error) {
+        request.onError(error);
+      }
+    },
   };
 }
 
@@ -186,6 +215,7 @@ export interface OpenAnnotatedReaderRequest {
   readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
+  readonly shortcuts?: ReaderShortcuts;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
   readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
@@ -223,6 +253,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.onViewModeChange === undefined ? {} : { onViewModeChange: request.onViewModeChange }),
     ...(request.sidebar === undefined ? {} : { sidebar: request.sidebar }),
     ...(request.onSidebarChange === undefined ? {} : { onSidebarChange: request.onSidebarChange }),
+    ...(request.shortcuts === undefined ? {} : { shortcuts: request.shortcuts }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations);
     },

@@ -2,13 +2,16 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
+import { wideWindow } from "./wide-window";
 
 const paperFile = (): string => join(test.info().project.testDir, "fixtures/eight-page-paper.pdf");
 const lineOnPageSix = "Quote this line from the sixth page.";
 
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
-  return { app, window: await app.firstWindow() };
+  const window = await app.firstWindow();
+  await wideWindow(app, window);
+  return { app, window };
 }
 
 function viewerOf(window: Page) {

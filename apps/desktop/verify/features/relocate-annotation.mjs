@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { selectedMarkText } from "../zotero-marks.mjs";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
@@ -31,6 +33,7 @@ async function launch(userDataDir) {
   delete env["KOWHAI_SYNC_FOLDER"];
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   await window.getByTestId("nav-reader").click();
   return { app, window };
@@ -77,7 +80,7 @@ async function storedRects(window, sha256) {
   );
 }
 
-async function lineBox(window, pageIndex, text) {
+function lineBox(window, pageIndex, text) {
   const frame = window.frames().find((each) => each.url().includes("viewer.html"));
   if (frame === undefined) {
     return null;
@@ -127,9 +130,7 @@ export async function relocateAnnotationFeature({ evidence }) {
 
     await moving.getByTestId("annotation-relocate").click();
     const moved = await waitFor(async () => (await moving.getAttribute("data-page")) === "6" && (await moving.getAttribute("data-relocate")) === "no");
-    const selected = await waitFor(async () =>
-      ((await current.window.frameLocator('[data-testid="reader-frame"]').locator("#annotations .annotation.selected").textContent()) ?? "").includes(lineOnPageSix),
-    );
+    const selected = await waitFor(async () => (await selectedMarkText(current.window)).includes(lineOnPageSix));
     const place = await storedRects(current.window, sha256);
     const box = await lineBox(current.window, 5, lineOnPageSix);
     shots.push(await evidence.screenshot(current.window, "relocate-moved.png"));

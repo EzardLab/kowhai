@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
+import { wideWindow } from "./wide-window";
 
 test("opens a PDF in zotero/reader and gets a highlight back as data", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-read-"));
@@ -45,6 +46,7 @@ test("a PDF opened in the reader opens again after a restart without choosing th
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-reopen-"));
   const first = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const firstWindow = await first.firstWindow();
+  await wideWindow(first, firstWindow);
   await firstWindow.getByTestId("nav-reader").click();
   await firstWindow.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(firstWindow.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
@@ -52,6 +54,7 @@ test("a PDF opened in the reader opens again after a restart without choosing th
 
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   const viewer = () => window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
 
   await window.getByTestId("nav-reader").click();

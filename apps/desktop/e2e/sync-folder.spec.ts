@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import type { KowhaiBridge } from "../src/shared/bridge";
+import { wideWindow } from "./wide-window";
 
 declare global {
   var kowhai: KowhaiBridge;
@@ -26,6 +27,7 @@ async function launch(userDataDir: string, syncFolder: string, extraEnv: Record<
     env: { ...baseEnv(), KOWHAI_SYNC_FOLDER: syncFolder, ...extraEnv },
   });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-sync").click();
   await expect(window.getByTestId("test-note")).toBeEnabled();
   return { app, window };
