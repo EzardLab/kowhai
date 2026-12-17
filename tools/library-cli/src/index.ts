@@ -1,8 +1,9 @@
 #!/usr/bin/env -S npx tsx
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { argv, stdout } from "node:process";
-import { runCli } from "./cli.ts";
+import process, { argv, stdout } from "node:process";
+import { parseExportArgs, runCli, usage } from "./cli.ts";
+import { exportCheck, exportFromSyncFolder } from "./export-folder.ts";
 import { importCheck } from "./import-check.ts";
 
 const args = argv.slice(2);
@@ -11,6 +12,20 @@ const [command, file] = args;
 if (command === "import-check" && file !== undefined) {
   const text = await readFile(file, "utf8");
   stdout.write(`${importCheck(text, basename(file))}\n`);
+} else if (command === "export-check" && file !== undefined) {
+  const result = await exportCheck(file);
+  stdout.write(`${result.text}\n`);
+  process.exitCode = result.ok ? 0 : 1;
+} else if (command === "export") {
+  const parsed = parseExportArgs(args.slice(1));
+  if (parsed === undefined) {
+    stdout.write(`${usage}\n`);
+    process.exitCode = 2;
+  } else {
+    const result = await exportFromSyncFolder({ ...parsed, now: new Date() });
+    stdout.write(`${result.text}\n`);
+    process.exitCode = result.ok ? 0 : 1;
+  }
 } else {
   stdout.write(`${runCli(args)}\n`);
 }
