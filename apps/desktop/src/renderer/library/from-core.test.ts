@@ -29,7 +29,7 @@ const claim = (id: string, paperId: string, state: "pending" | "rejected"): AnyC
   const fields = { id, paperId, jobId: "j", text: "t", page: 0, quote: { exact: "q", prefix: "", suffix: "" }, proposedAt: "2026-12-13T09:00:00Z" };
   return state === "pending"
     ? { ...fields, state }
-    : { ...fields, state, rejectedBy: "m-ezard", rejectedAt: "2026-12-13T09:05:00Z", reason: "wrong page" };
+    : { ...fields, state, rejectedBy: "m-ezard", rejectedAt: "2026-12-13T09:05:00Z", rejectionReason: "wrong page" };
 };
 
 describe("CSL fields", () => {
