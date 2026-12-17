@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addAnnotation, addPaper, listAnnotations, listMembers, listPapers } from "@kowhai/core";
-import { LocalFolderStore, decodeDeviceFile } from "@kowhai/sync";
+import { LocalFolderStore, LocalPaperFiles, decodeDeviceFile, sha256Of, type RemotePaperFiles } from "@kowhai/sync";
 import { describe, expect, it, vi } from "vitest";
 import type { LibraryChange, SyncOverview } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
@@ -234,6 +234,61 @@ describe("LibraryHost", () => {
       });
       host.useStore("off", undefined);
       expect(host.overview).toMatchObject({ status: { mode: "off" }, nextSyncAt: null });
+      await host.close();
+    });
+  });
+
+  describe("paper files", () => {
+    const pdf = new TextEncoder().encode("%PDF-1.7\nkowhai paper file\n");
+
+    async function folderHost(label: string, folder: string, paperStore: RemotePaperFiles): Promise<LibraryHost> {
+      return LibraryHost.open({ dataDir: await tempDir(label), mode: "folder", store: new LocalFolderStore(folder), paperStore, saveDelayMs: 5 });
+    }
+
+    it("keeps a saved PDF in the papers folder and brings it to the other computer after a sync", async () => {
+      const folder = await tempDir("paper-shared");
+      const papers = new LocalPaperFiles(join(folder, "papers"));
+      const a = await folderHost("paper-a", folder, papers);
+      const b = await folderHost("paper-b", folder, papers);
+      const sha256 = await a.savePaperFile(pdf);
+      expect(sha256).toBe(sha256Of(pdf));
+      expect(await readFile(join(a.paperFiles.folder, `${sha256}.pdf`))).toEqual(Buffer.from(pdf));
+      addPaper(a.library, a.owner().id, { csl: { type: "article-journal", title: "With a file" }, sha256 });
+      const synced = await a.syncNow();
+      expect(synced).toMatchObject({ state: "ok" });
+      expect(synced.message).toContain("Paper files: 1 uploaded, 0 downloaded.");
+      expect(await b.readPaperFile(sha256)).toBeUndefined();
+      const pulled = await b.syncNow();
+      expect(pulled.message).toContain("Paper files: 0 uploaded, 1 downloaded.");
+      expect(await b.readPaperFile(sha256)).toEqual(pdf);
+      expect((await readdir(folder)).filter((name) => name.endsWith(".kowhai"))).toHaveLength(2);
+      await a.close();
+      await b.close();
+    });
+
+    it("reports a paper file failure as a failed sync that can be retried, after the library synced", async () => {
+      const folder = await tempDir("paper-failing");
+      const failing: RemotePaperFiles = {
+        listPaperFiles: () => Promise.reject(new Error("paper store down")),
+        readPaperFile: () => Promise.reject(new Error("unused")),
+        createPaperFile: () => Promise.reject(new Error("unused")),
+      };
+      const host = await folderHost("paper-fail", folder, failing);
+      addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "Needs a file" }, sha256: sha256Of(pdf) });
+      const status = await host.syncNow();
+      expect(status).toMatchObject({ state: "failed", message: "Paper files: paper store down" });
+      expect((await readdir(folder)).filter((name) => name.endsWith(".kowhai"))).toHaveLength(1);
+      await host.close();
+    });
+
+    it("does not sync paper files without a paper store", async () => {
+      const folder = await tempDir("paper-none");
+      const host = await LibraryHost.open({ dataDir: await tempDir("paper-none-host"), mode: "folder", store: new LocalFolderStore(folder) });
+      addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "Local only" }, sha256: await host.savePaperFile(pdf) });
+      const status = await host.syncNow();
+      expect(status.state).toBe("ok");
+      expect(status.message).not.toContain("Paper files");
+      expect(await readdir(folder)).not.toContain("papers");
       await host.close();
     });
   });
