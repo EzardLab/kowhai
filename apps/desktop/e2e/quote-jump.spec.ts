@@ -65,8 +65,10 @@ async function quoteInNote(window: Page): Promise<void> {
 
 test("a quote in a note opens the reader at its highlight, now and after a restart", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-quote-jump-"));
+  const apps: ElectronApplication[] = [];
   try {
     const first = await launch(userDataDir);
+    apps.push(first.app);
     await first.window.getByTestId("nav-reader").click();
     await openPaper(first.window);
     await highlightLine(first.window, lineOnPageThree);
@@ -86,6 +88,7 @@ test("a quote in a note opens the reader at its highlight, now and after a resta
     await first.app.close();
 
     const second = await launch(userDataDir);
+    apps.push(second.app);
     await second.window.getByTestId("nav-notes").click();
     await second.window.getByTestId("notes-paper").filter({ hasText: "three-page-paper" }).click();
     await expect(second.window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
@@ -99,6 +102,7 @@ test("a quote in a note opens the reader at its highlight, now and after a resta
     await expect(bar).toHaveCount(0);
     await second.app.close();
   } finally {
+    await Promise.all(apps.map((app) => app.close()));
     await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

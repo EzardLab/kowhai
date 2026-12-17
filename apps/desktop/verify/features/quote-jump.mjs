@@ -46,6 +46,22 @@ async function inView(window, text) {
   });
 }
 
+async function where(window, text) {
+  return line(window, text).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const view = element.ownerDocument.defaultView;
+    const container = element.ownerDocument.getElementById("viewerContainer");
+    return {
+      top: Math.round(box.top),
+      bottom: Math.round(box.bottom),
+      viewHeight: view?.innerHeight,
+      scrollTop: container?.scrollTop,
+      containerHeight: container?.clientHeight,
+      pageHeight: element.closest(".page")?.getBoundingClientRect().height,
+    };
+  });
+}
+
 async function openPaper(window) {
   await window.getByTestId("open-pdf").setInputFiles(paperFile);
   await window.getByTestId("open-pdf-name").waitFor({ state: "visible", timeout: 15_000 });
@@ -88,9 +104,11 @@ export async function quoteJumpFeature({ evidence }) {
     await openPaper(current.window);
     await highlight(current.window, quotedText);
     const highlighted = await waitFor(async () => (await current.window.getByTestId("annotation-event").getAttribute("data-page")) === "3");
+    const pageAfterHighlight = await current.window.getByTestId("reader-page").getAttribute("data-page");
     await line(current.window, "Page one opens the paper.").scrollIntoViewIfNeeded();
     const pageOne = await waitFor(async () => (await current.window.getByTestId("reader-page").getAttribute("data-page")) === "1");
     const awayFromQuote = await waitFor(async () => !(await inView(current.window, quotedText)));
+    const positions = { pageOneLine: await where(current.window, "Page one opens the paper."), quoteLine: await where(current.window, quotedText) };
 
     await openNote(current.window);
     await current.window.getByTestId("note-editor").click();
@@ -119,7 +137,7 @@ export async function quoteJumpFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "a highlight on page 3 is saved, and the reader shows 第 1 頁 after scrolling back to the top", pass: highlighted && pageOne && awayFromQuote, actual: { highlighted, pageOne, awayFromQuote } },
+        { name: "a highlight on page 3 is saved, and the reader shows 第 1 頁 after scrolling back to the top", pass: highlighted && pageOne && awayFromQuote, actual: { highlighted, pageOne, awayFromQuote, pageAfterHighlight, ...positions } },
         { name: "the quote in the note offers 第 3 頁 · 回到原文", pass: jumpLabel === "第 3 頁 · 回到原文", actual: jumpLabel },
         { name: "clicking it opens the reader with the highlighted line on screen", pass: readerShown && landed && noAsk, actual: { readerShown, landed, noAsk } },
         { name: "after a restart, with no PDF open, the reader asks for this paper's PDF", pass: askShown },
