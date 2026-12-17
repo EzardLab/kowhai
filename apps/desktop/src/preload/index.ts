@@ -27,6 +27,7 @@ import {
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
+import { findPapers } from "./find-papers";
 import { parseAnnotationId, parsePaper, parseRecord, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
@@ -247,9 +248,11 @@ const bridge: KowhaiBridge = {
     confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
     reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
   },
+  findPapers,
   importer: {
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
+    pdf: (input) => invokeImport(importChannels.pdf, input),
   },
   reader,
 };

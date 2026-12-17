@@ -2,6 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listPapers } from "@kowhai/core";
+import { sha256Of } from "@kowhai/sync";
 import { describe, expect, it } from "vitest";
 import { parsePaper, parseRecord, readerChannels, type ReaderAnnotationDraft } from "../shared/reader";
 import type { IpcHandle } from "./library-calls";
@@ -24,7 +25,8 @@ class FakeIpc implements IpcHandle {
   }
 }
 
-const sha = "a".repeat(64);
+const pdf = new TextEncoder().encode("%PDF-1.7 digital twins");
+const sha = sha256Of(pdf);
 
 const draft: ReaderAnnotationDraft = {
   kind: "highlight",
@@ -44,7 +46,7 @@ async function served(dataDir?: string): Promise<{ readonly host: LibraryHost; r
 }
 
 async function openPaper(ipc: FakeIpc, fileName = "Digital twins.pdf") {
-  const paper = parsePaper(await ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName }));
+  const paper = parsePaper(await ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName, content: pdf }));
   if (paper === undefined) {
     throw new Error("openPaper returned an unexpected shape");
   }
@@ -87,11 +89,30 @@ describe("reader calls in main", () => {
   it("refuses bad input and passes core's refusals back as errors", async () => {
     const { host, ipc } = await served();
     const paper = await openPaper(ipc);
-    await expect(ipc.invoke(readerChannels.openPaper, { sha256: "not-a-hash", fileName: "x.pdf" })).rejects.toThrow("Unexpected input");
+    await expect(ipc.invoke(readerChannels.openPaper, { sha256: "not-a-hash", fileName: "x.pdf", content: pdf })).rejects.toThrow("Unexpected input");
+    await expect(ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName: "x.pdf" })).rejects.toThrow("Unexpected input");
     await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: { ...draft, kind: "ink" } })).rejects.toThrow("Unexpected input");
     await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: "missing", draft })).rejects.toThrow();
     await expect(ipc.invoke(readerChannels.updateAnnotation, { id: "missing", change: { color: "#5fb236" } })).rejects.toThrow();
     await expect(ipc.invoke(readerChannels.removeAnnotation, "")).rejects.toThrow("Unexpected input");
+    await host.close();
+  });
+
+  it("keeps a copy of each opened PDF under its hash, once", async () => {
+    const { host, ipc } = await served();
+    await openPaper(ipc);
+    await openPaper(ipc, "renamed copy.pdf");
+    expect(await host.paperFiles.list()).toEqual([sha]);
+    expect(await host.readPaperFile(sha)).toEqual(pdf);
+    await host.close();
+  });
+
+  it("refuses a PDF whose bytes do not match its hash and keeps nothing", async () => {
+    const { host, ipc } = await served();
+    const other = new TextEncoder().encode("%PDF-1.7 something else");
+    await expect(ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName: "x.pdf", content: other })).rejects.toThrow("does not match its hash");
+    expect(await host.paperFiles.list()).toEqual([]);
+    expect(listPapers(host.library)).toEqual([]);
     await host.close();
   });
 

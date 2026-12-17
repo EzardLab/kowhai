@@ -1,6 +1,7 @@
 @import "./ui/ui.css";
 @import "./review/review.css";
 @import "./import/import.css";
+@import "./find-papers/find-papers.css";
 
 html,
 body,

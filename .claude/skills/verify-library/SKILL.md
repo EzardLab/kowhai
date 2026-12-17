@@ -10,8 +10,7 @@ Kowhai is an Electron + React desktop app. Its surface is one main window. The h
 ## Launch
 
 1. `pnpm install --frozen-lockfile` once per checkout.
-2. `pnpm build` after every code change. The harness runs the built app in `apps/desktop/out`, never the dev server, so a stale build proves nothing.
-3. `pnpm verify` (Linux without a display: `xvfb-run -a pnpm verify`).
+2. `pnpm verify` (Linux without a display: `xvfb-run -a pnpm verify`). The harness runs the built app in `apps/desktop/out`, never the dev server. Before it launches, it compares the build with the app and package sources; when the build is missing or older than any of them, it runs `pnpm build` itself and says which files were newer. `--no-build` makes it stop with that message instead.
 
 The harness starts its own Electron process with a fresh `--user-data-dir` in the system temp folder, so it never touches Ezard's real library or another running instance. Ready means the `app-root` test id is visible in a shown window, not just that the process started.
 
@@ -19,7 +18,7 @@ The harness starts its own Electron process with a fresh `--user-data-dir` in th
 
 `pnpm verify --doctor` launches the app, reports the pid it started, the Electron version and whether the user data dir is the isolated temp dir, then closes it. It drives no feature. Run it first whenever a run fails in a way that looks like setup (no window, wrong build, display errors).
 
-- `No build found`: run `pnpm build`.
+- `No build found` or `older than N source file(s)` with `--no-build`: run `pnpm build`, or drop `--no-build`.
 - `No display on Linux`: wrap the command in `xvfb-run -a`.
 - `Isolated user data dir: no`: the app is ignoring `--user-data-dir`. Stop: a run could change real user data.
 

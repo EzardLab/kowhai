@@ -24,11 +24,13 @@ What it leaves out on purpose:
 - The PDF files themselves. `pdf.json` names the file by its SHA-256 and Drive id.
 - Page text (`fulltext.md` in the plan). It comes when #2 stores page text in the library.
 
-Folder names are the paper and member ids when those are safe file names (letters, digits, `.`, `_`, `-`); otherwise a cleaned-up id with a short hash. Two names that differ only in case never share a folder, so the export works on macOS and Windows.
+A paper's folder is named after its citation key (`papers/shih2024digital/`), so the folder tree reads like the library. When a paper's author, year or title changes, its key and folder change with it, and git shows a rename. A member's folder is the member's name in ASCII letters and digits (`ezard-shih`); a name with none, like `梅`, uses the member id. Two names that differ only in case never share a folder, so the export works on macOS and Windows.
 
 The same library always gives the same bytes, so a git commit of a new export shows only what changed.
 
-Citation keys are the first author's family name, the year and the first word of the title that is not a short word like "the", in ASCII (`shih2024digital`). Papers that would share a key get `a`, `b`, `c`. A paper with no author in Latin letters starts with `paper`.
+`library.bib` keeps the title's capitals by putting braces around words that have them (`{AlphaFold}`), so BibTeX styles that change case do not lower them. A thesis whose genre says master's (or 碩士) is `@mastersthesis`, other theses `@phdthesis`; the CSL place goes in `address`, the month of the issued date in `month` (`month = may`) and the accessed date in `urldate` (`2026-03-09`). The DOI keeps the case the source wrote it in; the library compares DOIs in lower case, since DOIs ignore case. `notes.md` follows CommonMark: bold, italic and strikethrough that start or end with punctuation, as often in Chinese, are written as `<strong>`, `<em>` and `<del>`, and a paragraph that starts with `#`, `-`, `>` or `1.` is escaped so it stays a paragraph.
+
+Citation keys are the first author's family name, the year and the first word of the title that is not a short word like "the", in ASCII (`shih2024digital`). Papers that would share a key get `a`, `b`, `c`. Chinese names and titles are written in pinyin with pinyin-pro (MIT): the family name read as a surname (`曾` is `zeng`, `單` is `shan`), and for a title with no Latin word, its first two characters (`李航, 統計學習方法, 2012` is `li2012tongji`). Title characters take their most common reading, so a traditional character with several readings can come out with the other one. A paper with no author starts with the first title word and then the year (`pytorch2025`); with no title word at all, it is `paper` and the year.
 
 ## From the command line
 

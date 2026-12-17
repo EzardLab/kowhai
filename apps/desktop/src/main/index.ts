@@ -11,10 +11,12 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
-import { importExportFileCall, importIdentifiersCall } from "./import-calls";
+import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
+import { readPdfPages } from "./pdf-page-reader";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
+import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -141,8 +143,13 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveReview(ipcMain, host);
+  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
+  serveFindPapers(ipcMain, host, findPapers);
+  app.on("will-quit", () => findPapers.cancel());
   serveLibraryCall(ipcMain, host, importExportFileCall);
-  serveLibraryCall(ipcMain, host, importIdentifiersCall(createMetadataLookup(fetchHttp())));
+  const metadataLookup = createMetadataLookup(fetchHttp());
+  serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
+  serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {

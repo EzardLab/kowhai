@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -5,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
+import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
+import { findPapersFeature } from "./features/find-papers.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -334,7 +337,7 @@ const features = {
       await item.getByTestId("version-restore").click();
       const confirmShot = await evidence.screenshot(window, "versions-confirm.png");
       await item.getByTestId("version-restore-confirm").click();
-      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("移除"));
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("書庫現在有"));
       const restoreText = await window.getByTestId("versions-message").textContent();
       const backupShown = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="before-restore"]').count()) === 1);
       const counts = await window.evaluate(async () => {
@@ -353,7 +356,7 @@ const features = {
           { name: "export writes kowhai-library with its manifest", pass: manifest },
           { name: "the export folder is a git repository", pass: gitRepo },
           { name: "the screen says where it exported", pass: exportText?.includes("kowhai-library") === true, actual: exportText },
-          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("移除 2") === true, actual: restoreText },
+          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("書庫現在有 1 篇論文") === true, actual: restoreText },
           { name: "a before-restore backup appears and holds both papers", pass: backupShown && counts.backup === 2, actual: counts },
           { name: "the library holds one paper after the restore", pass: counts.now === 1, actual: counts },
         ],
@@ -438,6 +441,7 @@ const features = {
   notes: notesFeature,
   "quote-jump": quoteJumpFeature,
   "relocate-annotation": relocateAnnotationFeature,
+  "find-papers": findPapersFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -502,6 +506,11 @@ const features = {
     const problemShown = await problem.waitFor({ timeout: 10_000 }).then(() => true, () => false);
     const problemText = problemShown ? await problem.textContent() : null;
     const problemShot = await evidence.screenshot(window, "import-problem.png");
+    await window.getByTestId("import-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+    const pdfProblem = window.getByTestId("import-problems").locator("li").filter({ hasText: "sample-paper.pdf" });
+    const pdfShown = await pdfProblem.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const pdfText = pdfShown ? await pdfProblem.textContent() : null;
+    const pdfShot = await evidence.screenshot(window, "import-pdf.png");
     const errors = await window.getByTestId("import-error").count();
     return {
       checks: [
@@ -509,9 +518,10 @@ const features = {
         { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
         { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
         { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
+        { name: "a PDF with no DOI is read and asks for its DOI", pass: pdfText?.includes("前 2 頁找不到 DOI 或 arXiv 編號") === true, actual: pdfText },
         { name: "no import error is shown", pass: errors === 0, actual: errors },
       ],
-      screenshots: [firstShot, problemShot],
+      screenshots: [firstShot, problemShot, pdfShot],
     };
   },
 };
@@ -603,6 +613,28 @@ async function waitFor(probe, timeoutMs = 15_000) {
   return false;
 }
 
+async function ensureFreshBuild({ allowBuild }) {
+  const build = await buildState({ inputs: buildInputs(appDir, repoRoot), outputs: buildOutputs(appDir), root: repoRoot });
+  if (build.state === "fresh") {
+    return;
+  }
+  const reason = build.state === "missing"
+    ? `No build found (${build.missing}).`
+    : `The build in apps/desktop/out is older than ${build.newer.length} source file(s), first ${build.newer.slice(0, 3).join(", ")}.`;
+  if (!allowBuild) {
+    throw new Error(`${reason} Run \`pnpm build\` first, or drop --no-build.`);
+  }
+  console.log(`${reason} Building the app first.`);
+  const result = spawnSync("pnpm", ["run", "build"], { cwd: appDir, stdio: "inherit", shell: process.platform === "win32" });
+  if (result.status !== 0) {
+    throw new Error(`pnpm build failed with exit code ${String(result.status)}.`);
+  }
+  const after = await buildState({ inputs: buildInputs(appDir, repoRoot), outputs: buildOutputs(appDir), root: repoRoot });
+  if (after.state !== "fresh") {
+    throw new Error(`The build is still not fresh after pnpm build: ${JSON.stringify(after)}`);
+  }
+}
+
 async function exists(path) {
   try {
     await stat(path);
@@ -622,6 +654,7 @@ async function main() {
       feature: { type: "string", multiple: true },
       out: { type: "string" },
       doctor: { type: "boolean", default: false },
+      "no-build": { type: "boolean", default: false },
     },
   });
   const selected = values.feature ?? Object.keys(features);
@@ -630,10 +663,7 @@ async function main() {
     throw new Error(`Unknown feature: ${unknown.join(", ")}. Known: ${Object.keys(features).join(", ")}`);
   }
 
-  const mainEntry = join(appDir, "out/main/index.js");
-  if (!(await exists(mainEntry))) {
-    throw new Error("No build found at apps/desktop/out. Run `pnpm build` first.");
-  }
+  await ensureFreshBuild({ allowBuild: !values["no-build"] });
   if (process.platform === "linux" && !process.env["DISPLAY"] && !process.env["WAYLAND_DISPLAY"]) {
     throw new Error("No display on Linux. Run under `xvfb-run -a`.");
   }
