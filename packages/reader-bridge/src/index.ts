@@ -1,3 +1,4 @@
+export { anchorQuote, findQuote, layoutText, pagesNearest, rectsForSpan, type Anchor, type LaidOutText, type PageLayout } from "./anchor";
 export { parseAnnotationIds, parseReaderAnnotations, readerAnnotationTypes, type ReaderAnnotation } from "./annotation";
 export {
   changeBetween,
