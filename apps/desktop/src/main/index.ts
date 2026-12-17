@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { LocalFolderStore, googleAuthorizeUrl } from "@kowhai/sync";
+import { LocalFolderStore, LocalPaperFiles, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
@@ -74,6 +74,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
     dataDir,
     mode: "folder",
     store: useFolder ? new LocalFolderStore(folder) : undefined,
+    ...(useFolder ? { paperStore: new LocalPaperFiles(join(folder, "papers")) } : {}),
     autoSync: await loadAutoSync(dataDir),
     schedule: useFolder ? testSchedule(process.env["KOWHAI_SYNC_INTERVAL_MS"]) : {},
   });

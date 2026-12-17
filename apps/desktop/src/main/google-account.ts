@@ -118,7 +118,7 @@ export class GoogleAccount {
         }
       },
     });
-    this.#options.host.useStore("drive", store);
+    this.#options.host.useStore("drive", store, store);
   }
 
   #disconnect(): void {
