@@ -1,9 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
+import { createServer } from "vite";
+import { notesFeature } from "./features/notes.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -62,6 +64,7 @@ const features = {
     const library = window.getByTestId("library-screen");
     await library.waitFor({ state: "visible", timeout: 15_000 });
     const emptyShown = await window.getByTestId("library-empty").isVisible();
+    const libraryError = await window.getByTestId("library-error").isVisible();
     const emptySummary = await window.getByTestId("library-summary").textContent();
     await both("library-empty");
     await window.getByTestId("library-empty").getByRole("button").click();
@@ -89,6 +92,7 @@ const features = {
     return {
       checks: [
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
+        { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
         { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
         { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
@@ -141,6 +145,63 @@ const features = {
       ],
       screenshots: [opened, highlightedShot],
     };
+  },
+  "annotate-pdf": async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-annotate-"));
+    const first = "People and agents read";
+    const second = "A highlight on the line above";
+    const green = "#5fb236";
+    let current;
+    try {
+      current = await launchReader(userDataDir);
+      const events = current.window.getByTestId("annotation-event");
+      await highlightLine(current.window, first);
+      const oneCard = await waitFor(async () => (await events.count()) === 1);
+      await highlightLine(current.window, second);
+      const twoCards = await waitFor(async () => (await events.count()) === 2);
+      const quotes = twoCards ? await events.allTextContents() : [];
+      await events.nth(0).locator(`[data-testid="annotation-color"][data-color="${green}"]`).click();
+      const recoloured = await waitFor(async () => (await events.nth(0).getAttribute("data-color")) === green);
+      await events.nth(1).getByTestId("annotation-delete").click();
+      const deleted = await waitFor(async () => (await events.count()) === 1);
+      const readerItems = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1);
+      const beforeShot = await evidence.screenshot(current.window, "annotate-pdf-edited.png");
+      await current.app.close();
+
+      current = await launchReader(userDataDir);
+      const kept = current.window.getByTestId("annotation-event");
+      const keptOne = await waitFor(async () => (await kept.count()) === 1, 30_000);
+      const keptText = keptOne ? await kept.first().textContent() : null;
+      const keptColor = keptOne ? await kept.first().getAttribute("data-color") : null;
+      const keptRelocate = keptOne ? await kept.first().getAttribute("data-relocate") : null;
+      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1, 30_000);
+      const errors = await current.window.getByTestId("reader-error").count();
+      const afterShot = await evidence.screenshot(current.window, "annotate-pdf-reopened.png");
+      return {
+        checks: [
+          { name: "the first highlight becomes one card", pass: oneCard },
+          {
+            name: "the second highlight adds a second card quoting its line",
+            pass: twoCards && quotes[0]?.includes(first) === true && quotes[1]?.includes(second) === true,
+            actual: quotes,
+          },
+          { name: "picking green recolours the first card", pass: recoloured },
+          { name: "deleting the second card leaves one", pass: deleted },
+          { name: "zotero/reader lists one highlight after the delete", pass: readerItems },
+          {
+            name: "after a restart the green highlight is still there and needs no relocating",
+            pass: keptOne && keptText?.includes(first) === true && keptColor === green && keptRelocate === "no",
+            actual: { keptText, keptColor, keptRelocate },
+          },
+          { name: "zotero/reader draws the saved highlight again", pass: redrawn },
+          { name: "no reader error is shown", pass: errors === 0, actual: errors },
+        ],
+        screenshots: [beforeShot, afterShot],
+      };
+    } finally {
+      await current?.app.close().catch(() => current.app.process().kill());
+      await rm(userDataDir, { recursive: true, force: true });
+    }
   },
   "sync-folder": async ({ evidence }) => {
     const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
@@ -207,6 +268,153 @@ const features = {
       await rm(root, { recursive: true, force: true });
     }
   },
+  versions: async ({ evidence }) => {
+    const root = await mkdtemp(join(tmpdir(), "kowhai-verify-versions-"));
+    const syncFolder = join(root, "sync");
+    const exportParent = join(root, "export");
+    await mkdir(syncFolder);
+    await mkdir(exportParent);
+    const seed = await loadSeed();
+    let opened;
+    try {
+      seed(syncFolder, "seed-a", ["Attention is all you need"]);
+      opened = await electron.launch({
+        args: [appDir, `--user-data-dir=${join(root, "profile")}`],
+        cwd: appDir,
+        env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_EXPORT_FOLDER: exportParent },
+      });
+      const window = await opened.firstWindow();
+      const syncNow = async () => {
+        await window.getByTestId("nav-sync").click();
+        await window.getByTestId("sync-now").click();
+        return waitFor(async () => (await window.getByTestId("sync-status").getAttribute("data-state")) === "ok");
+      };
+      const firstSync = await syncNow();
+      await window.getByTestId("nav-versions").click();
+      const screenShown = await window.getByTestId("versions-screen").waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false);
+      const autoAtStart = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="auto"]').count()) >= 1);
+      await window.getByTestId("version-label").fill("one paper");
+      await window.getByTestId("version-save").click();
+      const saved = window.getByTestId("version-item").filter({ hasText: "one paper" });
+      const savedShown = await waitFor(async () => (await saved.count()) === 1);
+      const savedId = await saved.getAttribute("data-version");
+      const savedShot = await evidence.screenshot(window, "versions-saved.png");
+      await window.getByTestId("export-folder").click();
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("kowhai-library"));
+      const exportText = await window.getByTestId("versions-message").textContent();
+      const exported = join(exportParent, "kowhai-library");
+      const manifest = await exists(join(exported, "kowhai-export.json"));
+      const gitRepo = await exists(join(exported, ".git"));
+      const exportShot = await evidence.screenshot(window, "versions-exported.png");
+      seed(syncFolder, "seed-b", ["Deep learning"]);
+      const secondSync = await syncNow();
+      await window.getByTestId("nav-versions").click();
+      const item = window.locator(`[data-testid="version-item"][data-version="${savedId ?? ""}"]`);
+      await item.getByTestId("version-restore").click();
+      const confirmShot = await evidence.screenshot(window, "versions-confirm.png");
+      await item.getByTestId("version-restore-confirm").click();
+      await waitFor(async () => ((await window.getByTestId("versions-message").textContent()) ?? "").includes("移除"));
+      const restoreText = await window.getByTestId("versions-message").textContent();
+      const backupShown = await waitFor(async () => (await window.locator('[data-testid="version-item"][data-reason="before-restore"]').count()) === 1);
+      const counts = await window.evaluate(async () => {
+        const versions = await globalThis.kowhai.versions.list();
+        const backup = versions.find((version) => version.reason === "before-restore")?.counts.papers;
+        const now = (await globalThis.kowhai.versions.save("after restore")).counts.papers;
+        return { backup, now };
+      });
+      const restoredShot = await evidence.screenshot(window, "versions-restored.png");
+      return {
+        checks: [
+          { name: "the seeded paper arrives through the sync folder", pass: firstSync && secondSync },
+          { name: "the versions screen opens from the side bar", pass: screenShown },
+          { name: "an automatic version is saved at start", pass: autoAtStart },
+          { name: "a named version appears in the list", pass: savedShown },
+          { name: "export writes kowhai-library with its manifest", pass: manifest },
+          { name: "the export folder is a git repository", pass: gitRepo },
+          { name: "the screen says where it exported", pass: exportText?.includes("kowhai-library") === true, actual: exportText },
+          { name: "restoring removes the paper added after the version", pass: restoreText?.includes("移除 2") === true, actual: restoreText },
+          { name: "a before-restore backup appears and holds both papers", pass: backupShown && counts.backup === 2, actual: counts },
+          { name: "the library holds one paper after the restore", pass: counts.now === 1, actual: counts },
+        ],
+        screenshots: [savedShot, exportShot, confirmShot, restoredShot],
+      };
+    } finally {
+      if (opened) {
+        await opened.close().catch(() => opened.process().kill());
+      }
+      await rm(root, { recursive: true, force: true });
+      }
+    },
+  review: async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-review-"));
+    await copyFile(join(appDir, "e2e/fixtures/review-library.kowhai"), join(userDataDir, "library.kowhai"));
+    const launchReview = async () => {
+      const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
+      const window = await app.firstWindow();
+      await window.getByTestId("nav-review").click();
+      await window.getByTestId("review-claim").first().waitFor({ state: "visible", timeout: 15_000 });
+      return { app, window };
+    };
+    const card = (window, index) => window.getByTestId("review-claim").nth(index);
+    const stateOf = (window, index) => card(window, index).getAttribute("data-state");
+    const shots = [];
+    let app;
+    try {
+      const first = await launchReview();
+      app = first.app;
+      const { window } = first;
+      const title = await window.getByTestId("review-title").textContent();
+      const countBefore = await window.getByTestId("review-count").textContent();
+      const cards = await window.getByTestId("review-claim").count();
+      const flags = await window.getByTestId("review-quote-flag").count();
+      for (const theme of ["light", "dark"]) {
+        await window.evaluate((value) => {
+          globalThis.document.documentElement.dataset["theme"] = value;
+        }, theme);
+        shots.push(await evidence.screenshot(window, `review-pending-${theme}.png`));
+      }
+      await window.evaluate(() => {
+        delete globalThis.document.documentElement.dataset["theme"];
+      });
+      await card(window, 2).click();
+      const flaggedCheck = await window.getByTestId("review-quote").getAttribute("data-check");
+      await card(window, 0).getByTestId("review-confirm").click();
+      await waitFor(async () => (await stateOf(window, 0)) === "verified");
+      await card(window, 1).getByTestId("review-edit").click();
+      await card(window, 1).getByTestId("review-edit-text").fill("在 WMT 2014 英德翻譯拿到 28.4 BLEU。");
+      await card(window, 1).getByTestId("review-edit-save").click();
+      await waitFor(async () => (await stateOf(window, 1)) === "verified");
+      await card(window, 2).getByTestId("review-reject").click();
+      await card(window, 2).getByTestId("review-reject-reason").fill("原文找不到這句");
+      await card(window, 2).getByTestId("review-reject-save").click();
+      await waitFor(async () => (await stateOf(window, 2)) === "rejected");
+      const countAfter = await window.getByTestId("review-count").textContent();
+      shots.push(await evidence.screenshot(window, "review-done.png"));
+      await app.close();
+      app = undefined;
+      const again = await launchReview();
+      app = again.app;
+      const states = await Promise.all([0, 1, 2, 3].map((index) => stateOf(again.window, index)));
+      const edited = await card(again.window, 1).getByTestId("review-claim-text").textContent();
+      const reason = await card(again.window, 2).getByTestId("review-reason").textContent();
+      return {
+        checks: [
+          { name: "the sample paper's claims open", pass: title === "Attention Is All You Need", actual: title },
+          { name: "four claims wait at the start", pass: countBefore === "4 個待確認" && cards === 4, actual: { countBefore, cards } },
+          { name: "two quotes are flagged 引文不符", pass: flags === 2, actual: flags },
+          { name: "the quote panel explains a quote that was not found", pass: flaggedCheck === "not-found", actual: flaggedCheck },
+          { name: "confirm, edit and reject leave one claim waiting", pass: countAfter === "1 個待確認", actual: countAfter },
+          { name: "the review is kept after a restart", pass: JSON.stringify(states) === JSON.stringify(["verified", "verified", "rejected", "pending"]), actual: states },
+          { name: "the edited text and the reason are kept", pass: edited === "在 WMT 2014 英德翻譯拿到 28.4 BLEU。" && reason === "退回原因：原文找不到這句", actual: { edited, reason } },
+        ],
+        screenshots: shots,
+      };
+    } finally {
+      await app?.close();
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+  },
+  notes: notesFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -253,7 +461,86 @@ const features = {
       screenshots: shots,
     };
   },
+  import: async ({ window, evidence }) => {
+    const exportFile = join(repoRoot, "packages/importer/test/fixtures/zotero/library.json");
+    await window.getByTestId("nav-import").click();
+    const shown = await window.getByTestId("import-screen").waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const summary = window.getByTestId("import-summary");
+    await window.getByTestId("import-file").setInputFiles(exportFile);
+    const firstDone = await summary.filter({ hasText: "新增 20 篇" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const added = await window.getByTestId("import-added").locator("li").count();
+    const firstShot = await evidence.screenshot(window, "import-added.png");
+    await window.getByTestId("import-file").setInputFiles(exportFile);
+    const secondDone = await summary.filter({ hasText: "20 篇已在書庫" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const secondText = await summary.textContent();
+    await window.getByTestId("import-identifiers").fill("no identifier here");
+    await window.getByTestId("import-lookup").click();
+    const problem = window.getByTestId("import-problems").locator("li").first();
+    const problemShown = await problem.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const problemText = problemShown ? await problem.textContent() : null;
+    const problemShot = await evidence.screenshot(window, "import-problem.png");
+    const errors = await window.getByTestId("import-error").count();
+    return {
+      checks: [
+        { name: "匯入 opens from the side bar", pass: shown },
+        { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
+        { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
+        { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
+        { name: "no import error is shown", pass: errors === 0, actual: errors },
+      ],
+      screenshots: [firstShot, problemShot],
+    };
+  },
 };
+
+async function loadSeed() {
+  const server = await createServer({
+    root: appDir,
+    configFile: false,
+    appType: "custom",
+    logLevel: "silent",
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  try {
+    const module = await server.ssrLoadModule(join(appDir, "e2e/seed-library.ts"));
+    return module.writeSeedDevice;
+  } finally {
+    await server.close();
+  }
+}
+
+async function launchReader(userDataDir) {
+  const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
+  const window = await app.firstWindow();
+  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
+  await readerFrames(window).viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
+  return { app, window };
+}
+
+function readerFrames(window) {
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  return { reader, viewer: reader.frameLocator('iframe[src*="viewer.html"]') };
+}
+
+async function highlightLine(window, text) {
+  const { reader, viewer } = readerFrames(window);
+  const line = viewer.locator(".textLayer span", { hasText: text }).first();
+  await line.waitFor({ state: "visible", timeout: 30_000 });
+  const tool = reader.locator(".toolbar-button.highlight");
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error(`The line ${JSON.stringify(text)} has no position on screen`);
+  }
+  const middle = box.y + box.height / 2;
+  await window.mouse.move(box.x + 1, middle);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+  await window.mouse.up();
+}
 
 async function launchProfile(userDataDir, syncFolder) {
   const app = await electron.launch({

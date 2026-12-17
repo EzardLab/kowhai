@@ -17,9 +17,16 @@ function GoogleControls(props: {
   return (
     <div className="sync-row" data-testid="google-account" data-state={account.state}>
       {account.state === "signed-in" ? (
-        <Button data-testid="google-sign-out" onClick={props.onSignOut}>
-          登出 Google
-        </Button>
+        <>
+          {account.email === "" ? null : (
+            <span className="sync-muted" data-testid="google-email">
+              已登入 {account.email}
+            </span>
+          )}
+          <Button data-testid="google-sign-out" onClick={props.onSignOut}>
+            登出 Google
+          </Button>
+        </>
       ) : (
         <Button variant="primary" data-testid="google-sign-in" disabled={account.state === "signing-in"} onClick={props.onSignIn}>
           用 Google 登入
