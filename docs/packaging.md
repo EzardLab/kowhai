@@ -4,8 +4,7 @@
 
 | System | File | Made from |
 |---|---|---|
-| macOS (Apple silicon) | `kowhai-<version>-mac-arm64.dmg` | `mac-arm64/Kowhai.app` |
-| macOS (Intel) | `kowhai-<version>-mac-x64.dmg` | `mac/Kowhai.app` |
+| macOS (Apple silicon and Intel) | `kowhai-<version>-mac-universal.dmg` | `mac-universal/Kowhai.app` |
 | Windows | `kowhai-<version>-win-x64.exe` (NSIS) | `win-unpacked/Kowhai.exe` |
 | Linux | `kowhai-<version>-linux-x86_64.AppImage` | `linux-unpacked/kowhai` |
 
