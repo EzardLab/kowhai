@@ -4,15 +4,14 @@ import type { DriveAccount } from "./account-binding";
 import {
   parseDriveAbout,
   parseDriveFile,
-  parseDriveFileList,
   parseDriveFileMetadata,
   parseDriveFolder,
   parseDriveFolderList,
-  parseDrivePaperFile,
-  parseDrivePaperFileList,
-  type DriveFile,
-  type DrivePaperFile,
+  parseDriveItem,
+  parseDriveItemList,
+  type DriveListedItem,
 } from "./boundaries/drive-responses";
+import { DriveFolders, sha256Property, type ArrangeReport, type DriveItem, type DriveItemChange, type PaperPlace } from "./drive-folders";
 import { isSha256, paperFileName, type RemotePaperFile, type RemotePaperFiles } from "./paper-files";
 import { RemoteStoreError, type RemoteFile, type RemoteStore } from "./remote-store";
 
@@ -23,8 +22,8 @@ const folderMimeType = "application/vnd.google-apps.folder";
 const fileFields = "id,name,version";
 const libraryProperty = "kowhaiLibrary";
 const paperFileProperty = "kowhaiPaperFile";
-const sha256Property = "kowhaiSha256";
-const paperFileFields = "id,name,version,appProperties";
+const folderProperty = "kowhaiFolder";
+const itemFields = "id,name,version,parents,appProperties";
 const largestSimpleUpload = 4 * 1024 * 1024;
 
 export type AccessTokenProvider = (options: { readonly forceRefresh: boolean }) => Promise<string>;
@@ -43,6 +42,9 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
   readonly #getAccessToken: AccessTokenProvider;
   readonly #fetch: typeof fetch;
   readonly #apiBase: string;
+  readonly #folders: DriveFolders;
+  #deviceFiles = new Map<string, DriveItem>();
+  #paperFiles = new Map<string, DriveItem>();
   #folderId: Promise<string> | undefined;
 
   constructor(options: GoogleDriveStoreOptions) {
@@ -57,29 +59,70 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
     this.#getAccessToken = options.getAccessToken;
     this.#fetch = options.fetch ?? fetch;
     this.#apiBase = options.apiBase ?? defaultDriveApiBase;
+    this.#folders = new DriveFolders({
+      rootFolder: () => this.#folder(),
+      listFolders: () => this.#listItems(folderProperty, "folder list"),
+      createFolder: (name, parent, appProperties) => this.#createFolder(name, parent, appProperties),
+      isThere: async (id) => (await this.get(id)) !== undefined,
+      change: (item, change) => this.#change(item, change),
+    });
   }
 
   async list(): Promise<readonly RemoteFile[]> {
-    const files: DriveFile[] = [];
-    await this.#eachPage(libraryProperty, fileFields, (text) => {
-      const page = checked(parseDriveFileList(text), "file list");
-      files.push(...page.files);
-      return page.nextPageToken;
-    });
-    return files;
+    const files = await this.#listItems(libraryProperty, "file list");
+    this.#deviceFiles = byId(files);
+    return files.map(({ id, name, version }) => ({ id, name, version }));
   }
 
   async listPaperFiles(): Promise<readonly RemotePaperFile[]> {
-    const files: DrivePaperFile[] = [];
-    await this.#eachPage(paperFileProperty, paperFileFields, (text) => {
-      const page = checked(parseDrivePaperFileList(text), "paper file list");
-      files.push(...page.files);
-      return page.nextPageToken;
-    });
+    const files = await this.#listItems(paperFileProperty, "paper file list");
+    this.#paperFiles = byId(files);
     return files.flatMap((file) => {
-      const sha256 = file.appProperties?.[sha256Property];
+      const sha256 = file.appProperties[sha256Property];
       return sha256 !== undefined && isSha256(sha256) ? [{ id: file.id, sha256, version: file.version }] : [];
     });
+  }
+
+  arrange(places: readonly PaperPlace[]): Promise<ArrangeReport> {
+    return this.#folders.arrange([...this.#deviceFiles.values()], [...this.#paperFiles.values()], places);
+  }
+
+  async #createFolder(name: string, parent: string, appProperties: Readonly<Record<string, string>>): Promise<DriveItem> {
+    const metadata = {
+      name,
+      mimeType: folderMimeType,
+      parents: [parent],
+      appProperties: { ...appProperties, [folderProperty]: this.#libraryId },
+    };
+    const url = new URL(`${this.#apiBase}/drive/v3/files`);
+    url.searchParams.set("fields", "id,name");
+    const text = await this.#text(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify(metadata),
+    });
+    return { ...metadata, id: checked(parseDriveFolder(text), "created folder").id };
+  }
+
+  async #change(item: DriveItem, change: DriveItemChange): Promise<DriveItem> {
+    const url = new URL(`${this.#apiBase}/drive/v3/files/${encodeURIComponent(item.id)}`);
+    url.searchParams.set("fields", itemFields);
+    if (change.move !== undefined) {
+      url.searchParams.set("addParents", change.move.to);
+      url.searchParams.set("removeParents", change.move.from);
+    }
+    const text = await this.#text(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ name: change.name, appProperties: change.appProperties }),
+    });
+    const changed = checked(parseDriveItem(text), "changed file");
+    for (const known of [this.#deviceFiles, this.#paperFiles]) {
+      if (known.has(item.id)) {
+        known.set(item.id, changed);
+      }
+    }
+    return changed;
   }
 
   readPaperFile(id: string): Promise<Uint8Array> {
@@ -98,12 +141,13 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
     const text = await this.#resumableUpload({
       method: "POST",
       path: "/upload/drive/v3/files",
-      fields: paperFileFields,
+      fields: fileFields,
       metadata,
       contentType: "application/pdf",
       content,
     });
-    const file = checked(parseDrivePaperFile(text), "uploaded paper file");
+    const file = checked(parseDriveFile(text), "uploaded paper file");
+    this.#paperFiles.set(file.id, { ...metadata, id: file.id });
     return { id: file.id, sha256, version: file.version };
   }
 
@@ -139,19 +183,23 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
     });
   }
 
-  async #eachPage(property: string, fields: string, readPage: (text: string) => string | undefined): Promise<void> {
+  async #listItems(property: string, what: string): Promise<DriveListedItem[]> {
+    const items: DriveListedItem[] = [];
     let pageToken: string | undefined;
     do {
       const url = new URL(`${this.#apiBase}/drive/v3/files`);
       url.searchParams.set("q", `appProperties has { key = '${property}' and value = '${this.#libraryId}' } and trashed = false`);
-      url.searchParams.set("fields", `nextPageToken,files(${fields})`);
+      url.searchParams.set("fields", `nextPageToken,files(${itemFields})`);
       url.searchParams.set("pageSize", "1000");
       url.searchParams.set("spaces", "drive");
       if (pageToken !== undefined) {
         url.searchParams.set("pageToken", pageToken);
       }
-      pageToken = readPage(await this.#text(url, { method: "GET" }));
+      const page = checked(parseDriveItemList(await this.#text(url, { method: "GET" })), what);
+      items.push(...page.files);
+      pageToken = page.nextPageToken;
     } while (pageToken !== undefined);
+    return items;
   }
 
   async get(id: string): Promise<RemoteFile | undefined> {
@@ -199,7 +247,7 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
         contentType: "application/octet-stream",
         content,
       });
-      return checked(parseDriveFile(text), "created file");
+      return this.#created(text, metadata);
     }
     const url = new URL(`${this.#apiBase}/upload/drive/v3/files`);
     url.searchParams.set("uploadType", "multipart");
@@ -211,7 +259,13 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
       headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
       body,
     });
-    return checked(parseDriveFile(text), "created file");
+    return this.#created(text, metadata);
+  }
+
+  #created(text: string, metadata: Omit<DriveItem, "id">): RemoteFile {
+    const file = checked(parseDriveFile(text), "created file");
+    this.#deviceFiles.set(file.id, { ...metadata, id: file.id });
+    return file;
   }
 
   async update(id: string, content: Uint8Array): Promise<RemoteFile> {
@@ -304,6 +358,10 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
       throw new RemoteStoreError(`Could not reach Google Drive: ${message}`, { retryable: true });
     }
   }
+}
+
+function byId(files: readonly DriveItem[]): Map<string, DriveItem> {
+  return new Map(files.map((file) => [file.id, file]));
 }
 
 function urlOrUndefined(text: string): URL | undefined {

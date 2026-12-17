@@ -60,6 +60,36 @@ Real Drive is untested: that `drive.file` lets the other computer read the PDFs,
 
 Tested (`paper-file-sync.test.ts`, fake Drive): upload on one computer and download on the other with request counts; a 6 MB file with bytes that look like a multipart boundary; a missing file; a damaged Drive copy (not saved, not downloaded twice); a damaged local copy (not uploaded); a failed `PUT` retried on the next sync; Drive listing the new file two lists late (one copy); overlapping syncs; a removed paper; paper files kept out of the device file list; two libraries kept apart; an upload address on another site refused; a shared folder instead of Drive. In `library-host.test.ts`: two app profiles share a PDF through a test folder; a failing paper store fails the sync after the library synced; no paper store, no paper sync. In `google-account.test.ts`: after sign-in a paper file goes to the fake Drive. Removing the late-listing guard or the download hash check on purpose fails a test.
 
+## Folders a person can read (2026-12-17)
+
+Ezard opened Drive and could not tell which PDF was which paper. After each good library sync the app now puts the files in place:
+
+```
+Kowhai/
+  papers/shih2024digital/shih2024digital.pdf
+  _sync/device-<deviceId>.kowhai
+```
+
+| Part | Where |
+|---|---|
+| Deciding and doing the moves (`DriveFolders`) | `packages/sync/src/drive-folders.ts` |
+| Drive requests (`GoogleDriveStore.arrange`) | `packages/sync/src/google-drive-store.ts` |
+| Names: the citation keys of the export ([export-format.md](../export-format.md)), from `citationKeys` in `packages/versions` | `paperPlaces` in `apps/desktop/src/main/library-host.ts` |
+
+- **The `.kowhai` files stay binary.** They hold the Yjs state that lets two computers merge offline edits. Plain files in their place would lose one side.
+- **Arranging is a step after sync, not part of it.** Files are still uploaded to `Kowhai/` and found by `appProperties`, so a name or a place never decides what syncs, and versions up to 0.1.1 still read everything. A failure here never makes a sync fail; the next sync tries again.
+- **Files already in Drive are moved and renamed, not uploaded again.** Each change is one metadata `PATCH`.
+- **Kowhai records the name it gave** in `appProperties` (`kowhaiPlacedAs`). When it matches the paper's name now, there is nothing to do, so a sync with everything in place makes no extra request. A name or a place the person chose in Drive is kept, also when the paper's key changes later.
+- **At most 40 files per sync**, because library edits wait while files are moved. The rest go in the next syncs, a minute apart.
+- **One folder per paper, not one per collection**, because a paper can be in several collections and a Drive file has one parent. Two papers with the same PDF share the first paper's folder.
+- **Nothing is deleted.** A PDF whose paper was removed stays where it is. Two computers making the same folder at the same moment can leave an empty one.
+- A folder just made is used before Drive lists it only after a `get` says it is not in the trash, so a PDF is never moved into a deleted folder.
+- A shared test folder (`KOWHAI_SYNC_FOLDER`) keeps its flat layout.
+
+Requests: each PDF 1, plus 1 for a new paper folder; a sync with something to move adds 1 list, and one `get` per folder Drive does not list yet. Readable notes, annotations and `library.bib` in Drive are not part of this.
+
+Tested on the fake Drive (`drive-folders.test.ts`, `drive-folders.property.test.ts`, `google-account.test.ts`). Not yet on real Drive: moving and renaming with the `drive.file` scope.
+
 ## What the person sees (sync status)
 
 `SyncStatus` (shared bridge) carries `problem` for a failed sync and `papers` for the paper files of the last good one. `syncProblemOf` in `packages/sync/src/sync-problem.ts` sorts a failure into `offline` (no answer from Drive), `sign-in` (401 or a refused sign-in), `drive-full` (403 storage quota), `rate-limited` (429 or a 403 rate limit), `server` (5xx) or `other`; a test folder is never called offline. The sync screen and the top bar say these in Traditional Chinese (`renderer/sync/sync-status.ts`): for example 「連不上 Google Drive，請檢查網路，稍後會自動再試」, 「已同步，收到 2 個 PDF」, or 「已同步，有 2 個 PDF 沒有同步：Google Drive 空間已滿…」. Main's English detail stays in `message` and shows as the tooltip of the status, and in full only for `other`.

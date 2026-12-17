@@ -9,10 +9,10 @@ export interface FakeDriveRequest {
 
 interface StoredFile {
   readonly id: string;
-  readonly name: string;
+  name: string;
   readonly mimeType: string;
-  readonly parents: readonly string[];
-  readonly appProperties: Readonly<Record<string, string>>;
+  parents: readonly string[];
+  appProperties: Readonly<Record<string, string>>;
   content: Uint8Array;
   version: number;
   trashed: boolean;
@@ -37,6 +37,11 @@ const metadataSchema = z.object({
   name: z.string(),
   mimeType: z.string().optional(),
   parents: z.array(z.string()).optional(),
+  appProperties: z.record(z.string(), z.string()).optional(),
+});
+
+const changeSchema = z.object({
+  name: z.string().optional(),
   appProperties: z.record(z.string(), z.string()).optional(),
 });
 
@@ -100,10 +105,60 @@ export class FakeDrive {
     return [...this.#files.values()].find((file) => file.name === name && !file.trashed)?.content;
   }
 
+  paths(): string[] {
+    return [...this.#files.values()]
+      .filter((file) => !file.trashed && file.mimeType !== folderMimeType)
+      .map((file) => this.#pathOf(file))
+      .sort();
+  }
+
+  folderPaths(): string[] {
+    return [...this.#files.values()]
+      .filter((file) => !file.trashed && file.mimeType === folderMimeType)
+      .map((file) => this.#pathOf(file))
+      .sort();
+  }
+
+  personRenames(path: string, name: string): void {
+    const file = this.#at(path);
+    file.name = name;
+    file.version += 1;
+  }
+
+  personMoves(path: string, folderPath: string): void {
+    const file = this.#at(path);
+    file.parents = [this.#at(folderPath).id];
+    file.version += 1;
+  }
+
+  personMakesFolder(name: string): void {
+    this.#store({ name, mimeType: folderMimeType, content: new Uint8Array() });
+  }
+
+  #at(path: string): StoredFile {
+    const file = [...this.#files.values()].find((entry) => !entry.trashed && this.#pathOf(entry) === path);
+    if (file === undefined) {
+      throw new Error(`Nothing at ${path}`);
+    }
+    return file;
+  }
+
+  #pathOf(file: StoredFile): string {
+    const parent = this.#files.get(file.parents[0] ?? "");
+    return parent === undefined ? file.name : `${this.#pathOf(parent)}/${file.name}`;
+  }
+
   trash(name: string): void {
-    for (const file of this.#files.values()) {
-      if (file.name === name) {
-        file.trashed = true;
+    for (const file of [...this.#files.values()].filter((entry) => entry.name === name)) {
+      this.#trash(file);
+    }
+  }
+
+  #trash(file: StoredFile): void {
+    file.trashed = true;
+    for (const child of this.#files.values()) {
+      if (!child.trashed && child.parents.includes(file.id)) {
+        this.#trash(child);
       }
     }
   }
@@ -242,6 +297,9 @@ export class FakeDrive {
       return this.#replaceContent(session.fileId, body);
     }
     const fileMatch = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
+    if (method === "PATCH" && fileMatch?.[1] !== undefined) {
+      return this.#change(decodeURIComponent(fileMatch[1]), query, body);
+    }
     if (method === "GET" && fileMatch?.[1] !== undefined && query["alt"] === undefined) {
       const file = this.#files.get(decodeURIComponent(fileMatch[1]));
       if (file === undefined) {
@@ -257,6 +315,28 @@ export class FakeDrive {
       return new Response(file.content.slice(), { status: 200 });
     }
     return new Response(`Fake Drive has no route for ${method} ${path}`, { status: 400 });
+  }
+
+  #change(id: string, query: Readonly<Record<string, string>>, body: Uint8Array): Response {
+    const file = this.#files.get(id);
+    const change = parseJson(changeSchema, new TextDecoder().decode(body));
+    if (!change.ok) {
+      return new Response(change.error, { status: 400 });
+    }
+    const added = query["addParents"];
+    if (file === undefined || file.trashed || (added !== undefined && this.#files.get(added)?.trashed !== false)) {
+      return new Response("File not found", { status: 404 });
+    }
+    const kept = file.parents.filter((parent) => parent !== query["removeParents"]);
+    const parents = added === undefined ? kept : [...kept, added];
+    if (parents.length > 1) {
+      return new Response("A file cannot have more than one parent", { status: 403 });
+    }
+    file.parents = parents;
+    file.name = change.value.name ?? file.name;
+    file.appProperties = { ...file.appProperties, ...change.value.appProperties };
+    file.version += 1;
+    return json(describeFully(file));
   }
 
   #replaceContent(id: string, body: Uint8Array): Response {
@@ -296,7 +376,7 @@ export class FakeDrive {
     const page = matching.slice(start, start + pageSize);
     const next = start + pageSize < matching.length ? String(start + pageSize) : undefined;
     const withProperties = query["fields"]?.includes("appProperties") === true;
-    const files = page.map((file) => (withProperties ? { ...describe(file), appProperties: file.appProperties } : describe(file)));
+    const files = page.map((file) => (withProperties ? describeFully(file) : describe(file)));
     return json(next === undefined ? { files } : { files, nextPageToken: next });
   }
 
@@ -325,6 +405,10 @@ export class FakeDrive {
 
 function describe(file: StoredFile): { id: string; name: string; version: string } {
   return { id: file.id, name: file.name, version: String(file.version) };
+}
+
+function describeFully(file: StoredFile) {
+  return { ...describe(file), parents: file.parents, appProperties: file.appProperties };
 }
 
 function json(value: unknown): Response {
