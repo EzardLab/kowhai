@@ -25,6 +25,7 @@ const libraryProperty = "kowhaiLibrary";
 const paperFileProperty = "kowhaiPaperFile";
 const sha256Property = "kowhaiSha256";
 const paperFileFields = "id,name,version,appProperties";
+const largestSimpleUpload = 4 * 1024 * 1024;
 
 export type AccessTokenProvider = (options: { readonly forceRefresh: boolean }) => Promise<string>;
 
@@ -88,36 +89,54 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
   async createPaperFile(sha256: string, content: Uint8Array): Promise<RemotePaperFile> {
     const name = paperFileName(sha256);
     const folderId = await this.#folder();
-    const start = new URL(`${this.#apiBase}/upload/drive/v3/files`);
-    start.searchParams.set("uploadType", "resumable");
-    start.searchParams.set("fields", paperFileFields);
     const metadata = {
       name,
       mimeType: "application/pdf",
       parents: [folderId],
       appProperties: { [paperFileProperty]: this.#libraryId, [sha256Property]: sha256 },
     };
-    const session = await this.#request(start, {
+    const text = await this.#resumableUpload({
       method: "POST",
+      path: "/upload/drive/v3/files",
+      fields: paperFileFields,
+      metadata,
+      contentType: "application/pdf",
+      content,
+    });
+    const file = checked(parseDrivePaperFile(text), "uploaded paper file");
+    return { id: file.id, sha256, version: file.version };
+  }
+
+  async #resumableUpload(upload: {
+    readonly method: "POST" | "PATCH";
+    readonly path: string;
+    readonly fields: string;
+    readonly metadata: unknown;
+    readonly contentType: string;
+    readonly content: Uint8Array;
+  }): Promise<string> {
+    const start = new URL(`${this.#apiBase}${upload.path}`);
+    start.searchParams.set("uploadType", "resumable");
+    start.searchParams.set("fields", upload.fields);
+    const session = await this.#request(start, {
+      method: upload.method,
       headers: {
         "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": "application/pdf",
-        "X-Upload-Content-Length": String(content.length),
+        "X-Upload-Content-Type": upload.contentType,
+        "X-Upload-Content-Length": String(upload.content.length),
       },
-      body: JSON.stringify(metadata),
+      body: JSON.stringify(upload.metadata),
     });
     const location = session.headers.get("Location");
     const uploadUrl = location === null ? undefined : urlOrUndefined(location);
     if (uploadUrl === undefined || uploadUrl.origin !== new URL(this.#apiBase).origin) {
       throw new RemoteStoreError("Google Drive did not give an upload address on its own site", { retryable: true });
     }
-    const text = await this.#text(uploadUrl, {
+    return this.#text(uploadUrl, {
       method: "PUT",
-      headers: { "Content-Type": "application/pdf" },
-      body: content,
+      headers: { "Content-Type": upload.contentType },
+      body: upload.content,
     });
-    const file = checked(parseDrivePaperFile(text), "uploaded paper file");
-    return { id: file.id, sha256, version: file.version };
   }
 
   async #eachPage(property: string, fields: string, readPage: (text: string) => string | undefined): Promise<void> {
@@ -170,11 +189,22 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
 
   async create(name: string, content: Uint8Array): Promise<RemoteFile> {
     const folderId = await this.#folder();
+    const metadata = { name, parents: [folderId], appProperties: { [libraryProperty]: this.#libraryId } };
+    if (content.length > largestSimpleUpload) {
+      const text = await this.#resumableUpload({
+        method: "POST",
+        path: "/upload/drive/v3/files",
+        fields: fileFields,
+        metadata,
+        contentType: "application/octet-stream",
+        content,
+      });
+      return checked(parseDriveFile(text), "created file");
+    }
     const url = new URL(`${this.#apiBase}/upload/drive/v3/files`);
     url.searchParams.set("uploadType", "multipart");
     url.searchParams.set("fields", fileFields);
     const boundary = `kowhai-${randomUUID()}`;
-    const metadata = { name, parents: [folderId], appProperties: { [libraryProperty]: this.#libraryId } };
     const body = multipartBody(boundary, metadata, content);
     const text = await this.#text(url, {
       method: "POST",
@@ -185,6 +215,17 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
   }
 
   async update(id: string, content: Uint8Array): Promise<RemoteFile> {
+    if (content.length > largestSimpleUpload) {
+      const text = await this.#resumableUpload({
+        method: "PATCH",
+        path: `/upload/drive/v3/files/${encodeURIComponent(id)}`,
+        fields: fileFields,
+        metadata: {},
+        contentType: "application/octet-stream",
+        content,
+      });
+      return checked(parseDriveFile(text), "updated file");
+    }
     const url = new URL(`${this.#apiBase}/upload/drive/v3/files/${encodeURIComponent(id)}`);
     url.searchParams.set("uploadType", "media");
     url.searchParams.set("fields", fileFields);
