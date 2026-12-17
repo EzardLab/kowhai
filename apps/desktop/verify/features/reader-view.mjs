@@ -49,7 +49,7 @@ async function spreadsPage(evidence, shots) {
     const barDouble = await waitFor(async () => (await double.getAttribute("aria-pressed")) === "true" && (await viewer.locator(".spread").count()) > 0);
     shots.push(await evidence.screenshot(window, "reader-view-double.png"));
 
-    await viewer.locator(".page").first().click({ button: "right", position: { x: 40, y: 200 } });
+    await viewer.locator(".page").first().click({ button: "right" });
     const menu = reader.locator(".context-menu");
     const menuShown = await waitFor(() => menu.isVisible());
     const labels = menuShown ? await menu.locator(".row").allTextContents().catch(() => []) : [];

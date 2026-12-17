@@ -31,7 +31,7 @@ test("shows two pages side by side from the reader bar and from the right-click 
     await expect(double).toHaveAttribute("aria-pressed", "true");
     await expect(viewer.locator(".spread").first()).toBeVisible();
 
-    await viewer.locator(".page").first().click({ button: "right", position: { x: 40, y: 200 } });
+    await viewer.locator(".page").first().click({ button: "right" });
     const menu = reader.locator(".context-menu");
     await expect(menu).toBeVisible();
     await expect(menu.getByText("雙頁", { exact: true })).toBeVisible();
