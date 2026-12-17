@@ -51,6 +51,7 @@ const opKinds = [
   "verify-candidate",
   "reject-candidate",
   "collection",
+  "subcollection",
   "rename-collection",
   "remove-collection",
   "collect",
@@ -195,6 +196,11 @@ function run(libraries: readonly Library[], op: Op): void {
         createPaperCollection(library, member.id, op.text);
       }
       return;
+    case "subcollection":
+      if (member !== undefined && paperCollection !== undefined) {
+        createPaperCollection(library, member.id, op.text, paperCollection.id);
+      }
+      return;
     case "rename-collection":
       if (paperCollection !== undefined) {
         renamePaperCollection(library, paperCollection.id, op.text);
@@ -287,6 +293,12 @@ describe("library merge", () => {
           expect(listClaims(library)).toHaveLength(storedCount(library, "claims"));
           expect(listPaperCandidates(library)).toHaveLength(storedCount(library, "paperCandidates"));
           expect(listPaperCollections(library)).toHaveLength(storedCount(library, "paperCollections"));
+          const collectionIds = listPaperCollections(library).map((found) => found.id);
+          for (const found of listPaperCollections(library)) {
+            if (found.parentId !== undefined) {
+              expect(collectionIds).toContain(found.parentId);
+            }
+          }
           expect(listJobs(library)).toHaveLength(storedCount(library, "jobs"));
           for (const claim of listClaims(library)) {
             if (claim.state === "verified") {
