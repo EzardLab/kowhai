@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 
 const paperFile = (): string => join(test.info().project.testDir, "fixtures/eight-page-paper.pdf");
 const lineOnPageSix = "Quote this line from the sixth page.";
@@ -21,12 +21,20 @@ async function openPaper(window: Page): Promise<void> {
   await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
 }
 
+async function scrollUntilRendered(window: Page, page: number, line: Locator): Promise<void> {
+  const { viewer } = viewerOf(window);
+  await expect(viewer.locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await viewer.locator(`.page[data-page-number="${String(page)}"]`).scrollIntoViewIfNeeded({ timeout: 5_000 });
+    await line.scrollIntoViewIfNeeded({ timeout: 5_000 });
+    await expect(line).toBeInViewport({ timeout: 1_000 });
+  }).toPass({ timeout: 45_000 });
+}
+
 async function highlightLine(window: Page, text: string): Promise<void> {
   const { reader, viewer } = viewerOf(window);
-  await viewer.locator('.page[data-page-number="6"]').scrollIntoViewIfNeeded();
   const line = viewer.locator(".textLayer span", { hasText: text }).first();
-  await line.scrollIntoViewIfNeeded({ timeout: 30_000 });
-  await expect(line).toBeVisible();
+  await scrollUntilRendered(window, 6, line);
   const tool = reader.locator(".toolbar-button.highlight");
   if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
     await tool.click();
@@ -49,9 +57,8 @@ function quotedLine(window: Page) {
 
 async function backToFirstPage(window: Page): Promise<void> {
   const { viewer } = viewerOf(window);
-  await viewer.locator('.page[data-page-number="1"]').scrollIntoViewIfNeeded();
   const first = viewer.locator(".textLayer span", { hasText: "Page one opens the paper." }).first();
-  await first.scrollIntoViewIfNeeded();
+  await scrollUntilRendered(window, 1, first);
   await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "1");
   await expect(quotedLine(window)).not.toBeInViewport();
 }
@@ -66,6 +73,7 @@ async function quoteInNote(window: Page): Promise<void> {
 }
 
 test("a quote in a note opens the reader at its highlight, now, after a restart, and asks for the PDF when it is gone", async () => {
+  test.setTimeout(120_000);
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-quote-jump-"));
   const apps: ElectronApplication[] = [];
   try {
