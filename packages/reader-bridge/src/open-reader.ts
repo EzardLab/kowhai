@@ -4,6 +4,7 @@ import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-t
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
+import { defaultReaderLayout, sidebarCallbacks, type SidebarLayout } from "./layout";
 import { locationFor, viewStateHandler, type ReaderViewState } from "./view-state";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
@@ -15,8 +16,10 @@ export interface OpenReaderRequest {
   readonly annotations: readonly unknown[];
   readonly location?: ReaderLocation;
   readonly viewState?: ReaderViewState;
+  readonly sidebar?: SidebarLayout;
   readonly onPageChange?: (page: number) => void;
   readonly onViewStateChange?: (state: ReaderViewState) => void;
+  readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
@@ -58,8 +61,6 @@ function whenShown(frame: HTMLIFrameElement): Promise<void> {
 
 const unusedCallbacks = [
   "onAddToNote",
-  "onChangeSidebarView",
-  "onChangeSidebarWidth",
   "onDeletePages",
   "onOpenLink",
   "onOpenReadAloudFirstRunPopup",
@@ -72,7 +73,6 @@ const unusedCallbacks = [
   "onSetReadAloudVoice",
   "onSetZoom",
   "onTextSelectionAnnotationModeChange",
-  "onToggleSidebar",
 ] as const;
 
 function guard<T>(parse: (value: unknown) => T, deliver: (parsed: T) => void, onError: (error: unknown) => void) {
@@ -87,6 +87,7 @@ function guard<T>(parse: (value: unknown) => T, deliver: (parsed: T) => void, on
 
 export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest): ReaderHandle {
   const target = zoteroReaderWindow(frame);
+  const sidebar = request.sidebar ?? defaultReaderLayout;
   const reader = target.createReader({
     ...Object.fromEntries(unusedCallbacks.map((name) => [name, ignore])),
     type: "pdf",
@@ -97,9 +98,10 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     readOnly: false,
     authorName: request.authorName,
     showAnnotations: true,
-    sidebarOpen: true,
-    sidebarWidth: 240,
-    sidebarView: "annotations",
+    sidebarOpen: sidebar.sidebarOpen,
+    sidebarWidth: sidebar.sidebarWidth,
+    sidebarView: sidebar.sidebarView,
+    ...sidebarCallbacks(request.onSidebarChange ?? ignore),
     onSaveAnnotations: guard(parseReaderAnnotations, request.onAnnotationsSaved, request.onError),
     onDeleteAnnotations: guard(parseAnnotationIds, request.onAnnotationsDeleted, request.onError),
     onChangeViewState: viewStateHandler(request),
@@ -144,8 +146,10 @@ export interface OpenAnnotatedReaderRequest {
   readonly store: AnnotationStore;
   readonly startAt?: { readonly storedId: string; readonly page: number };
   readonly viewState?: ReaderViewState;
+  readonly sidebar?: SidebarLayout;
   readonly onPageChange?: (page: number) => void;
   readonly onViewStateChange?: (state: ReaderViewState) => void;
+  readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
   readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
@@ -180,6 +184,8 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.viewState === undefined ? {} : { viewState: request.viewState }),
     ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
     ...(request.onViewStateChange === undefined ? {} : { onViewStateChange: request.onViewStateChange }),
+    ...(request.sidebar === undefined ? {} : { sidebar: request.sidebar }),
+    ...(request.onSidebarChange === undefined ? {} : { onSidebarChange: request.onSidebarChange }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations);
     },

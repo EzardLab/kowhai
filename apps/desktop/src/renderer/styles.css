@@ -393,6 +393,11 @@ input:focus-visible + .reader-pick {
   white-space: nowrap;
 }
 
+.reader-panel-toggle {
+  flex: none;
+  margin-left: auto;
+}
+
 .reader-jump {
   display: flex;
   flex: none;
@@ -417,6 +422,10 @@ input:focus-visible + .reader-pick {
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.reader-body .panel {
+  width: var(--reader-panel-width);
 }
 
 .reader-body iframe {
