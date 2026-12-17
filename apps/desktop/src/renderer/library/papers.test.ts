@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
+import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 import { samplePapers } from "./sample-library";
 
 const paper = (overrides: Partial<LibraryPaper>): LibraryPaper => ({
@@ -48,6 +48,75 @@ describe("matchPapers", () => {
   it("needs every word to match", () => {
     expect(matchPapers(papers, "chen pinn").map((each) => each.id)).toEqual(["a"]);
     expect(matchPapers(papers, "chen 王").map((each) => each.id)).toEqual([]);
+  });
+});
+
+describe("sortPapers", () => {
+  const papers = [
+    paper({ id: "first-added", title: "b: reactor kinetics", shortAuthors: "Ma 等", year: 2019, venue: "Ann. Nucl. Energy" }),
+    paper({ id: "second-added", title: "Paper 10", shortAuthors: "Chen", year: 2025 }),
+    paper({ id: "third-added", title: "A review", year: 2021, venue: "J. Comput. Phys." }),
+    paper({ id: "fourth-added", title: "Paper 9", shortAuthors: "王志遠", year: 2025, venue: "核子科學" }),
+    paper({ id: "fifth-added", title: "鉛鉍共晶冷卻劑", shortAuthors: "Abe 等" }),
+  ];
+  const ids = (sort: PaperSort) => sortPapers(papers, sort).map((each) => each.id);
+
+  it("puts the most recently added paper first by default", () => {
+    expect(ids(defaultSort)).toEqual(["fifth-added", "fourth-added", "third-added", "second-added", "first-added"]);
+    expect(ids({ key: "added", direction: "asc" })).toEqual(["first-added", "second-added", "third-added", "fourth-added", "fifth-added"]);
+  });
+
+  it("sorts titles ignoring case and reading numbers as numbers", () => {
+    expect(ids({ key: "title", direction: "asc" })).toEqual(["third-added", "first-added", "fourth-added", "second-added", "fifth-added"]);
+    expect(ids({ key: "title", direction: "desc" })).toEqual(["fifth-added", "second-added", "fourth-added", "first-added", "third-added"]);
+  });
+
+  it("sorts by first author and keeps papers without authors last either way", () => {
+    expect(ids({ key: "author", direction: "asc" })).toEqual(["fifth-added", "second-added", "first-added", "fourth-added", "third-added"]);
+    expect(ids({ key: "author", direction: "desc" }).at(-1)).toBe("third-added");
+  });
+
+  it("sorts by year, breaks ties by the most recently added and keeps undated papers last", () => {
+    expect(ids({ key: "year", direction: "desc" })).toEqual(["fourth-added", "second-added", "third-added", "first-added", "fifth-added"]);
+    expect(ids({ key: "year", direction: "asc" })).toEqual(["first-added", "third-added", "fourth-added", "second-added", "fifth-added"]);
+  });
+
+  it("sorts by venue and keeps papers without one last", () => {
+    expect(ids({ key: "venue", direction: "asc" }).slice(-2)).toEqual(["fifth-added", "second-added"]);
+    expect(ids({ key: "venue", direction: "asc" })[0]).toBe("first-added");
+  });
+
+  it("does not change the list it is given", () => {
+    sortPapers(papers, { key: "title", direction: "asc" });
+    expect(papers.map((each) => each.id)[0]).toBe("first-added");
+  });
+});
+
+describe("nextSort", () => {
+  it("starts titles, authors and venues A to Z and years newest first", () => {
+    expect(nextSort(defaultSort, "title")).toEqual({ key: "title", direction: "asc" });
+    expect(nextSort(defaultSort, "author")).toEqual({ key: "author", direction: "asc" });
+    expect(nextSort(defaultSort, "venue")).toEqual({ key: "venue", direction: "asc" });
+    expect(nextSort(defaultSort, "year")).toEqual({ key: "year", direction: "desc" });
+  });
+
+  it("flips the direction on a second click and goes back to the added order on a third", () => {
+    const second = nextSort({ key: "title", direction: "asc" }, "title");
+    expect(second).toEqual({ key: "title", direction: "desc" });
+    expect(nextSort(second, "title")).toEqual(defaultSort);
+    expect(nextSort({ key: "year", direction: "asc" }, "year")).toEqual(defaultSort);
+  });
+});
+
+describe("parseSort", () => {
+  it("reads back a saved sort and falls back to the default for anything else", () => {
+    expect(parseSort(formatSort({ key: "year", direction: "asc" }))).toEqual({ key: "year", direction: "asc" });
+    expect(parseSort(formatSort({ key: "title", direction: "desc" }))).toEqual({ key: "title", direction: "desc" });
+    expect(parseSort(null)).toEqual(defaultSort);
+    expect(parseSort("")).toEqual(defaultSort);
+    expect(parseSort("colour:asc")).toEqual(defaultSort);
+    expect(parseSort("title:sideways")).toEqual(defaultSort);
+    expect(parseSort("title:asc:extra")).toEqual(defaultSort);
   });
 });
 

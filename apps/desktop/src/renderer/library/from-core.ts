@@ -29,6 +29,23 @@ export function cslAuthors(csl: PaperCsl): string {
   return names.length === 0 ? "作者不明" : names.join(", ");
 }
 
+function shortName(author: unknown): string | undefined {
+  if (!isRecord(author)) {
+    return undefined;
+  }
+  return text(author["literal"]) ?? text(author["family"]) ?? text(author["given"]);
+}
+
+export function cslShortAuthors(csl: PaperCsl): string | undefined {
+  const authors = csl["author"];
+  const names = Array.isArray(authors) ? authors.map(shortName).filter((name) => name !== undefined) : [];
+  const [first] = names;
+  if (first === undefined) {
+    return undefined;
+  }
+  return names.length > 1 ? `${first} 等` : first;
+}
+
 export function cslVenue(csl: PaperCsl): string | undefined {
   return text(csl["container-title-short"]) ?? text(csl["container-title"]);
 }
@@ -69,10 +86,12 @@ export function libraryPapers(data: CoreLibraryData): readonly LibraryPaper[] {
   return data.papers.map((paper) => {
     const venue = cslVenue(paper.csl) ?? (paper.arxivId === undefined ? undefined : `arXiv ${paper.arxivId}`);
     const year = cslYear(paper.csl);
+    const shortAuthors = cslShortAuthors(paper.csl);
     return {
       id: paper.id,
       title: paper.csl.title,
       authors: cslAuthors(paper.csl),
+      ...(shortAuthors === undefined ? {} : { shortAuthors }),
       ...(venue === undefined ? {} : { venue }),
       ...(year === undefined ? {} : { year }),
       ...(paper.doi === undefined ? {} : { doi: paper.doi }),

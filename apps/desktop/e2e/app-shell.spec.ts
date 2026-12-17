@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 
 test("opens on the empty library and moves between the screens", async () => {
@@ -33,7 +36,7 @@ test("lists, selects and searches the sample library", async () => {
   const window = await app.firstWindow();
   await window.evaluate("location.hash = '#/library?sample'");
 
-  const rows = window.getByTestId("library-rows").locator(".k-paper-row");
+  const rows = window.getByTestId("library-rows").getByTestId("library-row");
   await expect(rows).toHaveCount(5);
   await expect(window.getByTestId("library-summary")).toHaveText("5 篇，7 筆 AI 擷取待確認");
   await expect(window.getByTestId("nav-library")).toContainText("5");
@@ -49,7 +52,43 @@ test("lists, selects and searches the sample library", async () => {
 
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("nav-library").click();
-  await expect(window.getByTestId("library-rows").locator(".k-paper-row")).toHaveCount(5);
+  await expect(window.getByTestId("library-rows").getByTestId("library-row")).toHaveCount(5);
+
+  await app.close();
+});
+
+test("sorts the sample library by column and remembers the sort", async () => {
+  const userData = mkdtempSync(join(tmpdir(), "kowhai-e2e-sort-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userData}`] });
+  const window = await app.firstWindow();
+  await window.evaluate("location.hash = '#/library?sample'");
+  const titles = window.getByTestId("library-rows").getByTestId("library-row-title");
+  await expect(titles).toHaveCount(5);
+
+  await expect(window.getByTestId("library-order")).toHaveText("，最近加入的在前");
+  await expect(titles.first()).toHaveText("Uncertainty quantification for reduced-order reactor models");
+
+  const year = window.getByTestId("library-sort-year");
+  await year.click();
+  await expect(year).toHaveAttribute("data-direction", "desc");
+  await expect(titles.first()).toHaveText("Coupled CFD and system codes for lead-cooled fast reactors");
+  await expect(window.getByTestId("library-order")).toHaveCount(0);
+
+  await year.click();
+  await expect(year).toHaveAttribute("data-direction", "asc");
+  await expect(titles.first()).toHaveText("鉛鉍共晶冷卻劑的腐蝕與氧控制");
+
+  await window.getByTestId("library-sort-author").click();
+  await expect(window.getByTestId("library-sort-author")).toHaveAttribute("aria-pressed", "true");
+  await expect(year).toHaveAttribute("data-direction", "none");
+  await expect(titles.first()).toHaveText("Physics-informed neural networks for transient thermal-hydraulics");
+  await window.screenshot({ path: test.info().outputPath("library-sorted.png") });
+
+  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("nav-library").click();
+  await window.evaluate("location.hash = '#/library?sample'");
+  await expect(window.getByTestId("library-sort-author")).toHaveAttribute("data-direction", "asc");
+  await expect(titles.first()).toHaveText("Physics-informed neural networks for transient thermal-hydraulics");
 
   await app.close();
 });
