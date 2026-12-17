@@ -92,6 +92,55 @@ describe("LibraryHost", () => {
     await b.close();
   });
 
+  describe("sending an unsynced edit on close", () => {
+    const slow = { afterEditMs: 60_000, intervalMs: 60_000, firstRetryMs: 60_000, longestRetryMs: 60_000 } as const;
+
+    async function slowHost(label: string, store: LocalFolderStore, autoSync: boolean): Promise<LibraryHost> {
+      const host = await LibraryHost.open({ dataDir: await tempDir(label), mode: "folder", store, saveDelayMs: 5, autoSync, schedule: slow });
+      if (autoSync) {
+        await vi.waitFor(() => {
+          expect(host.status.state).toBe("ok");
+        });
+      }
+      return host;
+    }
+
+    it("sends an edit made just before quitting", async () => {
+      const folder = await tempDir("quit-shared");
+      const a = await slowHost("quit-a", new LocalFolderStore(folder), true);
+      a.setNote("written just before quit");
+      await a.close({ sendUnsyncedEditForMs: 2_000 });
+      const b = await slowHost("quit-b", new LocalFolderStore(folder), false);
+      await b.syncNow();
+      expect(b.note).toBe("written just before quit");
+      await b.close();
+    });
+
+    it("sends nothing when asked not to wait or when automatic sync is off", async () => {
+      const folder = await tempDir("quit-none");
+      const a = await slowHost("quit-none-a", new LocalFolderStore(folder), true);
+      a.setNote("not sent");
+      await a.close();
+      const off = await slowHost("quit-off", new LocalFolderStore(folder), false);
+      off.setNote("not sent either");
+      await off.close({ sendUnsyncedEditForMs: 2_000 });
+      const b = await slowHost("quit-none-b", new LocalFolderStore(folder), false);
+      await b.syncNow();
+      expect(b.note).toBe("");
+      await b.close();
+    });
+
+    it("stops waiting when the store does not answer in time", async () => {
+      const store = new LocalFolderStore(await tempDir("quit-hang"));
+      const host = await slowHost("quit-hang-a", store, true);
+      vi.spyOn(store, "list").mockReturnValue(new Promise(() => undefined));
+      host.setNote("waits");
+      const started = Date.now();
+      await host.close({ sendUnsyncedEditForMs: 100 });
+      expect(Date.now() - started).toBeLessThan(2_000);
+    });
+  });
+
   it("reports a failed sync and keeps the note", async () => {
     const dataDir = await tempDir("fail");
     const store = new LocalFolderStore(join(dataDir, "device-id", "cannot-be-a-folder"));
