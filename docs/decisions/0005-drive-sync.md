@@ -109,6 +109,8 @@ A list returns up to 1,000 files per page, so a personal library with a handful 
 
 Only Ezard can do this, on his own computers.
 
+The full two-computer checklist, in Traditional Chinese, is in [`docs/sync-two-computer-test.zh-TW.md`](../sync-two-computer-test.zh-TW.md). The short steps below still work.
+
 1. Build with the client on the computer: set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in the shell (copied from the Google Cloud console, not from the repo), then `pnpm install && pnpm build && pnpm --filter @kowhai/desktop exec electron .`.
 2. Press "Sign in with Google", pick the account added as a test user on the consent screen, and allow access. The browser tab says it can be closed; the app shows "Sign out of Google".
 3. Type in the test note and press "Sync now". In Google Drive, a folder named `Kowhai` holds one `device-….kowhai` file.
