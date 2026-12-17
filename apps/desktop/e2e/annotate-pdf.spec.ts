@@ -41,8 +41,9 @@ async function highlightLine(window: Page, text: string): Promise<void> {
 
 const first = "People and agents read";
 const second = "A highlight on the line above";
+const note = "Key claim for chapter 2";
 
-test("keeps highlights, colour changes and deletes after the app restarts", async () => {
+test("keeps highlights, colour changes, comments and deletes after the app restarts", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-annotate-"));
   try {
     const opened = await launch(userDataDir);
@@ -53,6 +54,18 @@ test("keeps highlights, colour changes and deletes after the app restarts", asyn
     await expect(events).toHaveCount(2);
     await expect(events.nth(0)).toContainText(first);
     await expect(events.nth(1)).toContainText(second);
+
+    const sidebar = viewerOf(opened.window).reader.locator("#annotations .annotation");
+    await events.nth(1).getByTestId("annotation-go").click();
+    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation.selected")).toContainText(second);
+    await events.nth(0).getByTestId("annotation-go").click();
+    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation.selected")).toContainText(first);
+
+    const comment = events.nth(0).getByTestId("annotation-comment");
+    await comment.fill(note);
+    await comment.blur();
+    await expect(sidebar.filter({ hasText: note })).toHaveCount(1);
+    await expect(comment).toHaveValue(note);
 
     await events.nth(0).locator('[data-testid="annotation-color"][data-color="#5fb236"]').click();
     await expect(events.nth(0)).toHaveAttribute("data-color", "#5fb236");
@@ -68,6 +81,7 @@ test("keeps highlights, colour changes and deletes after the app restarts", asyn
     await expect(kept.first()).toContainText(first);
     await expect(kept.first()).toHaveAttribute("data-color", "#5fb236");
     await expect(kept.first()).toHaveAttribute("data-relocate", "no");
+    await expect(kept.first().getByTestId("annotation-comment")).toHaveValue(note);
     await expect(viewerOf(reopened.window).reader.locator("#annotations .annotation")).toHaveCount(1, { timeout: 30_000 });
     await reopened.window.screenshot({ path: test.info().outputPath("annotate-pdf-reopened.png") });
 
