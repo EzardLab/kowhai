@@ -6,7 +6,7 @@ The reader screen (閱讀器 in the side bar). The user picks a PDF with "開啟
 
 - `reader-empty` is shown before any PDF is open; its "選擇 PDF" button and the bar's "開啟 PDF" are both labels for the visually hidden file input `open-pdf`. After a pick, `open-pdf-name` shows the file name and the top bar reads 閱讀器 / file name.
 - `reader-frame` is the iframe that loads `zotero-reader/reader.html` from the app's own files. A new pick makes a new frame.
-- Each annotation the reader saves becomes one `annotation-event` in `annotation-events`, an `AnnotationItem` card with `data-type` (the reader's type, such as `highlight`), `data-page` (the page label) and the quoted text. Deleting it in the reader removes it from the list.
+- Each annotation the reader saves becomes one `annotation-event` in `annotation-events`, an `AnnotationItem` card with `data-type` (the reader's type, such as `highlight`), `data-page` (the page label) and the quoted text. Deleting it in the reader removes it from the list. Cards are saved to the library, so they come back after a restart; saving, recolouring and deleting are covered by [annotate-pdf](annotate-pdf.md).
 - The reader screen stays mounted while other screens show, so an open PDF and its annotations survive moving to the library and back.
 - If the reader sends data that does not pass the zod check in `packages/reader-bridge`, `reader-error` shows the error.
 
@@ -24,4 +24,5 @@ End state that proves it: seven passing checks (the event check reads `data-type
 
 - The reader's text layer is positioned with the PDF's own font metrics, so a drag inside the span's box can stop a few letters short of the end. Check the start of the quoted text, not the whole line.
 - zotero/reader's `createReader` can be called once per frame, which is why each pick makes a new frame.
+- Highlights are saved, so the driver relies on verify's fresh user data folder to start with no cards.
 - The sample PDF is 1 page of Helvetica text made for these tests. Its text is in the file as plain strings.

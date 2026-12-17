@@ -27,6 +27,7 @@ import {
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
+import { parseAnnotationId, parsePaper, parseRecord, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
 
@@ -77,6 +78,34 @@ async function invokeImport(channel: string, input: unknown): Promise<ImportRepo
   }
   return value;
 }
+
+async function invokeRecord(channel: string, request: unknown): Promise<ReaderAnnotationRecord> {
+  const record = parseRecord(await ipcRenderer.invoke(channel, request));
+  if (record === undefined) {
+    throw new Error("Main returned an unexpected annotation");
+  }
+  return record;
+}
+
+const reader: ReaderBridge = {
+  openPaper: async (request) => {
+    const paper = parsePaper(await ipcRenderer.invoke(readerChannels.openPaper, request));
+    if (paper === undefined) {
+      throw new Error("Main returned an unexpected paper");
+    }
+    return paper;
+  },
+  addAnnotation: (request) => invokeRecord(readerChannels.addAnnotation, request),
+  updateAnnotation: (request) => invokeRecord(readerChannels.updateAnnotation, request),
+  removeAnnotation: async (id) => {
+    const checked = parseAnnotationId(id);
+    if (checked === undefined) {
+      throw new TypeError("An annotation id must be a non-empty string");
+    }
+    await ipcRenderer.invoke(readerChannels.removeAnnotation, checked);
+  },
+};
+
 
 const bridge: KowhaiBridge = {
   platform: process.platform,
@@ -222,6 +251,7 @@ const bridge: KowhaiBridge = {
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
   },
+  reader,
 };
 
 contextBridge.exposeInMainWorld("kowhai", bridge);

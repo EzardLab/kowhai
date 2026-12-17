@@ -1,6 +1,7 @@
 import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
 import type { ImportBridge } from "./import-api";
+import type { ReaderBridge } from "./reader";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -101,6 +102,7 @@ export interface KowhaiBridge {
   readonly versions: VersionsBridge;
   readonly review: ReviewBridge;
   readonly importer: ImportBridge;
+  readonly reader: ReaderBridge;
 }
 
 export const ipcChannels = {

@@ -16,6 +16,7 @@ import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
+import { serveReader } from "./reader-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
@@ -139,6 +140,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   serveReview(ipcMain, host);
   serveLibraryCall(ipcMain, host, importExportFileCall);
   serveLibraryCall(ipcMain, host, importIdentifiersCall(createMetadataLookup(fetchHttp())));
+  serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
