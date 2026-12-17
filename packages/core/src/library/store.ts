@@ -17,7 +17,7 @@ export function openLibrary(doc: Y.Doc, deps: LibraryDeps): Library {
   return Object.freeze({ doc, now: deps.now, newId: deps.newId });
 }
 
-export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections"] as const;
+export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions"] as const;
 export type Collection = (typeof collections)[number];
 
 export function collection(library: Library, name: Collection): Y.Map<unknown> {

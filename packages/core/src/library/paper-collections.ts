@@ -46,6 +46,11 @@ export function listPaperCollections(library: Library): PaperCollection[] {
     .sort(byTimeThenId((found) => found.createdAt));
 }
 
+export function findPaperCollectionByName(library: Library, name: string, parentId: string | undefined): PaperCollection | undefined {
+  const wanted = name.trim().toLowerCase();
+  return listPaperCollections(library).find((found) => found.parentId === parentId && found.name.toLowerCase() === wanted);
+}
+
 function checkName(library: Library, name: string, parentId: string | undefined, ownId?: string): Result<string> {
   const checked = check(nameSchema, { name });
   if (!checked.ok) {

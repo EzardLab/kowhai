@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { proposeClaims, rejectClaim, verifyClaim, verifyPaperCandidate } from "./index";
-import type { AnyClaim, Claim, PaperCandidate, Result } from "./types";
+import type { proposeClaims, proposeCollectionSuggestions, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate } from "./index";
+import type { AnyClaim, AnyCollectionSuggestion, Claim, CollectionSuggestion, PaperCandidate, Result } from "./types";
 
 describe("review state types", () => {
   it("a pending or rejected claim is not a verified claim", () => {
@@ -31,5 +31,12 @@ describe("review state types", () => {
     expectTypeOf<Claim<"rejected">>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
     expectTypeOf<AnyClaim>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
     expectTypeOf<PaperCandidate<"verified">>().not.toExtend<Parameters<typeof verifyPaperCandidate>[1]>();
+  });
+
+  it("an agent's folder suggestion comes back pending and only a member's review places the paper", () => {
+    expectTypeOf<CollectionSuggestion<"pending">>().not.toExtend<CollectionSuggestion<"verified">>();
+    expectTypeOf<ReturnType<typeof proposeCollectionSuggestions>>().toExtend<Result<{ readonly proposed: CollectionSuggestion<"pending">[] }>>();
+    expectTypeOf<AnyCollectionSuggestion>().not.toExtend<Parameters<typeof verifyCollectionSuggestion>[1]>();
+    expectTypeOf<CollectionSuggestion<"rejected">>().not.toExtend<Parameters<typeof verifyCollectionSuggestion>[1]>();
   });
 });
