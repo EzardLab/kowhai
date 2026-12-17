@@ -1,6 +1,6 @@
 export { cleanCslItem, cslTypes } from "./csl";
 export type { CleanResult, CslItem, CslValue, ImportedPaper } from "./csl";
-export { paperKeys, planImport, titleKey } from "./dedupe";
+export { matchingPaper, paperKeys, planImport, titleKey } from "./dedupe";
 export type { Duplicate, ImportPlan, KnownPaper } from "./dedupe";
 export { fetchHttp, userAgent } from "./http";
 export { addImportedPapers } from "./library-import";
@@ -12,6 +12,7 @@ export {
   arxivIdPattern,
   doiPattern,
   findIdentifiers,
+  findIdentifiersInOrder,
   normalizeArxivId,
   normalizeDoi,
   parseIdentifier,
@@ -21,3 +22,7 @@ export { createMetadataLookup, cslAccept, doiUrl } from "./lookup";
 export type { LookupError, LookupResult, MetadataLookup } from "./lookup";
 export { detectExportFormat, parseZoteroExport } from "./zotero-export";
 export type { ExportFormat, ExportResult, ImportProblem } from "./zotero-export";
+export { identifyPdf, maxLookups, pagesSearched, pdfIdentifiers, pdfSha256 } from "./pdf-import";
+export type { PageTextReader, PdfFile, PdfIdentification } from "./pdf-import";
+export { addImportedPdf, paperWithFile } from "./pdf-library";
+export type { PdfAddOutcome } from "./pdf-library";
