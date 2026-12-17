@@ -1,0 +1,38 @@
+[
+  {
+    "url": "https://doi.org/10.5555/kowhai.synthetic.1",
+    "status": 200,
+    "contentType": "application/vnd.citationstyles.csl+json; charset=utf-8",
+    "body": "{\"type\": \"article-journal\", \"title\": \"A reduced-order digital twin of a heated test loop\", \"DOI\": \"10.5555/kowhai.synthetic.1\", \"author\": [{\"family\": \"Rivera\", \"given\": \"Ana\"}, {\"family\": \"Okafor\", \"given\": \"Chidi\"}], \"container-title\": \"Journal of Synthetic Test Data\", \"issued\": {\"date-parts\": [[2025, 3]]}}"
+  },
+  {
+    "url": "https://doi.org/10.48550/arxiv.2405.99901",
+    "status": 200,
+    "contentType": "application/vnd.citationstyles.csl+json; charset=utf-8",
+    "body": "{\"type\": \"article\", \"title\": \"Physics-informed surrogates for natural circulation loops\", \"DOI\": \"10.48550/arxiv.2405.99901\", \"author\": [{\"family\": \"Tanaka\", \"given\": \"Yui\"}, {\"family\": \"Novak\", \"given\": \"Petr\"}, {\"family\": \"Haddad\", \"given\": \"Lina\"}, {\"family\": \"Moreau\", \"given\": \"Jules\"}], \"publisher\": \"arXiv\", \"issued\": {\"date-parts\": [[2024, 5]]}}"
+  },
+  {
+    "url": "https://doi.org/10.5555/kowhai.synthetic.3",
+    "status": 200,
+    "contentType": "application/vnd.citationstyles.csl+json; charset=utf-8",
+    "body": "{\"type\": \"article-journal\", \"title\": \"Sensor validation for reactor monitoring\", \"DOI\": \"10.5555/kowhai.synthetic.3\", \"author\": [{\"family\": \"Lindqvist\", \"given\": \"Erik\"}], \"container-title\": \"Journal of Synthetic Test Data\", \"issued\": {\"date-parts\": [[2023]]}}"
+  },
+  {
+    "url": "https://doi.org/10.5555/kowhai.synthetic.404",
+    "status": 404,
+    "contentType": "text/html;charset=utf-8",
+    "body": "<!DOCTYPE html><html><head><title>Error: DOI Not Found</title></head><body><h1>DOI Not Found</h1><p>10.5555/kowhai.synthetic.404</p></body></html>"
+  },
+  {
+    "url": "https://doi.org/10.5555/kowhai.synthetic.404b",
+    "status": 404,
+    "contentType": "text/html;charset=utf-8",
+    "body": "<!DOCTYPE html><html><head><title>Error: DOI Not Found</title></head><body><h1>DOI Not Found</h1><p>10.5555/kowhai.synthetic.404b</p></body></html>"
+  },
+  {
+    "url": "https://doi.org/10.48550/arxiv.2406.99902",
+    "status": 404,
+    "contentType": "text/html;charset=utf-8",
+    "body": "<!DOCTYPE html><html><head><title>Error: DOI Not Found</title></head><body><h1>DOI Not Found</h1><p>10.48550/arxiv.2406.99902</p></body></html>"
+  }
+]

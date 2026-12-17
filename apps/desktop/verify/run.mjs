@@ -8,6 +8,7 @@ import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
 import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { notesFeature } from "./features/notes.mjs";
+import { findPapersFeature } from "./features/find-papers.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -436,6 +437,7 @@ const features = {
     }
   },
   notes: notesFeature,
+  "find-papers": findPapersFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
