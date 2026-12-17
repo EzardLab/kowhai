@@ -23,6 +23,7 @@ export { checkAccountBinding, decodeAccountBinding, encodeAccountBinding } from 
 export type { AccountBindingCheck, DriveAccount } from "./account-binding";
 export { isSha256, paperFileName, sha256FromPaperFileName, sha256Of } from "./paper-files";
 export type { RemotePaperFile, RemotePaperFiles } from "./paper-files";
+export type { ArrangeReport, PaperPlace } from "./drive-folders";
 export { LocalPaperFiles } from "./local-paper-files";
 export { PaperFileSync, paperFileHashes } from "./paper-file-sync";
 export type { DamagedPaperFile, PaperFileSyncFailure, PaperFileSyncOptions, PaperFileSyncReport, PaperFileSyncResult } from "./paper-file-sync";

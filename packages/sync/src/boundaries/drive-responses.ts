@@ -7,6 +7,14 @@ const driveFile = z.object({
   version: z.string().min(1),
 });
 
+const driveItem = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  version: z.string().min(1),
+  parents: z.array(z.string()).default([]),
+  appProperties: z.record(z.string(), z.string()).default({}),
+});
+
 const driveFileMetadata = driveFile.extend({ trashed: z.boolean().optional() });
 
 const driveFolder = z.object({
@@ -14,22 +22,13 @@ const driveFolder = z.object({
   name: z.string(),
 });
 
-const fileList = z.object({
-  files: z.array(driveFile),
+const itemList = z.object({
+  files: z.array(driveItem),
   nextPageToken: z.string().optional(),
 });
 
 const folderList = z.object({
   files: z.array(driveFolder),
-});
-
-const drivePaperFile = driveFile.extend({
-  appProperties: z.record(z.string(), z.string()).optional(),
-});
-
-const paperFileList = z.object({
-  files: z.array(drivePaperFile),
-  nextPageToken: z.string().optional(),
 });
 
 const driveAbout = z.object({
@@ -42,17 +41,20 @@ const driveAbout = z.object({
 
 export type DriveAbout = z.output<typeof driveAbout>;
 export type DriveFile = z.output<typeof driveFile>;
-export type DriveFileList = z.output<typeof fileList>;
+export type DriveListedItem = z.output<typeof driveItem>;
+export type DriveItemList = z.output<typeof itemList>;
 export type DriveFolder = z.output<typeof driveFolder>;
-export type DrivePaperFile = z.output<typeof drivePaperFile>;
-export type DrivePaperFileList = z.output<typeof paperFileList>;
 
 export function parseDriveFile(text: string): ParseResult<DriveFile> {
   return parseJson(driveFile, text);
 }
 
-export function parseDriveFileList(text: string): ParseResult<DriveFileList> {
-  return parseJson(fileList, text);
+export function parseDriveItem(text: string): ParseResult<DriveListedItem> {
+  return parseJson(driveItem, text);
+}
+
+export function parseDriveItemList(text: string): ParseResult<DriveItemList> {
+  return parseJson(itemList, text);
 }
 
 export function parseDriveFileMetadata(text: string): ParseResult<z.output<typeof driveFileMetadata>> {
@@ -69,12 +71,4 @@ export function parseDriveFolderList(text: string): ParseResult<{ readonly files
 
 export function parseDriveAbout(text: string): ParseResult<DriveAbout> {
   return parseJson(driveAbout, text);
-}
-
-export function parseDrivePaperFile(text: string): ParseResult<DrivePaperFile> {
-  return parseJson(drivePaperFile, text);
-}
-
-export function parseDrivePaperFileList(text: string): ParseResult<DrivePaperFileList> {
-  return parseJson(paperFileList, text);
 }

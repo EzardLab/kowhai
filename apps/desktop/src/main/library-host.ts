@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ensureMember, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
+import { ensureMember, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
   LibrarySync,
   LocalPaperFiles,
@@ -14,13 +14,17 @@ import {
   sha256Of,
   syncOrigin,
   syncProblemOf,
+  type ArrangeReport,
+  type PaperPlace,
   type PaperFileSyncResult,
   type RemotePaperFiles,
   type RemoteStore,
   type SchedulerTimers,
+  type SyncReport,
   type SyncResult,
   type SyncSchedulerStatus,
 } from "@kowhai/sync";
+import { citationKeys } from "@kowhai/versions";
 import * as Y from "yjs";
 import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncStatus } from "../shared/bridge";
 
@@ -57,10 +61,28 @@ const stoppedSchedule: SyncSchedulerStatus = {
   nextSyncAt: undefined,
 };
 
-function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefined): string {
-  if (!result.ok) {
-    return result.message;
+function paperPlaces(library: Library): PaperPlace[] {
+  const papers = listPapers(library);
+  const keys = citationKeys(papers);
+  return papers.flatMap((paper) => {
+    const name = keys.get(paper.id);
+    return paper.sha256 === undefined || name === undefined ? [] : [{ paperId: paper.id, sha256: paper.sha256, name }];
+  });
+}
+
+function describeArranged(report: ArrangeReport | undefined): string {
+  if (report === undefined || (report.changed === 0 && report.waiting === 0 && report.problem === undefined)) {
+    return "";
   }
+  const problem = report.problem === undefined ? "" : ` ${report.problem}`;
+  return ` Drive folders: ${String(report.changed)} file(s) put in place, ${String(report.waiting)} waiting.${problem}`;
+}
+
+function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefined, arranged: ArrangeReport | undefined): string {
+  return result.ok ? `${describeSynced(result, papers)}${describeArranged(arranged)}` : result.message;
+}
+
+function describeSynced(result: SyncReport, papers: PaperFileSyncResult | undefined): string {
   const library = `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`;
   if (papers === undefined) {
     return library;
@@ -162,6 +184,7 @@ export class LibraryHost {
   #schedule: SyncSchedulerStatus = stoppedSchedule;
   #lastResult: SyncResult | undefined;
   #lastPaperResult: PaperFileSyncResult | undefined;
+  #lastArranged: ArrangeReport | undefined;
   #autoSync: boolean;
   readonly #timers: SchedulerTimers | undefined;
   readonly #scheduleOptions: SyncSchedule;
@@ -278,9 +301,11 @@ export class LibraryHost {
         sync: async () => {
           const result = await sync.sync();
           const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
+          const arranged = result.ok ? await paperStore?.arrange?.(paperPlaces(this.library)) : undefined;
           if (this.#sync === sync) {
             this.#lastResult = result;
             this.#lastPaperResult = paperResult;
+            this.#lastArranged = arranged;
           }
           return result;
         },
@@ -384,6 +409,7 @@ export class LibraryHost {
     this.#schedule = stoppedSchedule;
     this.#lastResult = undefined;
     this.#lastPaperResult = undefined;
+    this.#lastArranged = undefined;
   }
 
   #refreshStatus(): void {
@@ -394,7 +420,7 @@ export class LibraryHost {
     this.#status = {
       mode: this.#mode,
       state,
-      message: settled ? describeResult(result, this.#lastPaperResult) : "",
+      message: settled ? describeResult(result, this.#lastPaperResult, this.#lastArranged) : "",
       deviceId: this.deviceId,
       problem: settled && !result.ok ? syncProblemOf(result, remote) : null,
       papers: settled && result.ok ? summarizePapers(this.#lastPaperResult, remote) : null,
