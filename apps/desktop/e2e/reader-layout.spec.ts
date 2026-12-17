@@ -24,6 +24,8 @@ async function pdfWidth(window: Page): Promise<number> {
 }
 
 async function sizeWindow(app: ElectronApplication, window: Page) {
+  await expect(window.getByTestId("app-root")).toBeVisible();
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? false)).toBe(true);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
   await expect.poll(() => window.evaluate<number>("innerWidth")).toBe(1200);
 }

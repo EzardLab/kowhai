@@ -24,6 +24,7 @@ async function launch(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
+  await waitFor(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? false));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
   const sized = await waitFor(async () => (await window.evaluate(() => globalThis.innerWidth)) === 1200);
   return { app, window, sized };
