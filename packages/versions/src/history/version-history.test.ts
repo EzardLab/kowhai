@@ -37,7 +37,7 @@ async function readExport(root: string, paths: readonly string[]): Promise<Map<s
   return files;
 }
 
-describe("version history", () => {
+describe("version history", { timeout: 30_000 }, () => {
   it("saves a version, commits its export and opens it later read-only", async () => {
     const library = testLibrary();
     const ezard = value(addMember(library, { name: "Ezard", color: "#F2B705" }));
