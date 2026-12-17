@@ -28,7 +28,7 @@ import {
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 import { findPapers } from "./find-papers";
-import { parseAnnotationId, parsePaper, parseRecord, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
+import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
 
@@ -95,6 +95,17 @@ const reader: ReaderBridge = {
       throw new Error("Main returned an unexpected paper");
     }
     return paper;
+  },
+  openStoredPaper: async (paperId) => {
+    const checked = parsePaperId(paperId);
+    if (checked === undefined) {
+      throw new TypeError("A paper id must be a non-empty string");
+    }
+    const result = parseStoredPaperResult(await ipcRenderer.invoke(readerChannels.openStoredPaper, checked));
+    if (result === undefined) {
+      throw new Error("Main returned an unexpected stored paper");
+    }
+    return result;
   },
   addAnnotation: (request) => invokeRecord(readerChannels.addAnnotation, request),
   updateAnnotation: (request) => invokeRecord(readerChannels.updateAnnotation, request),

@@ -11,6 +11,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
 | Notes on a paper | `notes` | [notes.md](notes.md) |
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
+| Open a paper's PDF from the library | `open-synced-pdf` | [open-synced-pdf.md](open-synced-pdf.md) |
 | Relocate a highlight that lost its place | `relocate-annotation` | [relocate-annotation.md](relocate-annotation.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
