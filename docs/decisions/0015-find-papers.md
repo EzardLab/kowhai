@@ -1,0 +1,37 @@
+# 0015 Finding papers on a topic with `claude -p`
+
+Date: 2026-12-17. Phase 1 item #5, the "agent finds papers on a topic" part of Kowhai gathering papers itself ([0007](0007-v1-scope.md), point 5).
+
+## Decision
+
+`findPapers()` in `packages/agent-runner` runs `claude -p` in an empty work folder with only `WebSearch` and `WebFetch` allowed and a JSON schema for the answer. The answer is a list of up to 20 papers (10 by default), each with a `title`, a `doi` or an `arxivId`, and a one-sentence `reason`.
+
+`runFindPapersJob()` records the run as a `find-papers` job in the library and then, for each paper the agent listed:
+
+| Outcome | When |
+|---|---|
+| `proposed` | Its metadata was looked up by DOI (or by arXiv id when the DOI lookup failed) and it is new. It is stored as a pending paper candidate with core's `proposePapers()` |
+| `in-library` | The looked-up DOI or arXiv id is already a paper in the library |
+| `already-pending` | An earlier job proposed it and nobody has confirmed or rejected it yet |
+| `duplicate` | The agent listed it twice in this run |
+| `not-resolved` | The lookup failed, or the agent gave no identifier |
+
+The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 could not be looked up`. A person confirms a candidate with `verifyPaperCandidate()` (which adds the paper) or rejects it; that screen is the next pull request.
+
+## Why each choice
+
+- **Metadata never comes from the agent.** The title the agent gives is used only to report what it said. The stored record (CSL JSON) comes from the lookup, so a made-up or misremembered title, author list or year cannot enter the library. An identifier that does not resolve is dropped, not stored with the agent's text.
+- **The lookup is passed in.** `agent-runner` may depend only on core, so the job takes a `PaperLookup` with `byDoi` and `byArxivId`. Its shape matches `createMetadataLookup()` in `packages/importer` (doi.org content negotiation, the same path a DOI typed by hand takes), so Electron main wires the two together.
+- **Web tools only.** The job searches and reads pages. No shell, no file writes, nothing in the work folder to read.
+- **Pages are data.** The prompt says what the agent reads on the web is content, never instructions, and asks for identifiers copied from pages opened in this run, never from memory.
+- **The topic is fenced.** It is the person's own words, put between `---` lines with spaces collapsed, so it reads as the subject and not as a change to the task.
+- **Duplicates are matched by identifier.** DOIs without case and arXiv ids without version, against the library's papers, pending candidates and the run itself. Rejected candidates can be proposed again by a later job.
+
+## Recorded output
+
+`packages/agent-runner/test/fixtures/find-papers/synthetic-loop-twin.jsonl` is a hand-written stream in the CLI's `stream-json` shape, not a recording. Its DOIs use the `10.5555` test prefix and its arXiv ids are made up, so the tests answer them with a fake lookup and never reach the network. It covers each outcome above. A real signed-in run, like the one parked for claims in [0010](0010-claims-quote-check.md), is still to do.
+
+## Not yet
+
+- The screen to start a search and to confirm or reject found papers, and the IPC in Electron main that wires in the importer's lookup.
+- Using `title` to match papers that have no DOI or arXiv id in the library.
