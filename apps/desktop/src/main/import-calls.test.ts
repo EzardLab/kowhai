@@ -118,6 +118,26 @@ describe("importExportFile with Zotero files", () => {
     expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
     await library.close();
   });
+
+  it("reads no PDFs from a folder whose .rdf file is not the one imported", async () => {
+    const library = await host();
+    const path = await zoteroExport(allFiles);
+    await writeFile(path, "<rdf:RDF/>");
+    const result = await importExportFile(library, withFilesInput(path));
+    expect(result.added).toHaveLength(4);
+    expect(result.pdfs).toBeUndefined();
+    expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
+    await library.close();
+  });
+
+  it("reads no PDFs when the named .rdf file is not there", async () => {
+    const library = await host();
+    const path = await zoteroExport(allFiles);
+    const result = await importExportFile(library, { ...withFilesInput(path), path: join(dirname(dirname(path)), rdfName) });
+    expect(result.pdfs).toBeUndefined();
+    expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
+    await library.close();
+  });
 });
 
 describe("importExportFile", () => {

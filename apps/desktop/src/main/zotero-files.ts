@@ -71,3 +71,19 @@ export async function readExportFile(folder: string, path: string): Promise<Expo
   }
   return failures.find((failure) => !failure.ok && failure.reason === "outside") ?? failures[0] ?? { ok: false, reason: "missing" };
 }
+
+const largestExportBytes = 200 * 1024 * 1024;
+
+const withoutBom = (text: string): string => (text.startsWith("\uFEFF") ? text.slice(1) : text);
+
+export async function isExportFile(path: string, text: string): Promise<boolean> {
+  try {
+    const info = await stat(path);
+    if (!info.isFile() || info.size > largestExportBytes) {
+      return false;
+    }
+    return withoutBom(await readFile(path, "utf8")) === withoutBom(text);
+  } catch {
+    return false;
+  }
+}

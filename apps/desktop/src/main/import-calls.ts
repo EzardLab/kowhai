@@ -26,7 +26,7 @@ import {
 } from "../shared/import-api";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
-import { readExportFile, type ExportFileRead } from "./zotero-files";
+import { isExportFile, readExportFile, type ExportFileRead } from "./zotero-files";
 
 export type ExportFileReader = (folder: string, path: string) => Promise<ExportFileRead>;
 
@@ -63,24 +63,24 @@ interface FilesOutcome {
 const noExportFolderMessage = "PDF 沒有一起匯入：讀不到這個檔案所在的資料夾，請從 Zotero 匯出的資料夾選 .rdf 檔";
 const noFilesMessage = "這個匯出沒有附 PDF。要一起匯入 PDF，請在 Zotero 匯出時勾「匯出檔案」，再選匯出資料夾裡的 .rdf 檔";
 
-function exportFolder(input: ImportExportFileInput): string | undefined {
+async function exportFolder(input: ImportExportFileInput): Promise<string | undefined> {
   const path = input.path;
   if (path === undefined || !isAbsolute(path) || !path.toLowerCase().endsWith(".rdf") || basename(path) !== input.fileName) {
     return undefined;
   }
-  return dirname(path);
+  return (await isExportFile(path, input.text)) ? dirname(path) : undefined;
 }
 
 async function attachExportFiles(
   host: LibraryHost,
   parsed: ParsedExport,
   input: ImportExportFileInput,
+  folder: string | undefined,
   read: ExportFileReader,
 ): Promise<FilesOutcome | undefined> {
   if (parsed.attachments.length === 0) {
     return undefined;
   }
-  const folder = exportFolder(input);
   if (folder === undefined) {
     return { added: 0, missing: 0, problems: [{ where: input.fileName, message: noExportFolderMessage }] };
   }
@@ -146,12 +146,13 @@ export async function importExportFile(
   const memberId = host.owner().id;
   const imported = report(addImportedPapers(host.library, memberId, parsed.papers), parsed.problems);
   const filed = parsed.collections.length === 0 ? undefined : fileImportedCollections(host.library, memberId, parsed.papers, parsed.collections);
-  const files = await attachExportFiles(host, parsed, input, read);
+  const folder = parsed.attachments.length === 0 ? undefined : await exportFolder(input);
+  const files = await attachExportFiles(host, parsed, input, folder, read);
   return {
     ...imported,
     problems: [...imported.problems, ...(filed?.problems ?? []), ...(files?.problems ?? [])],
     ...(filed === undefined ? {} : { folders: filed.folders.map((folder) => `${folder.path.join(" / ")}（${String(folder.papers)} 篇）`) }),
-    ...(files === undefined || exportFolder(input) === undefined ? {} : { pdfs: { added: files.added, missing: files.missing } }),
+    ...(files === undefined || folder === undefined ? {} : { pdfs: { added: files.added, missing: files.missing } }),
   };
 }
 

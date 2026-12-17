@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readExportFile } from "./zotero-files";
+import { isExportFile, readExportFile } from "./zotero-files";
 
 const pdf = (label: string): Uint8Array => new TextEncoder().encode(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 
@@ -49,5 +49,17 @@ describe("readExportFile", () => {
   it("refuses a file that is not a PDF", async () => {
     const { folder } = await exportFolder();
     expect(await readExportFile(folder, "files/7/page.html")).toEqual({ ok: false, reason: "not-pdf" });
+  });
+});
+
+describe("isExportFile", () => {
+  it("is true only for a file that holds the imported text, with or without a byte order mark", async () => {
+    const { folder } = await exportFolder();
+    const path = join(folder, "Exported Items.rdf");
+    await writeFile(path, "\uFEFF<rdf:RDF/>");
+    expect(await isExportFile(path, "<rdf:RDF/>")).toBe(true);
+    expect(await isExportFile(path, "<rdf:RDF>other</rdf:RDF>")).toBe(false);
+    expect(await isExportFile(join(folder, "missing.rdf"), "<rdf:RDF/>")).toBe(false);
+    expect(await isExportFile(folder, "<rdf:RDF/>")).toBe(false);
   });
 });
