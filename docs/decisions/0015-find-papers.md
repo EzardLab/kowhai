@@ -39,4 +39,4 @@ The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 cou
 
 找論文 under 工作 starts a search and lists the found papers for review. Electron main runs one search at a time in a `FindPapersService` (`apps/desktop/src/main/find-papers-calls.ts`) with the importer's `createMetadataLookup(fetchHttp())`, a 15-minute limit and an `AbortController` behind "停止"; quitting the app stops a running search. Confirming and rejecting go through core as the library owner. For tests, `KOWHAI_LOOKUP_RECORDINGS` points main at a JSON file of recorded doi.org answers (`apps/desktop/e2e/fixtures/find-papers-lookup.json`, hand-written for the `10.5555` test DOIs) so the e2e test and the verify driver never reach the network.
 
-Core keeps a rejected candidate's rejection reason in the same `reason` field as the agent's reason, so after a rejection only the rejection reason can be shown. Keeping both needs a core change.
+A rejected candidate keeps the agent's `reason` and gives the person's reason as `rejectionReason` (see [0009](0009-library-model.md)). The 找論文 card of a rejected paper shows both: the agent's reason under the title and "退回原因：…" below it.

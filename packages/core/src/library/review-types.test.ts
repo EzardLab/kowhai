@@ -20,6 +20,12 @@ describe("review state types", () => {
     expectTypeOf<ReturnType<typeof rejectClaim>>().toEqualTypeOf<Result<Claim<"rejected">>>();
   });
 
+  it("a rejected item keeps the agent's reason and adds the reviewer's own", () => {
+    expectTypeOf<PaperCandidate<"rejected">["reason"]>().toEqualTypeOf<string>();
+    expectTypeOf<PaperCandidate<"rejected">["rejectionReason"]>().toEqualTypeOf<string>();
+    expectTypeOf<Claim<"rejected">["rejectionReason"]>().toEqualTypeOf<string>();
+  });
+
   it("review functions accept only pending items", () => {
     expectTypeOf<Claim<"verified">>().not.toExtend<Parameters<typeof verifyClaim>[1]>();
     expectTypeOf<Claim<"rejected">>().not.toExtend<Parameters<typeof verifyClaim>[1]>();

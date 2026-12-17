@@ -36,10 +36,12 @@ function PdfPicker({ label, primary }: { readonly label: string; readonly primar
 interface AnnotationListProps {
   readonly annotations: readonly StoredAnnotation[];
   readonly needsRelocation: ReadonlySet<string>;
+  readonly notFound: ReadonlySet<string>;
   readonly authorNameOf: (authorId: string) => string;
   readonly onRecolor: (id: string, color: string) => void;
   readonly onComment: (id: string, comment: string) => void;
   readonly onShow: (id: string) => void;
+  readonly onRelocate: (id: string) => void;
   readonly onRemove: (id: string) => void;
 }
 
@@ -74,7 +76,7 @@ function JumpBar({ jump, otherPaperOpen }: JumpBarProps) {
   );
 }
 
-function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor, onComment, onShow, onRemove }: AnnotationListProps) {
+function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, onRecolor, onComment, onShow, onRelocate, onRemove }: AnnotationListProps) {
   if (annotations.length === 0) {
     return <p className="panel-empty">在左邊的論文上選取文字，就會在這裡出現標註。</p>;
   }
@@ -83,6 +85,7 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
       {annotations.map((annotation) => {
         const view = describeAnnotation({ type: annotation.kind, pageLabel: String(annotation.page + 1), text: annotation.quote?.exact ?? "" });
         const lost = needsRelocation.has(annotation.id);
+        const missing = lost && notFound.has(annotation.id);
         return (
           <li
             key={annotation.id}
@@ -91,7 +94,7 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
             data-type={annotation.kind}
             data-page={String(annotation.page + 1)}
             data-color={annotation.color}
-            data-relocate={lost ? "yes" : "no"}
+            data-relocate={missing ? "missing" : lost ? "yes" : "no"}
           >
             <AnnotationItem
               color={annotationColorFor(annotation.color)}
@@ -99,7 +102,7 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
               author={authorNameOf(annotation.authorId)}
               page={`${view.kind} · ${view.page}`}
               quote={view.quote}
-              {...(lost ? { status: <Tag tone="danger">需重新定位</Tag> } : {})}
+              {...(lost ? { status: <Tag tone="danger">{missing ? "找不到這段文字" : "需重新定位"}</Tag> } : {})}
             />
             <div className="annotation-actions">
               <Button
@@ -113,6 +116,19 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
               >
                 前往
               </Button>
+              {lost && !missing ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="annotation-relocate"
+                  aria-label="用文字在論文裡重新找到這個標註"
+                  onClick={() => {
+                    onRelocate(annotation.id);
+                  }}
+                >
+                  重新定位
+                </Button>
+              ) : null}
               {annotationSwatches.map((swatch) => (
                 <button
                   key={swatch.color}
@@ -166,6 +182,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
   const [pdf, setPdf] = useState<OpenedPdf | null>(null);
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>([]);
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
+  const [notFound, setNotFound] = useState<ReadonlySet<string>>(new Set());
   const [unsupported, setUnsupported] = useState<readonly UnsupportedAnnotation[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -187,6 +204,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     reader.current = null;
     setAnnotations(opened.paper.annotations.map(toStored));
     setNeedsRelocation(new Set());
+    setNotFound(new Set());
     setUnsupported([]);
     setError(null);
     setNotice(null);
@@ -275,6 +293,24 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     reader.current?.show(id);
   };
 
+  const relocate = (id: string) => {
+    const current = reader.current;
+    if (current === null) {
+      return;
+    }
+    current
+      .relocate(id)
+      .then((moved) => {
+        if (moved === undefined) {
+          setNotFound((known) => new Set([...known, id]));
+          return;
+        }
+        setNeedsRelocation((known) => new Set([...known].filter((each) => each !== id)));
+        current.show(moved.id);
+      })
+      .catch(report);
+  };
+
   const remove = (id: string) => {
     reader.current?.remove(id).catch(report);
   };
@@ -342,7 +378,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
                   {unsupported.length} 個文字框、圖片或手繪標註還不能保存，已從論文上移除。
                 </p>
               )}
-              <AnnotationList annotations={list} needsRelocation={needsRelocation} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRemove={remove} />
+              <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRelocate={relocate} onRemove={remove} />
             </div>
           </aside>
         </div>

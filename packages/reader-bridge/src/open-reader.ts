@@ -1,5 +1,6 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
-import { readPageText } from "./boundaries/page-text";
+import { anchorQuote, type PageLayout } from "./anchor";
+import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-text";
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
@@ -23,6 +24,8 @@ export interface ReaderHandle {
   readonly setAnnotations: (annotations: readonly unknown[]) => void;
   readonly unsetAnnotations: (ids: readonly string[]) => void;
   readonly pageText: (page: number) => Promise<string | undefined>;
+  readonly pageCount: () => Promise<number | undefined>;
+  readonly pageLayout: (page: number) => Promise<PageLayout | undefined>;
   readonly navigate: (location: ReaderLocation) => void;
   readonly show: (readerId: string) => void;
 }
@@ -126,6 +129,8 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
       texts.set(page, reading);
       return reading;
     },
+    pageCount: () => readPageCount(frame).catch(() => undefined),
+    pageLayout: (page) => readPageLayout(frame, page).catch(() => undefined),
     show: (readerId) => {
       reader.navigate({ annotationID: readerId });
       reader.setSelectedAnnotations([readerId]);
@@ -152,6 +157,7 @@ export interface AnnotatedReader {
   readonly handle: ReaderHandle;
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly remove: (storedId: string) => Promise<void>;
+  readonly relocate: (storedId: string) => Promise<StoredAnnotation | undefined>;
   readonly jumpTo: (storedId: string, page: number) => void;
   readonly show: (storedId: string) => boolean;
 }
@@ -210,6 +216,27 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
       if (readerId !== undefined) {
         handle.unsetAnnotations([readerId]);
       }
+    },
+    relocate: async (storedId) => {
+      const lost = session.annotations().find((annotation) => annotation.id === storedId);
+      const quote = lost?.quote;
+      if (lost === undefined || quote === undefined) {
+        return undefined;
+      }
+      const pageCount = await handle.pageCount();
+      if (pageCount === undefined) {
+        return undefined;
+      }
+      const anchor = await anchorQuote(quote, lost.page, pageCount, handle.pageLayout);
+      if (anchor === undefined) {
+        return undefined;
+      }
+      const readerId = session.readerIdFor(storedId);
+      const moved = await session.move(storedId, { page: anchor.page, rects: [...anchor.rects], quote: anchor.quote });
+      if (moved !== undefined && readerId !== undefined) {
+        handle.setAnnotations([{ ...storedToReader(moved, request.authorNameOf(moved.authorId)), id: readerId }]);
+      }
+      return moved;
     },
     jumpTo: (storedId, page) => {
       handle.navigate(locationFor(session.readerIdFor(storedId), page));
