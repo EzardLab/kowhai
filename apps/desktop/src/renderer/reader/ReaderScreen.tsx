@@ -1,13 +1,25 @@
-import { openAnnotatedReader, zoteroReaderPage, type AnnotatedReader, type StoredAnnotation, type UnsupportedAnnotation } from "@kowhai/reader-bridge";
+import {
+  openAnnotatedReader,
+  spreadAllowed,
+  spreadModes,
+  zoteroReaderPage,
+  type AnnotatedReader,
+  type SpreadMode,
+  type StoredAnnotation,
+  type UnsupportedAnnotation,
+  type ViewMode,
+} from "@kowhai/reader-bridge";
 import { useRef, useState, type ChangeEvent, type SyntheticEvent } from "react";
 import type { ReaderPaper } from "../../shared/reader";
 import { usePaperRequests } from "../hooks/use-paper-requests";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
+import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button, Tag } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
+import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 
 interface OpenedPdf {
@@ -20,6 +32,7 @@ interface OpenedPdf {
 export interface ReaderScreenProps {
   readonly hidden: boolean;
   readonly authorName: string;
+  readonly papersToReopen: readonly LibraryPaper[];
   readonly onOpened: (name: string) => void;
 }
 
@@ -71,6 +84,46 @@ function JumpBar({ jump, otherPaperOpen }: JumpBarProps) {
         }}
       >
         取消
+      </Button>
+    </div>
+  );
+}
+
+const spreadChoices: readonly { readonly mode: SpreadMode; readonly label: string; readonly testId: string }[] = [
+  { mode: spreadModes.single, label: "單頁", testId: "reader-spread-single" },
+  { mode: spreadModes.double, label: "雙頁", testId: "reader-spread-double" },
+];
+
+interface ViewControlsProps {
+  readonly mode: ViewMode | null;
+  readonly onSpread: (mode: SpreadMode) => void;
+  readonly onMore: () => void;
+}
+
+function ViewControls({ mode, onSpread, onMore }: ViewControlsProps) {
+  const spreads = mode !== null && spreadAllowed(mode.scroll);
+  return (
+    <div className="reader-bar-view" role="group" aria-label="檢視" data-testid="reader-view">
+      {spreadChoices.map((choice) => {
+        const on = mode?.spread === choice.mode;
+        return (
+          <Button
+            key={choice.mode}
+            size="sm"
+            variant={on ? "primary" : "quiet"}
+            aria-pressed={on}
+            disabled={!spreads}
+            data-testid={choice.testId}
+            onClick={() => {
+              onSpread(choice.mode);
+            }}
+          >
+            {choice.label}
+          </Button>
+        );
+      })}
+      <Button size="sm" variant="quiet" disabled={mode === null} data-testid="reader-view-more" title="捲動方式、縮放、分割畫面和主題，在論文上按右鍵也可以" onClick={onMore}>
+        更多檢視
       </Button>
     </div>
   );
@@ -178,7 +231,7 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
   );
 }
 
-export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps) {
+export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: ReaderScreenProps) {
   const [pdf, setPdf] = useState<OpenedPdf | null>(null);
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>([]);
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -187,6 +240,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
   const jump = useReaderJump(readerJumps, (wanted) => {
     if (pdf === null || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
@@ -209,6 +263,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     setError(null);
     setNotice(null);
     setPage(null);
+    setViewMode(null);
     setPdf(opened);
     onOpened(opened.name);
   };
@@ -266,6 +321,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
         ...(start === undefined ? {} : { startAt: { storedId: start.annotationId, page: start.page } }),
         onPageChange: setPage,
+        onViewModeChange: setViewMode,
         onChange: setAnnotations,
         onNeedsRelocation: setNeedsRelocation,
         onUnsupported: (found) => {
@@ -351,6 +407,13 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
             {error}
           </span>
         )}
+        {pdf === null ? null : (
+          <ViewControls
+            mode={viewMode}
+            onSpread={(mode) => reader.current?.handle.setSpreadMode(mode)}
+            onMore={() => reader.current?.handle.openViewOptions()}
+          />
+        )}
       </div>
       {jump === null || jumpFits(jump, pdf?.paper.paperId) ? null : <JumpBar jump={jump} otherPaperOpen={pdf !== null} />}
       {pdf === null ? (
@@ -358,6 +421,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
           <EmptyState title="選一個 PDF 開始讀" testId="reader-empty" actions={<PdfPicker label="選擇 PDF" primary />}>
             PDF 會在 zotero/reader 裡打開。你畫的螢光標記和底線會列在右邊。
           </EmptyState>
+          <ReaderShelf papers={papersToReopen} onOpen={openStored} />
         </div>
       ) : (
         <div className="reader-body">
