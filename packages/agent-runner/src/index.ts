@@ -19,3 +19,9 @@ export { cleanTopic, defaultFoundPapers, findPapers, findPapersPrompt, findPaper
 export type { FindPapersError, FindPapersOptions, FindPapersResult } from "./find-papers";
 export { findPapersSummary, paperKeys, runFindPapersJob } from "./find-papers-job";
 export type { FindPapersJobError, FindPapersJobInput, FindPapersJobResult, FoundPaperOutcome, FoundPaperReport, LookedUpPaper, PaperLookup, PaperLookupResult } from "./find-papers-job";
+export { classifyJsonSchema, maxSuggestionsPerBatch, parseClassifyOutput } from "./boundaries/classify-output";
+export type { ClassifyOutput, ClassifyParse, RawSuggestion } from "./boundaries/classify-output";
+export { classifyPapers, classifyPrompt, classifyTools, maxAbstractLength } from "./classify";
+export type { ClassifyError, ClassifyFolder, ClassifyOptions, ClassifyPaper, ClassifyRequest, ClassifyResult } from "./classify";
+export { classifyPaperFor, classifySummary, defaultBatchSize, folderPaths, maxBatchSize, runClassifyJob, unfiledPaperIds } from "./classify-job";
+export type { ClassifyJobError, ClassifyJobInput, ClassifyJobResult, ClassifyOutcome, ClassifyReport, ClassifySkipReason } from "./classify-job";
