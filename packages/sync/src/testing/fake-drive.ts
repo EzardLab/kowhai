@@ -51,6 +51,7 @@ export class FakeDrive {
   #failures: { status: number; body: string; method: string | undefined }[] = [];
   #offline = false;
   #trashOnUpload: string | undefined;
+  readonly #uploadSessions = new Map<string, { metadata: z.output<typeof metadataSchema>; length: number }>();
 
   constructor(options: FakeDriveOptions = {}) {
     this.#pageSize = options.pageSize ?? 1000;
@@ -109,6 +110,18 @@ export class FakeDrive {
     this.#trashOnUpload = name;
   }
 
+  paperFileCount(): number {
+    return [...this.#files.values()].filter((file) => !file.trashed && file.appProperties["kowhaiPaperFile"] !== undefined).length;
+  }
+
+  replaceContent(name: string, content: Uint8Array): void {
+    for (const file of this.#files.values()) {
+      if (file.name === name) {
+        file.content = content;
+      }
+    }
+  }
+
   putRawFile(name: string, content: Uint8Array, appProperties: Readonly<Record<string, string>>): void {
     this.#store({ name, mimeType: "application/octet-stream", parents: [], appProperties, content });
   }
@@ -164,6 +177,34 @@ export class FakeDrive {
       }
       return json(describe(this.#store({ ...metadata.value, content: parts.content })));
     }
+    if (method === "POST" && path === "/upload/drive/v3/files" && query["uploadType"] === "resumable") {
+      const metadata = parseJson(metadataSchema, new TextDecoder().decode(body));
+      if (!metadata.ok) {
+        return new Response(metadata.error, { status: 400 });
+      }
+      const trashedParent = (metadata.value.parents ?? []).some((parent) => this.#files.get(parent)?.trashed !== false);
+      if (trashedParent) {
+        return new Response("Parent folder not found", { status: 404 });
+      }
+      const uploadId = `upload-${String(this.#nextId++).padStart(4, "0")}`;
+      const length = Number(new Headers(init?.headers).get("X-Upload-Content-Length") ?? "-1");
+      this.#uploadSessions.set(uploadId, { metadata: metadata.value, length });
+      const location = new URL(url.href);
+      location.searchParams.set("upload_id", uploadId);
+      return new Response(null, { status: 200, headers: { Location: location.href } });
+    }
+    if (method === "PUT" && path === "/upload/drive/v3/files" && query["uploadType"] === "resumable") {
+      const session = this.#uploadSessions.get(query["upload_id"] ?? "");
+      if (session === undefined) {
+        return new Response("Upload session not found", { status: 404 });
+      }
+      if (session.length >= 0 && session.length !== body.length) {
+        return new Response("Upload length does not match", { status: 400 });
+      }
+      this.#uploadSessions.delete(query["upload_id"] ?? "");
+      const file = this.#store({ ...session.metadata, content: body });
+      return json(query["fields"]?.includes("appProperties") === true ? { ...describe(file), appProperties: file.appProperties } : describe(file));
+    }
     const mediaMatch = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (method === "PATCH" && mediaMatch?.[1] !== undefined && query["uploadType"] === "media") {
       if (this.#trashOnUpload !== undefined) {
@@ -218,7 +259,9 @@ export class FakeDrive {
     const pageSize = Math.min(Number(query["pageSize"] ?? "100"), this.#pageSize);
     const page = matching.slice(start, start + pageSize);
     const next = start + pageSize < matching.length ? String(start + pageSize) : undefined;
-    return json(next === undefined ? { files: page.map(describe) } : { files: page.map(describe), nextPageToken: next });
+    const withProperties = query["fields"]?.includes("appProperties") === true;
+    const files = page.map((file) => (withProperties ? { ...describe(file), appProperties: file.appProperties } : describe(file)));
+    return json(next === undefined ? { files } : { files, nextPageToken: next });
   }
 
   #store(input: {
