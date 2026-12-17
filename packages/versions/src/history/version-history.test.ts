@@ -61,9 +61,9 @@ describe("version history", () => {
     const log = await folderLog(versions.exportDir);
     expect(log.map((entry) => entry.oid)).toEqual(list.map((version) => version.commit));
     expect(log.map((entry) => entry.message.split("\n")[0])).toEqual(["Automatic version", "Before reading week"]);
-    const files = await readExport(versions.exportDir, ["kowhai-export.json", "members.json", "library.json", "library.bib", "README.md", "papers/a-3/metadata.json"]);
+    const files = await readExport(versions.exportDir, ["kowhai-export.json", "members.json", "library.json", "library.bib", "README.md", "papers/second/metadata.json"]);
     expect(checkExportFolder(files)).toEqual({ ok: true });
-    expect(files.get("papers/a-3/metadata.json")).toContain("Second paper");
+    expect(files.get("papers/second/metadata.json")).toContain("Second paper");
   });
 
   it("skips an automatic version when nothing changed since the last one", async () => {

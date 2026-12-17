@@ -8,6 +8,7 @@ import {
   type ReaderAnnotationRecord,
   type ReaderPaper,
 } from "../shared/reader";
+import { sha256Of } from "@kowhai/sync";
 import { serveLibraryCall, type IpcHandle } from "./library-calls";
 import type { LibraryHost } from "./library-host";
 
@@ -42,7 +43,11 @@ export function serveReader(ipc: IpcHandle, host: LibraryHost): void {
   serveLibraryCall(ipc, host, {
     channel: readerChannels.openPaper,
     parse: parsePaperRequest,
-    run: (each, request): ReaderPaper => {
+    run: async (each, request): Promise<ReaderPaper> => {
+      if (sha256Of(request.content) !== request.sha256) {
+        throw new Error("The PDF does not match its hash");
+      }
+      await each.savePaperFile(request.content);
       const viewer = each.owner();
       const known = listPapers(each.library).find((paper) => paper.sha256 === request.sha256);
       const paper =
