@@ -158,6 +158,9 @@ export function createAnnotationSession(options: AnnotationSessionOptions): Anno
           color: previous.color,
           comment: previous.comment,
           ...(place.quote === undefined ? {} : { quote: place.quote }),
+          ...(previous.fontSize === undefined ? {} : { fontSize: previous.fontSize }),
+          ...(previous.rotation === undefined ? {} : { rotation: previous.rotation }),
+          ...(previous.ink === undefined ? {} : { ink: previous.ink }),
         };
         await remove(storedId);
         await add(readerId, draft);

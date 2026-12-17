@@ -180,10 +180,30 @@ describe("createAnnotationSession", () => {
     expect(rows.size).toBe(1);
   });
 
-  it("reports kinds it does not keep and stores nothing for them", async () => {
+  it("keeps ink strokes, and an erased stroke replaces the stored one", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session } = open(store);
+    await session.saved([fromReader("INK", { type: "ink", text: undefined, position: { pageIndex: 0, paths: [[1, 2, 3, 4], [5, 6, 7, 8]], width: 2 } })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "ink", ink: { width: 2, paths: [[1, 2, 3, 4], [5, 6, 7, 8]] }, rects: [[0, 1, 8, 9]] }]);
+    await session.saved([fromReader("INK", { type: "ink", text: undefined, position: { pageIndex: 0, paths: [[1, 2, 3, 4]], width: 2 } })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "ink", ink: { width: 2, paths: [[1, 2, 3, 4]] } }]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "remove", "add"]);
+  });
+
+  it("saves the words typed into a text box as an edit, not a move", async () => {
+    const { store, rows, calls } = fakeStore();
+    const { session } = open(store);
+    const position = { pageIndex: 0, fontSize: 14, rotation: 0, rects: [[10, 20, 110, 40]] };
+    await session.saved([fromReader("TXT", { type: "text", text: undefined, comment: "", position })]);
+    await session.saved([fromReader("TXT", { type: "text", text: undefined, comment: "Check this", position })]);
+    expect([...rows.values()]).toMatchObject([{ kind: "text", fontSize: 14, comment: "Check this" }]);
+    expect(calls.map((call) => call.op)).toEqual(["add", "update"]);
+  });
+
+  it("reports an annotation whose position it cannot read and stores nothing for it", async () => {
     const { store, rows } = fakeStore();
     const { session, seen } = open(store);
-    await session.saved([fromReader("INK", { type: "ink", position: { pageIndex: 0, paths: [[1, 2, 3, 4]], width: 2 } })]);
+    await session.saved([fromReader("INK", { type: "ink", position: { pageIndex: 0, paths: [[1, 2, 3]], width: 2 } })]);
     expect(rows.size).toBe(0);
     expect(seen.unsupported.map((each) => each.readerId)).toEqual(["INK"]);
   });

@@ -193,6 +193,25 @@ describe("exporting the library to a folder", () => {
     );
   });
 
+  it("exports text boxes, image areas and ink strokes with their shapes", () => {
+    const { library, ezard, paperId } = seeded();
+    const rect: [number, number, number, number] = [1, 2, 9, 9];
+    const at = { paperId, page: 0, rects: [rect], color: "#2EA8E5" };
+    value(addAnnotation(library, ezard.id, { ...at, kind: "text", fontSize: 18, rotation: 90, comment: "boxed words" }));
+    value(addAnnotation(library, ezard.id, { ...at, kind: "image" }));
+    value(addAnnotation(library, ezard.id, { ...at, kind: "ink", ink: { width: 2, paths: [[1, 2, 8, 8]] } }));
+    const files = exportLibrary(library, { viewerId: ezard.id });
+    const mine: unknown = parse(files.get("papers/shih2024digital/annotations/ezard.yaml") ?? "");
+    expect(mine).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "text", fontSize: 18, rotation: 90, comment: "boxed words" }),
+        expect.objectContaining({ kind: "image", rects: [rect] }),
+        expect.objectContaining({ kind: "ink", ink: { width: 2, paths: [[1, 2, 8, 8]] } }),
+      ]),
+    );
+    expect(checkExportFolder(files)).toEqual({ ok: true });
+  });
+
   it("exports an empty library that still passes the check", () => {
     const files = exportLibrary(testLibrary(), { viewerId: "nobody" });
     expect(checkExportFolder(files)).toEqual({ ok: true });

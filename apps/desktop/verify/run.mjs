@@ -226,6 +226,62 @@ const features = {
       await rm(userDataDir, { recursive: true, force: true });
     }
   },
+  "annotate-shapes": async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-shapes-"));
+    const boxed = "Check the second figure";
+    let current;
+    try {
+      current = await launchReader(userDataDir);
+      const card = (type) => current.window.locator(`[data-testid="annotation-event"][data-type="${type}"]`);
+      const page = await readerFrames(current.window).viewer.locator('.page[data-page-number="1"]').boundingBox();
+      if (page === null) {
+        throw new Error("The first page has no position on screen");
+      }
+      const at = (fx, fy) => ({ x: page.x + page.width * fx, y: page.y + page.height * fy });
+      await pickReaderTool(current.window, "ink");
+      await dragOnPage(current.window, at(0.2, 0.75), at(0.5, 0.85));
+      const inkCard = await waitFor(async () => (await card("ink").count()) === 1);
+      await pickReaderTool(current.window, "area");
+      await dragOnPage(current.window, at(0.55, 0.7), at(0.85, 0.9));
+      const imageCard = await waitFor(async () => (await card("image").count()) === 1);
+      await pickReaderTool(current.window, "text");
+      await current.window.mouse.click(at(0.3, 0.95).x, at(0.3, 0.95).y);
+      const textCard = await waitFor(async () => (await card("text").count()) === 1);
+      const words = card("text").getByTestId("annotation-comment");
+      await words.fill(boxed);
+      await words.blur();
+      const typed = await waitFor(async () => ((await card("text").textContent().catch(() => null)) ?? "").includes(boxed));
+      const unsupported = await current.window.getByTestId("annotation-unsupported").count();
+      const madeShot = await evidence.screenshot(current.window, "annotate-shapes-made.png");
+      await current.app.close();
+
+      current = await launchReader(userDataDir);
+      const kept = current.window.getByTestId("annotation-event");
+      const keptThree = await waitFor(async () => (await kept.count()) === 3, 30_000);
+      const keptTypes = keptThree ? await kept.evaluateAll((cards) => cards.map((each) => each.getAttribute("data-type")).sort()) : [];
+      const keptWords = keptThree ? await card("text").textContent() : null;
+      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 3, 30_000);
+      const errors = await current.window.getByTestId("reader-error").count();
+      const reopenedShot = await evidence.screenshot(current.window, "annotate-shapes-reopened.png");
+      return {
+        checks: [
+          { name: "an ink stroke becomes a card", pass: inkCard },
+          { name: "an image area becomes a card", pass: imageCard },
+          { name: "a text box becomes a card", pass: textCard },
+          { name: "words typed for the text box show on its card", pass: typed },
+          { name: "nothing is reported as unsaveable", pass: unsupported === 0, actual: unsupported },
+          { name: "after a restart all three are still there", pass: keptThree && JSON.stringify(keptTypes) === JSON.stringify(["image", "ink", "text"]), actual: keptTypes },
+          { name: "after a restart the text box keeps its words", pass: keptWords?.includes(boxed) === true, actual: keptWords },
+          { name: "zotero/reader draws all three again", pass: redrawn },
+          { name: "no reader error is shown", pass: errors === 0, actual: errors },
+        ],
+        screenshots: [madeShot, reopenedShot],
+      };
+    } finally {
+      await current?.app.close().catch(() => current.app.process().kill());
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+  },
   "sync-folder": async ({ evidence }) => {
     const root = await mkdtemp(join(tmpdir(), "kowhai-verify-sync-"));
     const shared = join(root, "shared");
@@ -570,6 +626,21 @@ async function highlightLine(window, text) {
   await window.mouse.move(box.x + 1, middle);
   await window.mouse.down();
   await window.mouse.move(box.x + box.width - 1, middle, { steps: 10 });
+  await window.mouse.up();
+}
+
+async function pickReaderTool(window, name) {
+  const tool = readerFrames(window).reader.locator(`.toolbar-button.${name}`);
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+}
+
+async function dragOnPage(window, from, to) {
+  await window.mouse.move(from.x, from.y);
+  await window.mouse.down();
+  await window.mouse.move((from.x + to.x) / 2, to.y, { steps: 8 });
+  await window.mouse.move(to.x, to.y, { steps: 8 });
   await window.mouse.up();
 }
 

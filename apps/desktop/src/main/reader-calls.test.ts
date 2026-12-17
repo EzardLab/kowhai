@@ -86,12 +86,26 @@ describe("reader calls in main", () => {
     await reopened.host.close();
   });
 
+  it("keeps text box and ink shapes after a restart", async () => {
+    const { host, ipc, dataDir } = await served();
+    const paper = await openPaper(ipc);
+    const text = { kind: "text", page: 0, rects: [[1, 2, 3, 4]], fontSize: 18, rotation: 90, color: "#2ea8e5", comment: "boxed" };
+    const ink = { kind: "ink", page: 1, rects: [[0, 1, 4, 5]], ink: { width: 2, paths: [[1, 2, 3, 4]] }, color: "#ff6666", comment: "" };
+    await ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: text });
+    await ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: ink });
+    await host.close();
+    const reopened = await served(dataDir);
+    expect((await openPaper(reopened.ipc)).annotations).toMatchObject([text, ink]);
+    await reopened.host.close();
+  });
+
   it("refuses bad input and passes core's refusals back as errors", async () => {
     const { host, ipc } = await served();
     const paper = await openPaper(ipc);
     await expect(ipc.invoke(readerChannels.openPaper, { sha256: "not-a-hash", fileName: "x.pdf", content: pdf })).rejects.toThrow("Unexpected input");
     await expect(ipc.invoke(readerChannels.openPaper, { sha256: sha, fileName: "x.pdf" })).rejects.toThrow("Unexpected input");
-    await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: { ...draft, kind: "ink" } })).rejects.toThrow("Unexpected input");
+    await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: { ...draft, kind: "scribble" } })).rejects.toThrow("Unexpected input");
+    await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: paper.paperId, draft: { ...draft, kind: "ink" } })).rejects.toThrow("An ink annotation needs its strokes");
     await expect(ipc.invoke(readerChannels.addAnnotation, { paperId: "missing", draft })).rejects.toThrow();
     await expect(ipc.invoke(readerChannels.updateAnnotation, { id: "missing", change: { color: "#5fb236" } })).rejects.toThrow();
     await expect(ipc.invoke(readerChannels.removeAnnotation, "")).rejects.toThrow("Unexpected input");

@@ -11,7 +11,7 @@ The reader screen (閱讀器 in the side bar). Highlights and underlines made in
 - `annotation-go` (前往) scrolls the reader to the annotation and selects it; the reader's own sidebar marks it with `.annotation.selected`.
 - `annotation-delete` removes the annotation from the library and from the reader.
 - `annotation-comment` is the comment box. Leaving it (blur) saves the trimmed text as the annotation's comment through `reader:update-annotation`; the reader's own sidebar shows the same comment. A comment typed in the reader's sidebar comes back into the box.
-- Text boxes, images and ink can't be saved yet. The reader removes them and `annotation-unsupported` says how many.
+- Text boxes, image areas and ink are saved too; see [annotate-shapes.md](annotate-shapes.md). Only an annotation with no readable position is removed, and `annotation-unsupported` says how many.
 
 ## How to get to it (user POV)
 

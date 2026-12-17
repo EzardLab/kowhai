@@ -1,4 +1,4 @@
-export type ReaderAnnotationKind = "highlight" | "underline" | "note";
+export type ReaderAnnotationKind = "highlight" | "underline" | "note" | "text" | "image" | "ink";
 
 export type ReaderRect = readonly [number, number, number, number];
 
@@ -8,11 +8,19 @@ export interface ReaderQuote {
   readonly suffix: string;
 }
 
+export interface ReaderInk {
+  readonly width: number;
+  readonly paths: readonly (readonly number[])[];
+}
+
 export interface ReaderAnnotationDraft {
   readonly kind: ReaderAnnotationKind;
   readonly page: number;
   readonly rects: readonly ReaderRect[];
   readonly quote?: ReaderQuote;
+  readonly fontSize?: number;
+  readonly rotation?: number;
+  readonly ink?: ReaderInk;
   readonly color: string;
   readonly comment: string;
 }
@@ -73,7 +81,7 @@ export const readerChannels = {
   removeAnnotation: "reader:remove-annotation",
 } as const;
 
-const kinds: readonly unknown[] = ["highlight", "underline", "note"];
+const kinds: readonly unknown[] = ["highlight", "underline", "note", "text", "image", "ink"];
 const sha256Pattern = /^[0-9a-f]{64}$/u;
 
 function isObject(value: unknown): value is object {
@@ -96,6 +104,44 @@ function isKind(value: unknown): value is ReaderAnnotationKind {
 
 function isRect(value: unknown): value is ReaderRect {
   return Array.isArray(value) && value.length === 4 && value.every((each) => typeof each === "number" && Number.isFinite(each));
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isPath(value: unknown): value is readonly number[] {
+  return Array.isArray(value) && value.length >= 2 && value.length % 2 === 0 && value.every(isFiniteNumber);
+}
+
+export function parseInk(value: unknown): ReaderInk | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const width: unknown = Reflect.get(value, "width");
+  const paths: unknown = Reflect.get(value, "paths");
+  if (!isFiniteNumber(width) || width <= 0 || !Array.isArray(paths) || paths.length === 0 || !paths.every(isPath)) {
+    return undefined;
+  }
+  return { width, paths: paths.map((path) => [...path]) };
+}
+
+function shapeOf(value: object): Pick<ReaderAnnotationDraft, "fontSize" | "rotation" | "ink"> | undefined {
+  const fontSize: unknown = Reflect.get(value, "fontSize");
+  const rotation: unknown = Reflect.get(value, "rotation");
+  const rawInk: unknown = Reflect.get(value, "ink");
+  if ((fontSize !== undefined && (!isFiniteNumber(fontSize) || fontSize <= 0)) || (rotation !== undefined && !isFiniteNumber(rotation))) {
+    return undefined;
+  }
+  const ink = rawInk === undefined ? undefined : parseInk(rawInk);
+  if (rawInk !== undefined && ink === undefined) {
+    return undefined;
+  }
+  return {
+    ...(fontSize === undefined ? {} : { fontSize }),
+    ...(rotation === undefined ? {} : { rotation }),
+    ...(ink === undefined ? {} : { ink }),
+  };
 }
 
 export function parseQuote(value: unknown): ReaderQuote | undefined {
@@ -127,7 +173,11 @@ export function parseDraft(value: unknown): ReaderAnnotationDraft | undefined {
   if (!Array.isArray(rects) || !rects.every(isRect) || color === undefined || comment === undefined) {
     return undefined;
   }
-  const base = { kind, page, rects: rects.map((rect): ReaderRect => [rect[0], rect[1], rect[2], rect[3]]), color, comment };
+  const shape = shapeOf(value);
+  if (shape === undefined) {
+    return undefined;
+  }
+  const base = { kind, page, rects: rects.map((rect): ReaderRect => [rect[0], rect[1], rect[2], rect[3]]), ...shape, color, comment };
   if (rawQuote === undefined) {
     return base;
   }
