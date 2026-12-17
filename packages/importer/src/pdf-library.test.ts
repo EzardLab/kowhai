@@ -1,0 +1,101 @@
+import { addMember, listPapers, openLibrary, type Library } from "@kowhai/core";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import type { ImportedPaper } from "./csl";
+import { addImportedPapers } from "./library-import";
+import { addImportedPdf, paperWithFile } from "./pdf-library";
+
+function library(): { readonly library: Library; readonly memberId: string } {
+  let tick = 0;
+  let id = 0;
+  const opened = openLibrary(new Y.Doc(), {
+    now: () => new Date(Date.UTC(2026, 11, 17, 0, 0, tick++)).toISOString(),
+    newId: () => `id-${String(id++).padStart(4, "0")}`,
+  });
+  const member = addMember(opened, { name: "Ezard", color: "#1F3B2D" });
+  if (!member.ok) {
+    throw new Error(member.message);
+  }
+  return { library: opened, memberId: member.value.id };
+}
+
+const deepLearning: ImportedPaper = { doi: "10.1038/nature14539", csl: { type: "article-journal", title: "Deep learning" } };
+const attention: ImportedPaper = { arxivId: "1706.03762", csl: { type: "article", title: "Attention Is All You Need" } };
+const fileA = { sha256: "a".repeat(64), pageCount: 9 };
+const fileB = { sha256: "b".repeat(64), pageCount: 11 };
+
+describe("addImportedPdf", () => {
+  it("adds a new paper with the file's hash and page count", () => {
+    const { library: lib, memberId } = library();
+    const outcome = addImportedPdf(lib, memberId, deepLearning, fileA);
+    expect(outcome).toMatchObject({ kind: "added", paper: { doi: "10.1038/nature14539", sha256: fileA.sha256, pageCount: 9, addedBy: memberId } });
+    expect(listPapers(lib)).toHaveLength(1);
+  });
+
+  it("does not add the same file twice, even under another identifier", () => {
+    const { library: lib, memberId } = library();
+    addImportedPdf(lib, memberId, deepLearning, fileA);
+    const again = addImportedPdf(lib, memberId, attention, fileA);
+    expect(again).toMatchObject({ kind: "already-in-library", paper: { doi: "10.1038/nature14539" } });
+    expect(listPapers(lib)).toHaveLength(1);
+  });
+
+  it("attaches the file to a paper imported earlier without one", () => {
+    const { library: lib, memberId } = library();
+    addImportedPapers(lib, memberId, [deepLearning, attention]);
+    const outcome = addImportedPdf(lib, memberId, { ...attention, csl: { type: "article", title: "Attention is all you need (v7)" } }, fileB);
+    expect(outcome).toMatchObject({ kind: "attached", paper: { arxivId: "1706.03762", sha256: fileB.sha256, pageCount: 11 } });
+    const stored = listPapers(lib);
+    expect(stored).toHaveLength(2);
+    expect(stored.find((paper) => paper.arxivId === "1706.03762")?.csl.title).toBe("Attention Is All You Need");
+  });
+
+  it("leaves a paper that already has another file alone", () => {
+    const { library: lib, memberId } = library();
+    addImportedPdf(lib, memberId, deepLearning, fileA);
+    const outcome = addImportedPdf(lib, memberId, deepLearning, fileB);
+    expect(outcome).toMatchObject({ kind: "has-other-file", paper: { sha256: fileA.sha256 } });
+    expect(paperWithFile(lib, fileB.sha256)).toBeUndefined();
+    expect(paperWithFile(lib, fileA.sha256)?.doi).toBe("10.1038/nature14539");
+  });
+
+  it("refuses someone who is not a member", () => {
+    const { library: lib } = library();
+    expect(addImportedPdf(lib, "stranger", deepLearning, fileA)).toEqual({ kind: "failed", message: "No member stranger" });
+    expect(listPapers(lib)).toEqual([]);
+  });
+
+  it("keeps one paper per identifier and one paper per file, whatever the order of imports", () => {
+    const papers = [deepLearning, attention, { doi: "10.5555/third", csl: { type: "article", title: "Third" } }];
+    const files = [fileA, fileB, { sha256: "c".repeat(64), pageCount: 3 }];
+    const step = fc.oneof(
+      fc.record({ kind: fc.constant("export" as const), paper: fc.integer({ min: 0, max: 2 }) }),
+      fc.record({ kind: fc.constant("pdf" as const), paper: fc.integer({ min: 0, max: 2 }), file: fc.integer({ min: 0, max: 2 }) }),
+    );
+    fc.assert(
+      fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
+        const { library: lib, memberId } = library();
+        for (const item of steps) {
+          const paper = papers[item.paper];
+          if (paper === undefined) {
+            continue;
+          }
+          if (item.kind === "export") {
+            addImportedPapers(lib, memberId, [paper]);
+          } else {
+            const file = files[item.file];
+            if (file !== undefined) {
+              addImportedPdf(lib, memberId, paper, file);
+            }
+          }
+        }
+        const stored = listPapers(lib);
+        const ids = stored.map((paper) => paper.doi ?? paper.arxivId);
+        expect(new Set(ids).size).toBe(ids.length);
+        const hashes = stored.flatMap((paper) => (paper.sha256 === undefined ? [] : [paper.sha256]));
+        expect(new Set(hashes).size).toBe(hashes.length);
+      }),
+    );
+  });
+});

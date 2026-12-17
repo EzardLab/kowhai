@@ -91,3 +91,11 @@ export function planImport(existing: readonly KnownPaper[], incoming: readonly I
   }
   return { add, duplicates };
 }
+
+export function matchingPaper<T extends KnownPaper>(existing: readonly T[], incoming: KnownPaper): T | undefined {
+  const keys = paperKeys(incoming);
+  return existing.find((paper) => {
+    const known = allKeys(paper);
+    return keys.some((candidate) => known.includes(candidate));
+  });
+}

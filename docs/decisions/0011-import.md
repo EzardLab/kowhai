@@ -38,3 +38,21 @@ Every paper passes through `cleanCslItem`, which keeps only variables defined by
 ## Checking an export by hand
 
 `pnpm --filter @kowhai/library-cli start import-check <full path to export.bib or .json>` reads a Zotero export without touching any library and prints how many papers it read, how many have a DOI or an arXiv id, how many repeat, and which entries it could not read. This is how Ezard's 20-paper export gets its first check.
+
+## PDF import (second importer pull request, 2026-12-17)
+
+`identifyPdf(bytes, readPages, lookup)` turns the bytes of a PDF into a paper and a file record, without a screen yet.
+
+| Step | How |
+|---|---|
+| File record | `pdfSha256(bytes)` (SHA-256, lower-case hex) and the page count, the two file fields core's `NewPaper` already has |
+| Page text | An injected `PageTextReader`. Electron main will pass #5's `extractPageTexts` (agent-runner, PDF.js) once #37 merges; tests pass plain strings |
+| Which identifier | `pdfIdentifiers(pages)` reads the first two pages only, so references at the end do not count. An arXiv stamp (`arXiv:1706.03762v7 [cs.CL] …`, printed in the margin of the paper's own first page) comes first, then DOIs and arXiv ids in the order they appear. A DOI broken at a line end after `/`, `-` or `_` is joined; one followed by a full stop is not |
+| Metadata | The same doi.org lookup as typed DOIs and arXiv ids. If a candidate has no record, the next is tried, at most three |
+| Into the library | `addImportedPdf(library, member, paper, file)`: the same file already in the library is not added again; a paper already there without a file (from a Zotero export or a typed DOI) gets the file through core's `setPaperFile`; a paper that already has a different file is left alone and reported; otherwise core's `addPaper` adds it with the file fields |
+
+A PDF with no identifier on its first two pages, or none that doi.org knows, is reported with its hash and page count. The person then types the DOI; the app never makes up metadata from the PDF.
+
+`findIdentifiers` now lists identifiers in text order (it listed every arXiv id before every DOI), so the import screen and PDFs both try the first one written.
+
+Not in this pull request: picking the file and storing it (Electron main and the import screen, after #37 and #53 merge), Drive picker, and open-access download. Unpaywall asks every caller for an email address; which address to send is Ezard's call, so that waits. An arXiv paper's PDF address is fixed (`https://arxiv.org/pdf/<id>`) and needs no lookup.

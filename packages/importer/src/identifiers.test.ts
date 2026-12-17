@@ -101,6 +101,14 @@ describe("findIdentifiers", () => {
     ]);
   });
 
+  it("lists identifiers in the order they appear in the text", () => {
+    expect(findIdentifiers("Cites doi:10.5555/first, then arXiv:1409.0473, then doi:10.5555/last.")).toEqual([
+      { kind: "doi", doi: "10.5555/first" },
+      { kind: "arxiv", arxivId: "1409.0473" },
+      { kind: "doi", doi: "10.5555/last" },
+    ]);
+  });
+
   it("does not read a bare number as an arXiv id", () => {
     expect(findIdentifiers("Table 1706.03762 shows")).toEqual([]);
   });
