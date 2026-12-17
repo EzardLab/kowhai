@@ -62,7 +62,7 @@
     <z:Attachment rdf:about="#item_7">
         <z:itemType>attachment</z:itemType>
         <dc:title>Full Text PDF</dc:title>
-        <rdf:resource rdf:resource="files/7/LeCun et al. - 2015 - Deep learning.pdf"/>
+        <z:path rdf:resource="files/7/LeCun et al. - 2015 - Deep learning.pdf"/>
         <link:type>application/pdf</link:type>
     </z:Attachment>
     <rdf:Description rdf:about="http://arxiv.org/abs/1706.03762">
@@ -187,36 +187,36 @@
     </rdf:Description>
     <z:Attachment rdf:about="#item_20">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/20/Vaswani et al. - 2017 - Attention Is All You Need.pdf"/>
+        <z:path rdf:resource="files/20/Vaswani et al. - 2017 - Attention Is All You Need.pdf"/>
         <dc:title>Full Text PDF</dc:title>
         <link:type>application/pdf</link:type>
     </z:Attachment>
     <z:Attachment rdf:about="#item_21">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/21/1706.03762.html"/>
+        <z:path rdf:resource="files/21/1706.03762.html"/>
         <dc:title>arXiv.org Snapshot</dc:title>
         <link:type>text/html</link:type>
     </z:Attachment>
     <z:Attachment rdf:about="#item_22">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/22/Attention supplement.pdf"/>
+        <z:path rdf:resource="files/22/Attention supplement.pdf"/>
         <dc:title>Supplement</dc:title>
         <link:type>application/pdf</link:type>
     </z:Attachment>
     <z:Attachment rdf:about="#item_23">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/23/Thermal striping.pdf"/>
+        <z:path rdf:resource="files/23/Thermal striping.pdf"/>
         <dc:title>Full Text</dc:title>
         <link:type>application/pdf</link:type>
     </z:Attachment>
     <z:Attachment rdf:about="#item_24">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/24/Reduced order.pdf"/>
+        <z:path rdf:resource="files/24/Reduced order.pdf"/>
         <dc:title>Chapter PDF</dc:title>
     </z:Attachment>
     <z:Attachment rdf:about="#item_25">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="files/25/Loose notes.pdf"/>
+        <z:path rdf:resource="files/25/Loose notes.pdf"/>
         <dc:title>Loose notes.pdf</dc:title>
         <link:type>application/pdf</link:type>
     </z:Attachment>

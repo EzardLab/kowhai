@@ -59,6 +59,12 @@ describe("PDFs in a Zotero RDF export with files", () => {
     expect([...read.items.values()].flatMap((item) => item.files)).not.toContain("files/25/Loose notes.pdf");
   });
 
+  it("reads a path written as rdf:resource as well as z:path", () => {
+    const older = fixtureText(withFiles).replaceAll("<z:path ", "<rdf:resource ");
+    expect(older).not.toContain("<z:path ");
+    expect(readZoteroRdf(older)).toEqual(readZoteroRdf(fixtureText(withFiles)));
+  });
+
   it("gives no files for an export made without 匯出檔案", () => {
     const read = readZoteroRdf(fixtureText("zotero/library.rdf"));
     if (!read.ok) {
