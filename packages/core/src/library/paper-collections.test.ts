@@ -139,3 +139,61 @@ describe("paper collections", () => {
     expect(listPaperCollections(library)).toEqual(listPaperCollections(version));
   });
 });
+
+describe("nested paper collections", () => {
+  it("creates a collection inside another and keeps names unique among siblings only", () => {
+    const { library, by } = seeded();
+    const reactors = value(createPaperCollection(library, by, "Reactors"));
+    const fusion = value(createPaperCollection(library, by, "Fusion"));
+    const reactorMethods = value(createPaperCollection(library, by, "Methods", reactors.id));
+    expect(reactorMethods).toMatchObject({ name: "Methods", parentId: reactors.id, paperIds: [] });
+    expect(value(createPaperCollection(library, by, "methods", fusion.id)).parentId).toBe(fusion.id);
+    expect(value(createPaperCollection(library, by, "Methods")).parentId).toBeUndefined();
+    const before = Y.encodeStateVector(library.doc);
+    expect(createPaperCollection(library, by, " METHODS ", reactors.id)).toMatchObject({ ok: false, error: "name-taken" });
+    expect(Y.encodeStateVector(library.doc)).toEqual(before);
+  });
+
+  it("refuses a parent that does not exist and writes nothing", () => {
+    const { library, by } = seeded();
+    const before = Y.encodeStateVector(library.doc);
+    expect(createPaperCollection(library, by, "Child", "missing")).toMatchObject({ ok: false, error: "collection-not-found" });
+    expect(Y.encodeStateVector(library.doc)).toEqual(before);
+  });
+
+  it("checks a rename against the collection's siblings only", () => {
+    const { library, by } = seeded();
+    const parent = value(createPaperCollection(library, by, "Parent"));
+    const child = value(createPaperCollection(library, by, "Child", parent.id));
+    value(createPaperCollection(library, by, "Taken", parent.id));
+    expect(renamePaperCollection(library, child.id, "taken")).toMatchObject({ ok: false, error: "name-taken" });
+    expect(value(renamePaperCollection(library, child.id, "Parent"))).toMatchObject({ name: "Parent", parentId: parent.id });
+  });
+
+  it("removes a collection's subcollections with it and keeps the papers", () => {
+    const { library, by, first } = seeded();
+    const top = value(createPaperCollection(library, by, "Top"));
+    const middle = value(createPaperCollection(library, by, "Middle", top.id));
+    const bottom = value(createPaperCollection(library, by, "Bottom", middle.id));
+    const other = value(createPaperCollection(library, by, "Other"));
+    value(addToPaperCollection(library, bottom.id, [first]));
+    value(removePaperCollection(library, top.id));
+    expect(listPaperCollections(library).map((found) => found.id)).toEqual([other.id]);
+    expect(listPapers(library).map((paper) => paper.id)).toContain(first);
+  });
+
+  it("shows a subcollection at the top when another device removed its parent offline", () => {
+    const { library, by, first } = seeded();
+    const parent = value(createPaperCollection(library, by, "Parent"));
+    const other = testLibrary("b");
+    copyTo(library, other);
+    const child = value(createPaperCollection(library, by, "Child", parent.id));
+    value(addToPaperCollection(library, child.id, [first]));
+    value(removePaperCollection(other, parent.id));
+    copyTo(other, library);
+    copyTo(library, other);
+    expect(getPaperCollection(library, child.id)).toMatchObject({ name: "Child", paperIds: [first] });
+    expect(getPaperCollection(library, child.id)?.parentId).toBeUndefined();
+    expect(listPaperCollections(other)).toEqual(listPaperCollections(library));
+  });
+});
