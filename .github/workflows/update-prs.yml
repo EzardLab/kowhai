@@ -38,6 +38,12 @@ jobs:
           marker='<!-- update-prs -->'
           BASE_SHA=$(gh api "repos/$REPO/commits/$BASE" --jq .sha)
 
+          queues=$(gh api "repos/$REPO/rules/branches/$BASE" --jq '[.[] | select(.type == "merge_queue")] | length' 2>/dev/null || echo 0)
+          if [ -z "$ONLY_PR" ] && [ "${queues:-0}" != "0" ]; then
+            echo "$BASE has a merge queue, which tests each pull request with the latest $BASE before it merges. Open pull requests are left as they are."
+            exit 0
+          fi
+
           release_held_ci() {
             local pr="$1" sha="$2" branch="$3" tries="${4:-20}" line="" run="" status="" conclusion=""
             for _ in $(seq 1 "$tries"); do
