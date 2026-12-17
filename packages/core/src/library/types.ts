@@ -11,6 +11,8 @@ import type {
   paperSchema,
   replySchema,
   storedReviewSchema,
+  suggestionFieldsSchema,
+  suggestionTargetSchema,
   textQuoteSchema,
 } from "./schemas";
 
@@ -53,6 +55,10 @@ export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
 export type PaperCandidate<S extends ReviewState> = z.infer<typeof candidateFieldsSchema> & Review<S>;
 export type AnyPaperCandidate = PaperCandidate<"pending"> | PaperCandidate<"verified"> | PaperCandidate<"rejected">;
 
+export type SuggestionTarget = z.infer<typeof suggestionTargetSchema>;
+export type CollectionSuggestion<S extends ReviewState> = z.infer<typeof suggestionFieldsSchema> & Review<S>;
+export type AnyCollectionSuggestion = CollectionSuggestion<"pending"> | CollectionSuggestion<"verified"> | CollectionSuggestion<"rejected">;
+
 export type LibraryError =
   | "invalid-input"
   | "member-not-found"
@@ -62,6 +68,7 @@ export type LibraryError =
   | "job-finished"
   | "claim-not-found"
   | "candidate-not-found"
+  | "suggestion-not-found"
   | "already-reviewed"
   | "collection-not-found"
   | "name-taken";

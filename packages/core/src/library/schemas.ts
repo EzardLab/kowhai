@@ -91,7 +91,7 @@ export const annotationSchema = z.object({
   replies: z.array(replySchema),
 });
 
-export const jobKinds = ["find-papers", "extract-claims", "summarize"] as const;
+export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify"] as const;
 export const jobOutcomes = ["succeeded", "failed", "cancelled"] as const;
 
 export const jobSchema = z.object({
@@ -145,5 +145,19 @@ export const candidateFieldsSchema = z.object({
   doi: doiSchema.optional(),
   arxivId: arxivIdSchema.optional(),
   reason: z.string(),
+  proposedAt: timestampSchema,
+});
+
+export const suggestionTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("existing"), collectionId: idSchema }),
+  z.object({ kind: z.literal("new"), name: paperCollectionFieldsSchema.shape.name, parentId: idSchema.optional() }),
+]);
+
+export const suggestionFieldsSchema = z.object({
+  id: idSchema,
+  jobId: idSchema,
+  paperId: idSchema,
+  target: suggestionTargetSchema,
+  reason: z.string().trim().min(1).max(500),
   proposedAt: timestampSchema,
 });
