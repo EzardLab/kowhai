@@ -4,6 +4,7 @@ import { paperSchema } from "./schemas";
 import {
   byTimeThenId,
   check,
+  collectedPaperKey,
   collection,
   entry,
   fail,
@@ -99,6 +100,11 @@ export function removePaper(library: Library, id: string): Result<Paper> {
         if (value instanceof Y.Map && value.get("paperId") === id) {
           items.delete(key);
         }
+      }
+    }
+    for (const stored of collection(library, "paperCollections").values()) {
+      if (stored instanceof Y.Map) {
+        stored.delete(collectedPaperKey(id));
       }
     }
     const note = library.doc.getXmlFragment(noteName(id));
