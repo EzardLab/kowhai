@@ -2,6 +2,7 @@ import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
+import type { FindPapersBridge } from "./find-papers";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -102,6 +103,7 @@ export interface KowhaiBridge {
   readonly sync: SyncBridge;
   readonly versions: VersionsBridge;
   readonly review: ReviewBridge;
+  readonly findPapers: FindPapersBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
 }
