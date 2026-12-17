@@ -1,11 +1,7 @@
-import type { Annotation, AnyClaim, CslItem, Paper } from "@kowhai/core";
+import type { LibraryPapersSnapshot, PaperCsl } from "../../shared/bridge";
 import type { LibraryPaper } from "./papers";
 
-export interface CoreLibraryData {
-  readonly papers: readonly Paper[];
-  readonly annotations: readonly Pick<Annotation, "paperId">[];
-  readonly claims: readonly Pick<AnyClaim, "paperId" | "state">[];
-}
+export type CoreLibraryData = LibraryPapersSnapshot;
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,17 +23,17 @@ function authorName(author: unknown): string | undefined {
   return parts.length === 0 ? undefined : parts.join(" ");
 }
 
-export function cslAuthors(csl: CslItem): string {
+export function cslAuthors(csl: PaperCsl): string {
   const authors = csl["author"];
   const names = Array.isArray(authors) ? authors.map(authorName).filter((name) => name !== undefined) : [];
   return names.length === 0 ? "作者不明" : names.join(", ");
 }
 
-export function cslVenue(csl: CslItem): string | undefined {
+export function cslVenue(csl: PaperCsl): string | undefined {
   return text(csl["container-title-short"]) ?? text(csl["container-title"]);
 }
 
-export function cslYear(csl: CslItem): number | undefined {
+export function cslYear(csl: PaperCsl): number | undefined {
   const issued = csl["issued"];
   if (!isRecord(issued)) {
     return undefined;
@@ -47,7 +43,7 @@ export function cslYear(csl: CslItem): number | undefined {
   return typeof year === "number" && Number.isInteger(year) ? year : undefined;
 }
 
-export function cslTags(csl: CslItem): readonly string[] {
+export function cslTags(csl: PaperCsl): readonly string[] {
   const keyword = text(csl["keyword"]);
   return keyword === undefined ? [] : keyword.split(/[,;，、]/).map((tag) => tag.trim()).filter((tag) => tag.length > 0);
 }

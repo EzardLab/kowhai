@@ -7,7 +7,8 @@ import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
-import { broadcastLibraryChanges } from "./library-calls";
+import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
+import { listPapersCall } from "./library-papers";
 import { LibraryHost } from "./library-host";
 import { serveVersions } from "./versions-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
@@ -128,6 +129,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     host.setNote(note);
   });
   serveSync(host);
+  serveLibraryCall(ipcMain, host, listPapersCall);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
