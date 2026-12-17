@@ -21,6 +21,7 @@ interface OpenTerminal {
 
 export class AgentTerminals {
   private readonly terminals = new Map<string, OpenTerminal>();
+  private readonly running = new Set<Promise<void>>();
   private readonly start: StartTerminal;
 
   constructor(start: StartTerminal) {
@@ -38,6 +39,13 @@ export class AgentTerminals {
     }
     const terminal: OpenTerminal = { owner, process: started.process };
     this.terminals.set(id, terminal);
+    const ended = new Promise<void>((resolve) => {
+      terminal.process.onExit(() => {
+        this.running.delete(ended);
+        resolve();
+      });
+    });
+    this.running.add(ended);
     terminal.process.onData((data) => {
       if (this.terminals.get(id) === terminal) {
         emit({ kind: "data", id, data });
@@ -76,10 +84,20 @@ export class AgentTerminals {
     }
   }
 
-  closeAll(): void {
+  get anyRunning(): boolean {
+    return this.running.size > 0;
+  }
+
+  async closeAll(giveUpAfterMs: number): Promise<void> {
     for (const [id, terminal] of [...this.terminals]) {
       this.close(terminal.owner, id);
     }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const gaveUp = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, giveUpAfterMs);
+    });
+    await Promise.race([Promise.all(this.running), gaveUp]);
+    clearTimeout(timer);
   }
 
   private owned(owner: number, id: string): OpenTerminal | undefined {
