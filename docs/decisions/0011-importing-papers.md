@@ -15,7 +15,7 @@ How Ezard keeps his folders: in Zotero, File > Export Library…, format Zotero 
 
 ## PDFs from a Zotero export with files (2026-12-17)
 
-Ezard asked for the PDFs to come in with the papers ("一起匯入 PDF"). With "Export Files" ticked, Zotero writes a folder holding `Exported Items.rdf` and `files/<n>/<name>.pdf`; each attachment node in the RDF names its file by a path relative to the RDF.
+Ezard asked for the PDFs to come in with the papers ("一起匯入 PDF"). With "Export Files" ticked, Zotero writes a folder holding `Exported Items.rdf` and `files/<n>/<name>.pdf`; each attachment node in the RDF names its file by a path relative to the RDF, in `z:path`. The first version read only `rdf:resource`, because its test export was written by hand, so a real export brought no PDFs; both are read now and the test exports use `z:path`.
 
 | Step | How |
 |---|---|
