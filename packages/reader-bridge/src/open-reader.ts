@@ -24,6 +24,7 @@ export interface ReaderHandle {
   readonly unsetAnnotations: (ids: readonly string[]) => void;
   readonly pageText: (page: number) => Promise<string | undefined>;
   readonly navigate: (location: ReaderLocation) => void;
+  readonly show: (readerId: string) => void;
 }
 
 const ignore = (): void => undefined;
@@ -125,6 +126,10 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
       texts.set(page, reading);
       return reading;
     },
+    show: (readerId) => {
+      reader.navigate({ annotationID: readerId });
+      reader.setSelectedAnnotations([readerId]);
+    },
   };
 }
 
@@ -148,6 +153,7 @@ export interface AnnotatedReader {
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly remove: (storedId: string) => Promise<void>;
   readonly jumpTo: (storedId: string, page: number) => void;
+  readonly show: (storedId: string) => boolean;
 }
 
 function startLocation(stored: readonly StoredAnnotation[], start: { readonly storedId: string; readonly page: number }): ReaderLocation {
@@ -155,8 +161,12 @@ function startLocation(stored: readonly StoredAnnotation[], start: { readonly st
 }
 
 export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnotatedReaderRequest): AnnotatedReader {
+  return connectAnnotatedReader((readerRequest) => openReader(frame, readerRequest), request);
+}
+
+export function connectAnnotatedReader(open: (request: OpenReaderRequest) => ReaderHandle, request: OpenAnnotatedReaderRequest): AnnotatedReader {
   const pending: { session: AnnotationSession | undefined } = { session: undefined };
-  const handle = openReader(frame, {
+  const handle = open({
     pdf: request.pdf,
     authorName: request.authorName,
     annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
@@ -203,6 +213,14 @@ export function openAnnotatedReader(frame: HTMLIFrameElement, request: OpenAnnot
     },
     jumpTo: (storedId, page) => {
       handle.navigate(locationFor(session.readerIdFor(storedId), page));
+    },
+    show: (storedId) => {
+      const readerId = session.readerIdFor(storedId);
+      if (readerId === undefined) {
+        return false;
+      }
+      handle.show(readerId);
+      return true;
     },
   };
 }
