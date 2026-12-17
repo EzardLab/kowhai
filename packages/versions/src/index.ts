@@ -1,0 +1,13 @@
+export { bibtexEntry, escapeBibtex, toBibtex } from "./export/bibtex";
+export { checkExportFolder } from "./export/check";
+export type { FolderCheck } from "./export/check";
+export { citationKeys } from "./export/citation-keys";
+export { exportLibrary } from "./export/folder";
+export type { ExportOptions, ExportedFolder } from "./export/folder";
+export { exportFormat, exportFormatVersion, manifestFile } from "./export/format";
+export { noteToMarkdown } from "./export/note-markdown";
+export { commitFolder, folderLog, writeFolder } from "./history/git-folder";
+export type { CommitOptions, CommitResult } from "./history/git-folder";
+export { countLibrary, libraryFromSnapshot, VersionHistory } from "./history/version-history";
+export type { SaveOptions, SaveResult, VersionHistoryOptions } from "./history/version-history";
+export type { VersionCounts, VersionInfo, VersionReason } from "./history/version-index";
