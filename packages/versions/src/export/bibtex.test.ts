@@ -29,6 +29,7 @@ describe("BibTeX", () => {
         "  author = {Shih, Ezard and {OECD Nuclear Energy Agency}},",
         "  journal = {Annals of Nuclear Energy},",
         "  year = {2024},",
+        "  month = may,",
         "  volume = {198},",
         "  number = {3},",
         "  pages = {110000--110012},",
@@ -37,6 +38,24 @@ describe("BibTeX", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("writes the accessed date as urldate and keeps the DOI as the source wrote it", () => {
+    const entry = bibtexEntry(
+      paper("p3", {
+        type: "webpage",
+        title: "PyTorch documentation",
+        URL: "https://pytorch.org/docs/",
+        accessed: { "date-parts": [["2026", "3", "9"]] },
+        issued: { "date-parts": [[2025, 13]] },
+        DOI: "10.5555/ABC.Def",
+      }, { doi: "10.5555/abc.def" }),
+      "k",
+    );
+    expect(entry).toContain("urldate = {2026-03-09}");
+    expect(entry).toContain("doi = {10.5555/ABC.Def}");
+    expect(entry).toContain("year = {2025}");
+    expect(entry).not.toContain("month");
   });
 
   it("adds the arXiv id as an eprint", () => {
@@ -66,6 +85,14 @@ describe("BibTeX", () => {
     const keys = citationKeys(papers);
     expect([...keys.values()]).toEqual(["muller2020reactora", "muller2020reactorb", "paper"]);
     expect(toBibtex(papers, keys).match(/^@/gm)).toHaveLength(3);
+  });
+
+  it("starts the key of a paper with no author with the first title word", () => {
+    const keys = citationKeys([
+      paper("p1", { type: "webpage", title: "The PyTorch documentation", issued: { "date-parts": [[2025]] } }),
+      paper("p2", { type: "webpage", title: "PyTorch tutorials" }),
+    ]);
+    expect([...keys.values()]).toEqual(["pytorch2025", "pytorch"]);
   });
 
   it("writes a master's thesis as mastersthesis with its school and place", () => {

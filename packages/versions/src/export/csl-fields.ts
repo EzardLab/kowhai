@@ -49,3 +49,27 @@ export function cslYear(item: CslItem): string | undefined {
   const text = parsed.data.raw ?? parsed.data.literal;
   return text === undefined ? undefined : /\b(\d{4})\b/.exec(text)?.[1];
 }
+
+export function cslDateParts(item: CslItem, field: string): number[] | undefined {
+  const parsed = dateSchema.safeParse(item[field]);
+  const first = parsed.success ? parsed.data["date-parts"]?.[0] : undefined;
+  if (first === undefined) {
+    return undefined;
+  }
+  const parts: number[] = [];
+  for (const part of first.slice(0, 3)) {
+    const value = typeof part === "number" ? part : /^\d+$/.test(part.trim()) ? Number(part) : Number.NaN;
+    if (!Number.isInteger(value)) {
+      break;
+    }
+    parts.push(value);
+  }
+  const [year, month, day] = parts;
+  if (year === undefined || year < 1 || year > 9999) {
+    return undefined;
+  }
+  if (month === undefined || month < 1 || month > 12) {
+    return [year];
+  }
+  return day === undefined || day < 1 || day > 31 ? [year, month] : [year, month, day];
+}

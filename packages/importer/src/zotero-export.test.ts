@@ -62,9 +62,10 @@ describe("parseZoteroExport", () => {
       throw new Error(result.message);
     }
     expect(result.papers.map((paper) => paper.csl)).toEqual([
-      { type: "article-journal", title: "A title with a line break", DOI: "10.5555/kowhai.messy", issued: { "date-parts": [[2021]] } },
+      { type: "article-journal", title: "A title with a line break", DOI: "10.5555/KOWHAI.MESSY", issued: { "date-parts": [[2021]] } },
       { type: "document", title: "Unknown type", ISSN: "1234-5678, 8765-4321", author: [{ literal: "Only Given" }] },
     ]);
+    expect(result.papers[0]?.doi).toBe("10.5555/kowhai.messy");
     expect(result.problems).toEqual([
       { where: "item 2", message: "Missing title" },
       { where: "item 4", message: "Not a CSL item" },

@@ -33,10 +33,14 @@ function trimUnbalancedClose(value: string): string {
   }
 }
 
-export function normalizeDoi(input: string): string | undefined {
+export function cleanDoi(input: string): string | undefined {
   const withoutPrefix = decode(input.trim()).replace(doiPrefixes, "").trim();
-  const doi = trimUnbalancedClose(withoutPrefix).toLowerCase();
+  const doi = trimUnbalancedClose(withoutPrefix);
   return doiPattern.test(doi) ? doi : undefined;
+}
+
+export function normalizeDoi(input: string): string | undefined {
+  return cleanDoi(input)?.toLowerCase();
 }
 
 function canonicalArchive(id: string): string {
