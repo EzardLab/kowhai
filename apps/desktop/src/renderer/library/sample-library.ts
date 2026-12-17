@@ -102,6 +102,11 @@ export const sampleLibrary: CoreLibraryData = {
     ...times(spec.verified, () => ({ paperId: spec.id, state: "verified" as const })),
     ...times(spec.pending, () => ({ paperId: spec.id, state: "pending" as const })),
   ]),
+  collections: [
+    { id: "sample-thermal", name: "熱流", paperIds: ["sample-coupled-cfd", "sample-lbe"] },
+    { id: "sample-thermal-lbe", name: "鉛鉍冷卻", parentId: "sample-thermal", paperIds: ["sample-lbe"] },
+    { id: "sample-ml", name: "機器學習", paperIds: ["sample-pinn", "sample-rom-review", "sample-uq"] },
+  ],
 };
 
 export const samplePapers: readonly LibraryPaper[] = libraryPapers(sampleLibrary);
