@@ -26,7 +26,7 @@ import {
 } from "@kowhai/sync";
 import { citationKeys } from "@kowhai/versions";
 import * as Y from "yjs";
-import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncStatus } from "../shared/bridge";
+import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncProgress, SyncStatus } from "../shared/bridge";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
@@ -185,6 +185,7 @@ export class LibraryHost {
   #lastResult: SyncResult | undefined;
   #lastPaperResult: PaperFileSyncResult | undefined;
   #lastArranged: ArrangeReport | undefined;
+  #uploading: SyncProgress | null = null;
   #autoSync: boolean;
   readonly #timers: SchedulerTimers | undefined;
   readonly #scheduleOptions: SyncSchedule;
@@ -208,7 +209,7 @@ export class LibraryHost {
     this.#autoSync = options.autoSync ?? false;
     this.#timers = options.timers;
     this.#scheduleOptions = options.schedule ?? {};
-    this.#status = { mode: "off", state: "never", message: "", deviceId, problem: null, papers: null };
+    this.#status = { mode: "off", state: "never", message: "", deviceId, problem: null, papers: null, uploading: null, foldersWaiting: 0 };
     doc.on("update", this.#onUpdate);
     doc.on("afterTransaction", this.#afterTransaction);
     this.useStore(options.mode, options.store, options.paperStore);
@@ -294,13 +295,24 @@ export class LibraryHost {
       const papers =
         paperStore === undefined
           ? undefined
-          : new PaperFileSync({ local: this.paperFiles, remote: paperStore, wanted: () => paperFileHashes(this.library) });
+          : new PaperFileSync({
+              local: this.paperFiles,
+              remote: paperStore,
+              wanted: () => paperFileHashes(this.library),
+              onUploadProgress: (progress) => {
+                if (this.#sync === sync) {
+                  this.#uploading = progress;
+                  this.#refreshStatus();
+                }
+              },
+            });
       const scheduler = new SyncScheduler({
         ...this.#scheduleOptions,
         ...(this.#timers === undefined ? {} : { timers: this.#timers }),
         sync: async () => {
           const result = await sync.sync();
           const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
+          this.#uploading = null;
           const arranged = result.ok ? await paperStore?.arrange?.(paperPlaces(this.library)) : undefined;
           if (this.#sync === sync) {
             this.#lastResult = result;
@@ -410,6 +422,7 @@ export class LibraryHost {
     this.#lastResult = undefined;
     this.#lastPaperResult = undefined;
     this.#lastArranged = undefined;
+    this.#uploading = null;
   }
 
   #refreshStatus(): void {
@@ -424,6 +437,8 @@ export class LibraryHost {
       deviceId: this.deviceId,
       problem: settled && !result.ok ? syncProblemOf(result, remote) : null,
       papers: settled && result.ok ? summarizePapers(this.#lastPaperResult, remote) : null,
+      uploading: state === "syncing" ? this.#uploading : null,
+      foldersWaiting: this.#lastArranged?.waiting ?? 0,
     };
     this.#emitSync();
   }

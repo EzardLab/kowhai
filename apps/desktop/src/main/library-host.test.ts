@@ -34,7 +34,7 @@ describe("LibraryHost", () => {
     const second = await LibraryHost.open({ dataDir, mode: "off", store: undefined, saveDelayMs: 5 });
     expect(second.deviceId).toBe(first.deviceId);
     expect(second.note).toBe("first line");
-    expect(second.status).toEqual({ mode: "off", state: "never", message: "", deviceId: first.deviceId, problem: null, papers: null });
+    expect(second.status).toEqual({ mode: "off", state: "never", message: "", deviceId: first.deviceId, problem: null, papers: null, uploading: null, foldersWaiting: 0 });
     await second.close();
   });
 
@@ -330,6 +330,33 @@ describe("LibraryHost", () => {
       expect((await readdir(folder)).filter((name) => name.endsWith(".kowhai"))).toHaveLength(2);
       await a.close();
       await b.close();
+    });
+
+    it("counts uploads as they finish and keeps the number of files still waiting for their Drive folder", async () => {
+      const folder = await tempDir("paper-progress");
+      const local = new LocalPaperFiles(join(folder, "papers"));
+      const store: RemotePaperFiles = {
+        listPaperFiles: () => local.listPaperFiles(),
+        readPaperFile: (file) => local.readPaperFile(file),
+        createPaperFile: (sha256, content) => local.createPaperFile(sha256, content),
+        arrange: () => Promise.resolve({ changed: 40, waiting: 360, problem: undefined }),
+      };
+      const host = await folderHost("paper-progress", folder, store);
+      for (const text of ["one", "two"]) {
+        const sha256 = await host.savePaperFile(new TextEncoder().encode(`%PDF-1.7\n${text}\n`));
+        addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: text }, sha256 });
+      }
+      const seen: string[] = [];
+      host.onSyncChanged((overview) => {
+        const uploading = overview.status.uploading;
+        if (uploading !== null) {
+          seen.push(`${String(uploading.done)}/${String(uploading.total)}`);
+        }
+      });
+      const status = await host.syncNow();
+      expect(seen).toEqual(["0/2", "1/2", "2/2"]);
+      expect(status).toMatchObject({ state: "ok", uploading: null, foldersWaiting: 360 });
+      await host.close();
     });
 
     it("keeps the library sync ok when paper files fail, and says so in the paper summary", async () => {

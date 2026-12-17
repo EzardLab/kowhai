@@ -28,6 +28,11 @@ export interface PaperSyncSummary {
   readonly problem: SyncProblemKind | null;
 }
 
+export interface SyncProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
 export interface SyncStatus {
   readonly mode: SyncMode;
   readonly state: SyncState;
@@ -35,6 +40,8 @@ export interface SyncStatus {
   readonly deviceId: string;
   readonly problem: SyncProblemKind | null;
   readonly papers: PaperSyncSummary | null;
+  readonly uploading: SyncProgress | null;
+  readonly foldersWaiting: number;
 }
 
 export interface SyncOverview {
@@ -189,18 +196,30 @@ function isPaperSyncSummary(value: unknown): value is PaperSyncSummary {
   );
 }
 
+function isSyncProgress(value: unknown): value is SyncProgress {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const done: unknown = Reflect.get(value, "done");
+  const total: unknown = Reflect.get(value, "total");
+  return isCount(done) && isCount(total) && done <= total;
+}
+
 export function isSyncStatus(value: unknown): value is SyncStatus {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   const papers: unknown = Reflect.get(value, "papers");
+  const uploading: unknown = Reflect.get(value, "uploading");
   return (
     syncModes.includes(Reflect.get(value, "mode")) &&
     syncStates.includes(Reflect.get(value, "state")) &&
     hasString(value, "message") &&
     hasString(value, "deviceId") &&
     isProblemOrNull(Reflect.get(value, "problem")) &&
-    (papers === null || isPaperSyncSummary(papers))
+    (papers === null || isPaperSyncSummary(papers)) &&
+    (uploading === null || isSyncProgress(uploading)) &&
+    isCount(Reflect.get(value, "foldersWaiting"))
   );
 }
 

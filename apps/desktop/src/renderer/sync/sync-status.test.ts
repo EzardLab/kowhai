@@ -9,6 +9,8 @@ const status = (overrides: Partial<SyncStatus>): SyncStatus => ({
   deviceId: "device",
   problem: null,
   papers: null,
+  uploading: null,
+  foldersWaiting: 0,
   ...overrides,
 });
 
@@ -23,6 +25,15 @@ const papers = (overrides: Partial<PaperSyncSummary>): PaperSyncSummary => ({
 });
 
 describe("describeSync", () => {
+  it("counts uploads while PDFs go up, and the files still waiting for their Drive folder", () => {
+    expect(describeSync(status({ state: "syncing", uploading: { done: 3, total: 400 } }))).toBe("同步中，上傳 3／共 400 個 PDF");
+    expect(describeSync(status({ state: "ok", foldersWaiting: 360 }))).toBe("已同步，還有 360 個檔案等著放進 Drive 資料夾，下次同步會接著放");
+    expect(describeSync(status({ state: "ok", papers: papers({ uploaded: 40 }), foldersWaiting: 1 }))).toBe(
+      "已同步，上傳 40 個 PDF，還有 1 個檔案等著放進 Drive 資料夾，下次同步會接著放",
+    );
+    expect(shortSync(status({ state: "syncing", uploading: { done: 3, total: 400 } }))).toBe("上傳 3/400");
+  });
+
   it("reads each state in Traditional Chinese and keeps main's own message", () => {
     expect(describeSync(null)).toBe("載入中");
     expect(describeSync(status({ mode: "off" }))).toBe("同步已關閉");
