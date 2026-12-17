@@ -1,5 +1,5 @@
 import type { CslItem, NewPaper } from "@kowhai/core";
-import { arxivIdFromDoi, normalizeArxivId, normalizeDoi } from "./identifiers";
+import { arxivIdFromDoi, cleanDoi, normalizeArxivId, normalizeDoi } from "./identifiers";
 
 export type { CslItem };
 export type CslValue = CslItem[string];
@@ -219,11 +219,12 @@ export function cleanCslItem(raw: unknown): CleanResult {
     return { ok: false, message: "Missing title" };
   }
   const rawDoi = fields["DOI"];
-  const doi = typeof rawDoi === "string" ? normalizeDoi(rawDoi) : undefined;
-  if (doi === undefined) {
+  const written = typeof rawDoi === "string" ? cleanDoi(rawDoi) : undefined;
+  const doi = written === undefined ? undefined : normalizeDoi(written);
+  if (written === undefined) {
     delete fields["DOI"];
   } else {
-    fields["DOI"] = doi;
+    fields["DOI"] = written;
   }
   const arxivId = arxivIdFromItem(fields, doi);
   const csl: CslItem = { ...fields, type: cleanType(raw["type"]), title };

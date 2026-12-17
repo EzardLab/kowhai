@@ -23,7 +23,7 @@ describe("cleanCslItem", () => {
         csl: {
           type: "article-journal",
           title: "Deep learning",
-          DOI: "10.1038/nature14539",
+          DOI: "10.1038/NATURE14539",
           ISSN: "0028-0836, 1476-4687",
           author: [{ given: "Yann", family: "LeCun" }],
           issued: { "date-parts": [[2015, 5, 27]] },
