@@ -83,8 +83,20 @@ describe("BibTeX", () => {
       paper("p3", { type: "article", title: "反應爐" }),
     ];
     const keys = citationKeys(papers);
-    expect([...keys.values()]).toEqual(["muller2020reactora", "muller2020reactorb", "paper"]);
+    expect([...keys.values()]).toEqual(["muller2020reactora", "muller2020reactorb", "fanying"]);
     expect(toBibtex(papers, keys).match(/^@/gm)).toHaveLength(3);
+  });
+
+  it("writes Chinese names and titles in pinyin, reading surnames as surnames", () => {
+    const keys = citationKeys([
+      paper("p1", { type: "book", title: "統計學習方法", author: [{ family: "李", given: "航" }], issued: { "date-parts": [[2012]] } }),
+      paper("p2", { type: "book", title: "家書", author: [{ literal: "曾國藩" }] }),
+      paper("p3", { type: "article-journal", title: "基於 LSTM 的負載預測", author: [{ family: "單", given: "一" }], issued: { "date-parts": [[2020]] } }),
+      paper("p4", { type: "article-journal", title: "Reactor safety", author: [{ family: "Shih" }, { family: "林" }] }),
+      paper("p5", { type: "book", title: "工程力學", author: [{ family: "車", given: "大" }] }),
+      paper("p6", { type: "book", title: "理論", author: [{ family: "尉遲", given: "恭" }] }),
+    ]);
+    expect([...keys.values()]).toEqual(["li2012tongji", "zengguofanjiashu", "shan2020lstm", "shihreactor", "chegongcheng", "yuchililun"]);
   });
 
   it("starts the key of a paper with no author with the first title word", () => {
