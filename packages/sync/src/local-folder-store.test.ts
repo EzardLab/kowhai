@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -50,5 +51,48 @@ describe("LocalFolderStore", () => {
     for (const name of ["../x.kowhai", "a/b.kowhai", "", ".hidden"]) {
       await expect(store.create(name, new Uint8Array([1]))).rejects.toMatchObject({ retryable: false });
     }
+  });
+
+  function busy(code: string): Error {
+    return Object.assign(new Error(`${code}: operation not permitted, rename`), { code });
+  }
+
+  it("retries a rename that Windows refuses while another app reads the file", async () => {
+    const path = folder();
+    let refusals = 2;
+    const store = new LocalFolderStore(path, {
+      retryDelaysMs: [0, 0, 0],
+      rename: async (from, to) => {
+        if (refusals > 0) {
+          refusals -= 1;
+          throw busy("EPERM");
+        }
+        await rename(from, to);
+      },
+    });
+    await store.create("device-a.kowhai", new Uint8Array([7]));
+    expect(refusals).toBe(0);
+    expect([...readFileSync(join(path, "device-a.kowhai"))]).toEqual([7]);
+    expect(readdirSync(path)).toEqual(["device-a.kowhai"]);
+  });
+
+  it("reports a file that stays locked as a sync error that can be tried again", async () => {
+    const path = folder();
+    const store = new LocalFolderStore(path, { retryDelaysMs: [0, 0], rename: () => Promise.reject(busy("EBUSY")) });
+    await expect(store.create("device-a.kowhai", new Uint8Array([1]))).rejects.toMatchObject({ name: "RemoteStoreError", retryable: true });
+    expect(readdirSync(path)).toEqual([]);
+  });
+
+  it("does not retry a rename that fails for another reason", async () => {
+    let calls = 0;
+    const store = new LocalFolderStore(folder(), {
+      retryDelaysMs: [0, 0],
+      rename: () => {
+        calls += 1;
+        return Promise.reject(busy("ENOSPC"));
+      },
+    });
+    await expect(store.create("device-a.kowhai", new Uint8Array([1]))).rejects.toMatchObject({ code: "ENOSPC" });
+    expect(calls).toBe(1);
   });
 });
