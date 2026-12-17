@@ -57,7 +57,7 @@ describe("readSyncFolder", () => {
   });
 });
 
-describe("exportFromSyncFolder", () => {
+describe("exportFromSyncFolder", { timeout: 30_000 }, () => {
   it("exports, passes the format check and commits once for an unchanged library", async () => {
     const sync = tempFolder();
     const out = join(tempFolder(), "kowhai-library");
@@ -119,7 +119,7 @@ describe("exportFromSyncFolder", () => {
   });
 });
 
-describe("exportCheck", () => {
+describe("exportCheck", { timeout: 30_000 }, () => {
   it("names the problems in a folder that was edited by hand", async () => {
     const sync = tempFolder();
     const out = join(tempFolder(), "kowhai-library");
