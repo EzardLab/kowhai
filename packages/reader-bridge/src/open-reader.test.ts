@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import type { AnnotationChange, AnnotationDraft, StoredAnnotation } from "./convert";
+import type { ReaderLocation } from "./boundaries/reader-window";
 import { connectAnnotatedReader, type OpenReaderRequest, type ReaderHandle } from "./open-reader";
 import type { AnnotationStore } from "./session";
 
@@ -48,6 +49,7 @@ function fakeStore() {
 
 function fakeReader() {
   const shown: string[] = [];
+  const navigated: ReaderLocation[] = [];
   const set: unknown[][] = [];
   const unset: string[][] = [];
   const opened: { request: OpenReaderRequest | undefined } = { request: undefined };
@@ -58,9 +60,10 @@ function fakeReader() {
       unsetAnnotations: (ids) => unset.push([...ids]),
       pageText: () => Promise.resolve(pageText),
       show: (readerId) => shown.push(readerId),
+      navigate: (location) => navigated.push(location),
     };
   };
-  return { open, shown, set, unset, opened };
+  return { open, shown, navigated, set, unset, opened };
 }
 
 const drawn = (id: string): ReaderAnnotation => {
@@ -85,7 +88,7 @@ const drawn = (id: string): ReaderAnnotation => {
   return annotation;
 };
 
-function connect() {
+function connect(startAt?: { readonly storedId: string; readonly page: number }) {
   const reader = fakeReader();
   const { store, rows } = fakeStore();
   const changes: (readonly StoredAnnotation[])[] = [];
@@ -95,6 +98,7 @@ function connect() {
     authorName: "Ezard",
     authorNameOf: () => "Ezard",
     stored: [storedRow],
+    ...(startAt === undefined ? {} : { startAt }),
     store,
     onChange: (annotations) => changes.push(annotations),
     onNeedsRelocation: () => undefined,
@@ -119,6 +123,19 @@ describe("connectAnnotatedReader", () => {
     expect(saved).toBeDefined();
     expect(annotated.show(saved?.id ?? "")).toBe(true);
     expect(reader.shown).toEqual(["reader-new"]);
+  });
+
+  it("jumps to a stored annotation by its reader id, or to its page when the reader does not know it", () => {
+    const { annotated, reader } = connect();
+    annotated.jumpTo("core-1", 0);
+    annotated.jumpTo("core-404", 4);
+    expect(reader.navigated).toEqual([{ annotationID: "core-1" }, { pageIndex: 4 }]);
+  });
+
+  it("opens the reader at the annotation it was asked to start at", () => {
+    expect(connect({ storedId: "core-1", page: 0 }).reader.opened.request?.location).toEqual({ annotationID: "core-1" });
+    expect(connect({ storedId: "core-404", page: 2 }).reader.opened.request?.location).toEqual({ pageIndex: 2 });
+    expect(connect().reader.opened.request?.location).toBeUndefined();
   });
 
   it("does nothing for an id it does not know", () => {

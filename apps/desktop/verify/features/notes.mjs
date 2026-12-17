@@ -71,7 +71,13 @@ async function typeAtEnd(window, editor, text) {
 
 async function noteText(window) {
   const editor = await openFirstNote(window);
-  return (await editor.textContent()) ?? "";
+  return editor.evaluate((element) => {
+    const copy = element.cloneNode(true);
+    for (const jump of copy.querySelectorAll('[data-testid="note-quote-jump"]')) {
+      jump.remove();
+    }
+    return copy.textContent ?? "";
+  });
 }
 
 export async function notesFeature({ evidence }) {
@@ -118,7 +124,7 @@ export async function notesFeature({ evidence }) {
     await a.window.getByTestId("note-quote-annotation").first().click();
     const bold = await editor.locator("strong").textContent();
     const quote = editor.getByTestId("note-quote");
-    const quoted = await quote.textContent();
+    const quoted = await quote.getByTestId("note-quote-text").textContent();
     const quotePage = await quote.getAttribute("data-page-label");
     await both(a.window, "notes-written");
     await sync(a.window);

@@ -1,17 +1,25 @@
 import { listAnnotations, paperNote, type Library, type Paper } from "@kowhai/core";
 import { Collaboration } from "@tiptap/extension-collaboration";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button } from "../ui";
 import { AnnotationQuote } from "./annotation-quote";
 import { annotationQuoteContent, annotationText, pageLabel, paperByline } from "./notes-model";
+import { QuoteJumpContext, QuoteView, type QuoteJump } from "./quote-view";
 
 export interface NotePaneProps {
   readonly library: Library;
   readonly paper: Paper;
   readonly viewerId: string;
+  readonly onJump: QuoteJump;
 }
+
+const QuoteWithJump = AnnotationQuote.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(QuoteView);
+  },
+});
 
 interface ToolProps {
   readonly editor: Editor;
@@ -56,13 +64,13 @@ function Toolbar({ editor }: ToolProps) {
   );
 }
 
-function NoteEditor({ library, paper, viewerId }: NotePaneProps) {
+function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
   const fragment = paperNote(library, paper.id);
   const editor = useEditor(
     {
       extensions: [
         StarterKit.configure({ undoRedo: false, link: false }),
-        AnnotationQuote,
+        QuoteWithJump,
         ...(fragment === undefined ? [] : [Collaboration.configure({ fragment })]),
       ],
       editorProps: {
@@ -84,7 +92,9 @@ function NoteEditor({ library, paper, viewerId }: NotePaneProps) {
           <Toolbar editor={editor} />
         </div>
         <div className="note-editor">
-          <EditorContent editor={editor} />
+          <QuoteJumpContext.Provider value={onJump}>
+            <EditorContent editor={editor} />
+          </QuoteJumpContext.Provider>
         </div>
       </div>
       <aside className="panel" aria-label="這篇論文的標註">
