@@ -17,6 +17,7 @@ import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
 import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
+import { folderOrganizingFeature } from "./features/folder-organizing.mjs";
 import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
@@ -525,6 +526,7 @@ const features = {
   "reader-resume": readerResumeFeature,
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
+  "folder-organizing": folderOrganizingFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";

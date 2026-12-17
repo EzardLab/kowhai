@@ -27,6 +27,7 @@ import {
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
+import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { findPapers } from "./find-papers";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -136,6 +137,13 @@ const bridge: KowhaiBridge = {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);
       if (!isLibraryPapersSnapshot(value)) {
         throw new Error("Main returned an unexpected list of papers");
+      }
+      return value;
+    },
+    changeCollection: async (action: CollectionAction): Promise<CollectionOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(collectionChannel, action);
+      if (!isCollectionOutcome(value)) {
+        throw new Error("Main returned an unexpected folder outcome");
       }
       return value;
     },
