@@ -53,6 +53,6 @@ Every paper passes through `cleanCslItem`, which keeps only variables defined by
 
 A PDF with no identifier on its first two pages, or none that doi.org knows, is reported with its hash and page count. The person then types the DOI; the app never makes up metadata from the PDF.
 
-`findIdentifiers` now lists identifiers in text order (it listed every arXiv id before every DOI), so the import screen and PDFs both try the first one written.
+`findIdentifiersInOrder` lists identifiers in the order they appear; `findIdentifiers`, used by the typed-identifier box, still lists arXiv ids first.
 
 Not in this pull request: picking the file and storing it (Electron main and the import screen, after #37 and #53 merge), Drive picker, and open-access download. Unpaywall asks every caller for an email address; which address to send is Ezard's call, so that waits. An arXiv paper's PDF address is fixed (`https://arxiv.org/pdf/<id>`) and needs no lookup.

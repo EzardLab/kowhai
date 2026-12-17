@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { arxivDoi, arxivIdFromDoi, doiPattern, findIdentifiers, normalizeArxivId, normalizeDoi, parseIdentifier } from "./identifiers";
+import { arxivDoi, arxivIdFromDoi, doiPattern, findIdentifiers, findIdentifiersInOrder, normalizeArxivId, normalizeDoi, parseIdentifier } from "./identifiers";
 
 const doiSuffix = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9._\-/()]{0,40}[A-Za-z0-9]$/).filter((suffix) => {
   const opens = (suffix.match(/\(/g) ?? []).length;
@@ -102,10 +102,17 @@ describe("findIdentifiers", () => {
   });
 
   it("lists identifiers in the order they appear in the text", () => {
-    expect(findIdentifiers("Cites doi:10.5555/first, then arXiv:1409.0473, then doi:10.5555/last.")).toEqual([
+    expect(findIdentifiersInOrder("Cites doi:10.5555/first, then arXiv:1409.0473, then doi:10.5555/last.")).toEqual([
       { kind: "doi", doi: "10.5555/first" },
       { kind: "arxiv", arxivId: "1409.0473" },
       { kind: "doi", doi: "10.5555/last" },
+    ]);
+  });
+
+  it("lists every arXiv id before the DOIs", () => {
+    expect(findIdentifiers("Cites doi:10.5555/first, then arXiv:1409.0473.")).toEqual([
+      { kind: "arxiv", arxivId: "1409.0473" },
+      { kind: "doi", doi: "10.5555/first" },
     ]);
   });
 

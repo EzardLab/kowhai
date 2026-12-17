@@ -12,6 +12,7 @@ export {
   arxivIdPattern,
   doiPattern,
   findIdentifiers,
+  findIdentifiersInOrder,
   normalizeArxivId,
   normalizeDoi,
   parseIdentifier,

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ImportedPaper } from "./csl";
-import { findIdentifiers, normalizeArxivId, type Identifier } from "./identifiers";
+import { findIdentifiersInOrder, normalizeArxivId, type Identifier } from "./identifiers";
 import type { LookupError, MetadataLookup } from "./lookup";
 
 export type PageTextReader = (bytes: Uint8Array) => Promise<readonly string[]>;
@@ -49,7 +49,7 @@ function stamps(text: string): Identifier[] {
 
 export function pdfIdentifiers(pages: readonly string[]): Identifier[] {
   const searched = pages.slice(0, pagesSearched).map((page) => page.replace(doiBrokenAtLineEnd, "$1"));
-  const ordered = [...searched.flatMap(stamps), ...searched.flatMap(findIdentifiers)];
+  const ordered = [...searched.flatMap(stamps), ...searched.flatMap(findIdentifiersInOrder)];
   const seen = new Set<string>();
   return ordered.filter((identifier) => {
     const identifierKey = key(identifier);
