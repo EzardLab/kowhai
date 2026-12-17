@@ -10,6 +10,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Save, recolour and delete highlights | `annotate-pdf` | [annotate-pdf.md](annotate-pdf.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
 | Notes on a paper | `notes` | [notes.md](notes.md) |
+| Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |

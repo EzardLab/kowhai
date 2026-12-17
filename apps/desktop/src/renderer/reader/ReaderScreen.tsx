@@ -1,9 +1,11 @@
 import { openAnnotatedReader, zoteroReaderPage, type AnnotatedReader, type StoredAnnotation, type UnsupportedAnnotation } from "@kowhai/reader-bridge";
 import { useRef, useState, type ChangeEvent, type SyntheticEvent } from "react";
 import type { ReaderPaper } from "../../shared/reader";
+import { useReaderJump } from "../hooks/use-reader-jump";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button, Tag } from "../ui";
+import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 
 interface OpenedPdf {
@@ -37,6 +39,37 @@ interface AnnotationListProps {
   readonly onComment: (id: string, comment: string) => void;
   readonly onShow: (id: string) => void;
   readonly onRemove: (id: string) => void;
+}
+
+function pageLabel(page: number): string {
+  return `第 ${String(page + 1)} 頁`;
+}
+
+interface JumpBarProps {
+  readonly jump: ReaderJump;
+  readonly otherPaperOpen: boolean;
+}
+
+function JumpBar({ jump, otherPaperOpen }: JumpBarProps) {
+  return (
+    <div className="reader-jump" data-testid="reader-jump" role="status">
+      <span className="reader-jump-text">
+        要跳到「{jump.paperTitle}」{pageLabel(jump.page)}，請開啟這篇論文的 PDF。
+        {otherPaperOpen ? "現在開著的是另一篇論文。" : ""}
+      </span>
+      <PdfPicker label="開啟這篇的 PDF" primary />
+      <Button
+        variant="quiet"
+        size="sm"
+        data-testid="reader-jump-cancel"
+        onClick={() => {
+          readerJumps.drop();
+        }}
+      >
+        取消
+      </Button>
+    </div>
+  );
 }
 
 function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor, onComment, onShow, onRemove }: AnnotationListProps) {
@@ -133,7 +166,15 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
   const [unsupported, setUnsupported] = useState<readonly UnsupportedAnnotation[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState<number | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
+  const jump = useReaderJump(readerJumps, (wanted) => {
+    if (pdf === null || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
+      return false;
+    }
+    reader.current.jumpTo(wanted.annotationId, wanted.page);
+    return true;
+  });
 
   const report = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
@@ -154,6 +195,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
       setNeedsRelocation(new Set());
       setUnsupported([]);
       setError(null);
+      setPage(null);
       setPdf({ name: file.name, bytes, openedAt, paper });
       onOpened(file.name);
     };
@@ -171,6 +213,8 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     if (pdf === null) {
       return;
     }
+    const pending = readerJumps.pending();
+    const start = jumpFits(pending, pdf.paper.paperId) ? pending : undefined;
     try {
       reader.current = openAnnotatedReader(event.currentTarget, {
         pdf: pdf.bytes,
@@ -178,6 +222,8 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
         authorNameOf,
         stored: pdf.paper.annotations.map(toStored),
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
+        ...(start === undefined ? {} : { startAt: { storedId: start.annotationId, page: start.page } }),
+        onPageChange: setPage,
         onChange: setAnnotations,
         onNeedsRelocation: setNeedsRelocation,
         onUnsupported: (found) => {
@@ -185,6 +231,9 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
         },
         onError: report,
       });
+      if (start !== undefined) {
+        readerJumps.settle(start);
+      }
     } catch (reason) {
       report(reason);
     }
@@ -227,12 +276,18 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
             {pdf.name}
           </span>
         )}
+        {pdf === null || page === null ? null : (
+          <span className="reader-bar-page" data-testid="reader-page" data-page={String(page + 1)}>
+            {pageLabel(page)}
+          </span>
+        )}
         {error === null ? null : (
           <span className="reader-error" data-testid="reader-error" role="alert">
             {error}
           </span>
         )}
       </div>
+      {jump === null || jumpFits(jump, pdf?.paper.paperId) ? null : <JumpBar jump={jump} otherPaperOpen={pdf !== null} />}
       {pdf === null ? (
         <div className="reader-empty">
           <EmptyState title="選一個 PDF 開始讀" testId="reader-empty" actions={<PdfPicker label="選擇 PDF" primary />}>
