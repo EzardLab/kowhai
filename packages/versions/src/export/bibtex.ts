@@ -17,8 +17,22 @@ const entryTypes: Readonly<Record<string, string>> = {
   webpage: "misc",
 };
 
-export function bibtexType(cslType: string): string {
+export function bibtexType(cslType: string, genre?: string): string {
+  if (cslType === "thesis" && genre !== undefined && /master|碩士|硕士|修士/i.test(genre)) {
+    return "mastersthesis";
+  }
   return entryTypes[cslType] ?? "misc";
+}
+
+export function protectCase(title: string): string {
+  return title
+    .split(" ")
+    .map((word, index) => {
+      const letters = word.replace(/\\[a-z]+\{\}|\\./g, "");
+      const capitals = index === 0 ? /\p{Lu}/u.test(letters.slice(1)) : /\p{Lu}/u.test(letters);
+      return capitals ? `{${word}}` : word;
+    })
+    .join(" ");
 }
 
 export function escapeBibtex(text: string): string {
@@ -64,7 +78,7 @@ function fields(paper: Paper, type: string): [string, string][] {
   const doi = paper.doi ?? cslText(csl, "DOI");
   const pages = cslText(csl, "page")?.replace(/\s*[-–—]+\s*/g, "--");
   const all: [string, string | undefined][] = [
-    ["title", escapeBibtex(csl.title)],
+    ["title", protectCase(escapeBibtex(csl.title))],
     ["author", names(paper, "author")],
     ["editor", names(paper, "editor")],
     [containerField(type), text("container-title")],
@@ -72,7 +86,8 @@ function fields(paper: Paper, type: string): [string, string][] {
     ["volume", text("volume")],
     ["number", text("issue")],
     ["pages", pages === undefined ? undefined : escapeBibtex(pages)],
-    [type === "phdthesis" ? "school" : type === "techreport" ? "institution" : "publisher", text("publisher")],
+    [type === "phdthesis" || type === "mastersthesis" ? "school" : type === "techreport" ? "institution" : "publisher", text("publisher")],
+    ["address", text("publisher-place")],
     ["doi", doi === undefined ? undefined : escapeBibtex(doi)],
     ["url", text("URL")],
     ["eprint", paper.arxivId],
@@ -82,7 +97,7 @@ function fields(paper: Paper, type: string): [string, string][] {
 }
 
 export function bibtexEntry(paper: Paper, key: string): string {
-  const type = bibtexType(paper.csl.type);
+  const type = bibtexType(paper.csl.type, cslText(paper.csl, "genre"));
   const body = fields(paper, type)
     .map(([name, value]) => `  ${name} = {${value}}`)
     .join(",\n");
