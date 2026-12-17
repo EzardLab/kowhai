@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,8 +17,7 @@ function packagedExecutable() {
     return join(installersDir, "win-unpacked", "Kowhai.exe");
   }
   if (process.platform === "darwin") {
-    const folder = process.arch === "arm64" ? "mac-arm64" : "mac";
-    return join(installersDir, folder, "Kowhai.app", "Contents", "MacOS", "Kowhai");
+    return join(installersDir, "mac-universal", "Kowhai.app", "Contents", "MacOS", "Kowhai");
   }
   throw new Error(`No packaged build for ${process.platform}`);
 }
@@ -45,6 +45,10 @@ try {
     iconEmpty: nativeImage.createFromPath(`${electronApp.getAppPath()}/build/icon.png`).isEmpty(),
   }));
   check(facts.isPackaged, "Electron reports the app as packaged");
+  if (process.platform === "darwin") {
+    const archs = execFileSync("lipo", ["-archs", executablePath], { encoding: "utf8" }).trim().split(/\s+/);
+    check(archs.includes("arm64") && archs.includes("x86_64"), `the Mac app runs on Apple silicon and Intel (${archs.join(", ")})`);
+  }
   check(!facts.iconEmpty, "the kowhai icon is inside the package");
 
   const shownVersion = await window.getByTestId("app-version").textContent();
