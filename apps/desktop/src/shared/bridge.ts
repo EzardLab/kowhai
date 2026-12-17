@@ -4,6 +4,7 @@ import type { CollectionAction, CollectionOutcome } from "./collections-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
 import type { FindPapersBridge } from "./find-papers";
+import type { AgentTerminalBridge } from "./agent-terminal";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -127,6 +128,7 @@ export interface KowhaiBridge {
   readonly platform: string;
   readonly version: string;
   readonly agent: AgentBridge;
+  readonly agentTerminal: AgentTerminalBridge;
   readonly library: LibraryBridge;
   readonly libraryDoc: LibraryDocBridge;
   readonly google: GoogleBridge;

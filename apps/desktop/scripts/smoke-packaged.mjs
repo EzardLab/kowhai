@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { fakeAgentEnv } from "../e2e/fixtures/fake-agent-shims.mjs";
 
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const installersDir = join(desktopDir, "dist", "installers");
@@ -33,7 +35,9 @@ const executablePath = packagedExecutable();
 await stat(executablePath);
 console.log(`Launching ${executablePath}`);
 
-const app = await electron.launch({ executablePath, timeout: windowTimeoutMs });
+const smokeFolder = await mkdtemp(join(tmpdir(), "kowhai-smoke-"));
+const env = { ...process.env, ...fakeAgentEnv(smokeFolder, join(desktopDir, "e2e", "fixtures", "fake-agent-cli.mjs")) };
+const app = await electron.launch({ executablePath, args: [`--user-data-dir=${join(smokeFolder, "profile")}`], env, timeout: windowTimeoutMs });
 try {
   const window = await app.firstWindow({ timeout: windowTimeoutMs });
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: windowTimeoutMs });
@@ -54,6 +58,11 @@ try {
   const shownVersion = await window.getByTestId("app-version").textContent();
   check(shownVersion === facts.version, `the window shows version ${facts.version}`);
 
+  await window.getByTestId("agent-panel-toggle").click();
+  await window.getByTestId("agent-new-claude").click();
+  await window.locator(".xterm-rows", { hasText: "claude ready" }).waitFor({ timeout: windowTimeoutMs });
+  check(true, "an agent runs in the packaged app's terminal");
+
   const google = await window.evaluate(() => window.kowhai.google.status());
   if (process.env["KOWHAI_EXPECT_GOOGLE_SIGN_IN"] === "1") {
     check(google.state !== "unavailable", "the build carries a Google sign-in client");
@@ -67,4 +76,5 @@ try {
   console.log(`Saved ${screenshotPath}`);
 } finally {
   await app.close();
+  await rm(smokeFolder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

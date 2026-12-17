@@ -1,5 +1,7 @@
 import { posix, win32 } from "node:path";
 
+export type CliName = "claude" | "codex";
+
 export interface ResolveInput {
   readonly platform: NodeJS.Platform;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -20,7 +22,7 @@ export function envValue(env: ResolveInput["env"], platform: NodeJS.Platform, na
   return key === undefined ? undefined : env[key];
 }
 
-function fallbackDirs(input: ResolveInput): string[] {
+function fallbackDirs(name: CliName, input: ResolveInput): string[] {
   const path = input.platform === "win32" ? win32 : posix;
   if (input.platform === "win32") {
     const appData = envValue(input.env, input.platform, "APPDATA");
@@ -31,15 +33,15 @@ function fallbackDirs(input: ResolveInput): string[] {
   }
   return [
     path.join(input.homeDir, ".local", "bin"),
-    path.join(input.homeDir, ".claude", "local"),
+    ...(name === "claude" ? [path.join(input.homeDir, ".claude", "local")] : []),
     "/opt/homebrew/bin",
     "/usr/local/bin",
   ];
 }
 
-function candidateNames(input: ResolveInput): string[] {
+function candidateNames(name: CliName, input: ResolveInput): string[] {
   if (input.platform !== "win32") {
-    return ["claude"];
+    return [name];
   }
   const pathExt = envValue(input.env, input.platform, "PATHEXT") ?? ".COM;.EXE;.BAT;.CMD";
   const allowed = new Set([".exe", ".cmd", ".bat", ".com"]);
@@ -47,7 +49,7 @@ function candidateNames(input: ResolveInput): string[] {
     .split(";")
     .map((ext) => ext.trim().toLowerCase())
     .filter((ext) => allowed.has(ext))
-    .map((ext) => `claude${ext}`);
+    .map((ext) => `${name}${ext}`);
 }
 
 function isCmdScript(path: string): boolean {
@@ -55,6 +57,10 @@ function isCmdScript(path: string): boolean {
 }
 
 export function resolveClaude(input: ResolveInput): Resolved {
+  return resolveCli("claude", input);
+}
+
+export function resolveCli(name: CliName, input: ResolveInput): Resolved {
   if (input.explicitPath !== undefined) {
     return input.isFile(input.explicitPath)
       ? { found: true, path: input.explicitPath, viaCmd: input.platform === "win32" && isCmdScript(input.explicitPath) }
@@ -66,11 +72,11 @@ export function resolveClaude(input: ResolveInput): Resolved {
     .split(separator)
     .map((dir) => dir.trim().replace(/^"(.*)"$/, "$1"))
     .filter((dir) => dir !== "");
-  const dirs = [...new Set([...pathDirs, ...fallbackDirs(input)])];
+  const dirs = [...new Set([...pathDirs, ...fallbackDirs(name, input)])];
   const searched: string[] = [];
   for (const dir of dirs) {
-    for (const name of candidateNames(input)) {
-      const candidate = path.join(dir, name);
+    for (const fileName of candidateNames(name, input)) {
+      const candidate = path.join(dir, fileName);
       searched.push(candidate);
       if (input.isFile(candidate)) {
         return { found: true, path: candidate, viaCmd: input.platform === "win32" && isCmdScript(candidate) };

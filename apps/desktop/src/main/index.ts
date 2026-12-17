@@ -5,6 +5,9 @@ import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, sh
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
+import { AgentTerminals } from "./agent-terminal";
+import { serveAgentTerminals } from "./agent-terminal-ipc";
+import { agentTerminalStarter } from "./start-agent-terminal";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
@@ -189,6 +192,20 @@ function serveLibraryDoc(host: LibraryHost): void {
   });
 }
 
+function serveTerminals(): void {
+  const terminals = new AgentTerminals(
+    agentTerminalStarter({
+      workFolder: join(app.getPath("userData"), "agent"),
+      packagedPty: app.isPackaged ? join(process.resourcesPath, "node-pty") : undefined,
+      env: process.env,
+    }),
+  );
+  serveAgentTerminals(ipcMain, terminals);
+  app.on("will-quit", () => {
+    terminals.closeAll();
+  });
+}
+
 ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
 app
@@ -200,6 +217,7 @@ app
     const { host, account } = await openLibrary();
     serveLibrary(host, account);
     serveVersions(host);
+    serveTerminals();
     createWindow();
   })
   .catch((error: unknown) => {

@@ -1,9 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { parseStreamLine, type StreamResult } from "./boundaries/stream-line";
+import { childEnv } from "./child-env";
 import { cmdLine } from "./command-line";
+import { isRunnable } from "./is-runnable";
 import { killTree } from "./kill-tree";
 import { envValue, resolveClaude } from "./resolve-claude";
 
@@ -66,20 +68,6 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function isRunnable(path: string, platform: NodeJS.Platform): boolean {
-  try {
-    if (!statSync(path).isFile()) {
-      return false;
-    }
-    if (platform !== "win32") {
-      accessSync(path, constants.X_OK);
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function claudeArgs(options: Pick<RunClaudeOptions, "jsonSchema" | "allowedTools" | "maxTurns">): string[] {
   const args = ["-p", "--output-format", "stream-json", "--verbose"];
   if (options.maxTurns !== undefined) {
@@ -99,26 +87,6 @@ export function claudeArgs(options: Pick<RunClaudeOptions, "jsonSchema" | "allow
     args.push("--json-schema", JSON.stringify(options.jsonSchema));
   }
   return args;
-}
-
-function childEnv(
-  source: Readonly<Record<string, string | undefined>>,
-  platform: NodeJS.Platform,
-  claudeDir: string,
-): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && key.toUpperCase() !== "ANTHROPIC_API_KEY") {
-      env[key] = value;
-    }
-  }
-  const pathKey = platform === "win32"
-    ? Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "Path"
-    : "PATH";
-  const current = envValue(source, platform, "PATH");
-  const separator = platform === "win32" ? ";" : ":";
-  env[pathKey] = current === undefined || current === "" ? claudeDir : `${claudeDir}${separator}${current}`;
-  return env;
 }
 
 function startChild(path: string, viaCmd: boolean, args: readonly string[], cwd: string, env: Record<string, string>, platform: NodeJS.Platform): ChildProcess {
