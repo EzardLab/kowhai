@@ -151,6 +151,7 @@ const features = {
     const first = "People and agents read";
     const second = "A highlight on the line above";
     const green = "#5fb236";
+    const note = "Key claim for chapter 2";
     let current;
     try {
       current = await launchReader(userDataDir);
@@ -160,6 +161,20 @@ const features = {
       await highlightLine(current.window, second);
       const twoCards = await waitFor(async () => (await events.count()) === 2);
       const quotes = twoCards ? await events.allTextContents() : [];
+      const selected = readerFrames(current.window).reader.locator("#annotations .annotation.selected");
+      await events.nth(1).getByTestId("annotation-go").click();
+      const wentToSecond = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(second));
+      await events.nth(0).getByTestId("annotation-go").click();
+      const wentToFirst = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(first));
+      const goShot = await evidence.screenshot(current.window, "annotate-pdf-go.png");
+      const commentBox = events.nth(0).getByTestId("annotation-comment");
+      await commentBox.fill(note);
+      await commentBox.blur();
+      const commented = await waitFor(
+        async () =>
+          (await commentBox.inputValue().catch(() => null)) === note &&
+          (await readerFrames(current.window).reader.locator("#annotations .annotation", { hasText: note }).count()) === 1,
+      );
       await events.nth(0).locator(`[data-testid="annotation-color"][data-color="${green}"]`).click();
       const recoloured = await waitFor(async () => (await events.nth(0).getAttribute("data-color")) === green);
       await events.nth(1).getByTestId("annotation-delete").click();
@@ -174,6 +189,7 @@ const features = {
       const keptText = keptOne ? await kept.first().textContent() : null;
       const keptColor = keptOne ? await kept.first().getAttribute("data-color") : null;
       const keptRelocate = keptOne ? await kept.first().getAttribute("data-relocate") : null;
+      const keptComment = keptOne ? await kept.first().getByTestId("annotation-comment").inputValue() : null;
       const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1, 30_000);
       const errors = await current.window.getByTestId("reader-error").count();
       const afterShot = await evidence.screenshot(current.window, "annotate-pdf-reopened.png");
@@ -185,6 +201,8 @@ const features = {
             pass: twoCards && quotes[0]?.includes(first) === true && quotes[1]?.includes(second) === true,
             actual: quotes,
           },
+          { name: "前往 on a card selects that highlight in zotero/reader", pass: wentToSecond && wentToFirst, actual: { wentToSecond, wentToFirst } },
+          { name: "a comment typed under a card is saved and shown in zotero/reader", pass: commented },
           { name: "picking green recolours the first card", pass: recoloured },
           { name: "deleting the second card leaves one", pass: deleted },
           { name: "zotero/reader lists one highlight after the delete", pass: readerItems },
@@ -193,10 +211,11 @@ const features = {
             pass: keptOne && keptText?.includes(first) === true && keptColor === green && keptRelocate === "no",
             actual: { keptText, keptColor, keptRelocate },
           },
+          { name: "after a restart the comment is still there", pass: keptComment === note, actual: keptComment },
           { name: "zotero/reader draws the saved highlight again", pass: redrawn },
           { name: "no reader error is shown", pass: errors === 0, actual: errors },
         ],
-        screenshots: [beforeShot, afterShot],
+        screenshots: [goShot, beforeShot, afterShot],
       };
     } finally {
       await current?.app.close().catch(() => current.app.process().kill());

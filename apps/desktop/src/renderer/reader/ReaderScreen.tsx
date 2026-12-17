@@ -34,10 +34,12 @@ interface AnnotationListProps {
   readonly needsRelocation: ReadonlySet<string>;
   readonly authorNameOf: (authorId: string) => string;
   readonly onRecolor: (id: string, color: string) => void;
+  readonly onComment: (id: string, comment: string) => void;
+  readonly onShow: (id: string) => void;
   readonly onRemove: (id: string) => void;
 }
 
-function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor, onRemove }: AnnotationListProps) {
+function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor, onComment, onShow, onRemove }: AnnotationListProps) {
   if (annotations.length === 0) {
     return <p className="panel-empty">在左邊的論文上選取文字，就會在這裡出現標註。</p>;
   }
@@ -62,10 +64,20 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
               author={authorNameOf(annotation.authorId)}
               page={`${view.kind} · ${view.page}`}
               quote={view.quote}
-              {...(annotation.comment === "" ? {} : { note: annotation.comment })}
               {...(lost ? { status: <Tag tone="danger">需重新定位</Tag> } : {})}
             />
             <div className="annotation-actions">
+              <Button
+                variant="quiet"
+                size="sm"
+                data-testid="annotation-go"
+                aria-label={`前往${view.page}的這個標註`}
+                onClick={() => {
+                  onShow(annotation.id);
+                }}
+              >
+                前往
+              </Button>
               {annotationSwatches.map((swatch) => (
                 <button
                   key={swatch.color}
@@ -92,6 +104,22 @@ function AnnotationList({ annotations, needsRelocation, authorNameOf, onRecolor,
                 刪除
               </Button>
             </div>
+            <label className="annotation-comment">
+              <span className="visually-hidden">註解</span>
+              <textarea
+                key={`${annotation.id}-${annotation.comment}`}
+                data-testid="annotation-comment"
+                rows={2}
+                placeholder="寫註解…"
+                defaultValue={annotation.comment}
+                onBlur={(event) => {
+                  const comment = event.currentTarget.value.trim();
+                  if (comment !== annotation.comment) {
+                    onComment(annotation.id, comment);
+                  }
+                }}
+              />
+            </label>
           </li>
         );
       })}
@@ -166,6 +194,14 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
     reader.current?.edit(id, { color }).catch(report);
   };
 
+  const comment = (id: string, text: string) => {
+    reader.current?.edit(id, { comment: text }).catch(report);
+  };
+
+  const show = (id: string) => {
+    reader.current?.show(id);
+  };
+
   const remove = (id: string) => {
     reader.current?.remove(id).catch(report);
   };
@@ -222,7 +258,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
                   {unsupported.length} 個文字框、圖片或手繪標註還不能保存，已從論文上移除。
                 </p>
               )}
-              <AnnotationList annotations={list} needsRelocation={needsRelocation} authorNameOf={authorNameOf} onRecolor={recolor} onRemove={remove} />
+              <AnnotationList annotations={list} needsRelocation={needsRelocation} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRemove={remove} />
             </div>
           </aside>
         </div>
