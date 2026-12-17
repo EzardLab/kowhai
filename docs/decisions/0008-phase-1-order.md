@@ -31,7 +31,7 @@ Six lanes start now. Three more start once #1's core types have merged.
 
 The rules are in the "Parallel work" section of `CLAUDE.md`: only #1 changes core, the app shell owns the frame, every other lane stays in its own folder and adds only its own rows to shared files, and pull requests stay small and merge often.
 
-When `main` moves, the `Update open PRs` workflow merges it into each open branch, but GitHub holds the CI run it starts for approval, because the push comes from the workflow's own bot. The required checks then stay "expected" and the pull request cannot merge, even though the dispatched CI run passed (seen on #34 on 2026-12-13). Until that workflow is fixed, the lane that owns a branch merges `main` into it itself and pushes, so CI runs on its own push.
+When `main` moves, the `Update open PRs` workflow merges it into each open branch. GitHub holds the CI run on that bot push for approval; since #48 (2026-12-13) the workflow approves that run itself, so CI runs as the pull request's normal run and lanes no longer need to merge `main` by hand.
 
 Pull requests on the review list in `CLAUDE.md` (core types and write functions, Electron main, new dependencies and others) say so in their first line, so Ezard can find them. #1 and the core parts of #3, #4 and #5 are on that list, and so are the new dependencies: citation-js, Tiptap, isomorphic-git and electron-builder.
 
