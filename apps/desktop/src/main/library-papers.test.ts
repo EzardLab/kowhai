@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addAnnotation, addPaper, addToPaperCollection, createPaperCollection } from "@kowhai/core";
+import { addAnnotation, addPaper, addToPaperCollection, createPaperCollection, setPaperFile } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import { isLibraryPapersSnapshot } from "../shared/bridge";
 import { LibraryHost } from "./library-host";
@@ -33,12 +33,14 @@ describe("library papers for the renderer", () => {
 
     const snapshot = libraryPapersSnapshot(library);
     expect(snapshot).toEqual({
-      papers: [{ id: added.value.id, csl: { type: "article-journal", title: "Digital twins", "container-title": "Nucl. Eng. Des." }, doi: "10.1000/twins" }],
+      papers: [{ id: added.value.id, csl: { type: "article-journal", title: "Digital twins", "container-title": "Nucl. Eng. Des." }, doi: "10.1000/twins", hasPdf: false }],
       annotations: [{ paperId: added.value.id }, { paperId: added.value.id }],
       claims: [],
       collections: [{ id: folder.value.id, name: "Reactors", paperIds: [added.value.id] }],
     });
     expect(isLibraryPapersSnapshot(structuredClone(snapshot))).toBe(true);
+    setPaperFile(library.library, added.value.id, { sha256: "a".repeat(64) });
+    expect(libraryPapersSnapshot(library).papers.map((paper) => paper.hasPdf)).toEqual([true]);
     await library.close();
   });
 

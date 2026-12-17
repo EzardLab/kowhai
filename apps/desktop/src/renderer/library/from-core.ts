@@ -95,6 +95,7 @@ export function libraryPapers(data: CoreLibraryData): readonly LibraryPaper[] {
       ...(venue === undefined ? {} : { venue }),
       ...(year === undefined ? {} : { year }),
       ...(paper.doi === undefined ? {} : { doi: paper.doi }),
+      hasPdf: paper.hasPdf,
       tags: cslTags(paper.csl),
       personCount: annotations.get(paper.id) ?? 0,
       agentCount: liveClaims.get(paper.id) ?? 0,

@@ -40,7 +40,18 @@ test("a Zotero export with files brings 320 papers, their folders and their PDFs
 
   const viewer = () => window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
   await window.getByTestId("nav-library").click();
+  await expect(window.getByTestId("library-summary")).toHaveText("320 篇，317 篇有 PDF");
+  await expect(window.locator('[data-testid="library-row-pdf"][data-pdf="true"]')).toHaveCount(317);
+  await expect(window.locator('[data-testid="library-row-pdf"][data-pdf="false"]')).toHaveText(["僅書目", "僅書目", "僅書目"]);
+  await window.getByTestId("library-sort-pdf").click();
+  await expect(window.getByTestId("library-row-pdf").first()).toHaveAttribute("data-pdf", "true");
+  await window.getByTestId("library-sort-pdf").click();
+  await expect(window.getByTestId("library-row-pdf").first()).toHaveAttribute("data-pdf", "false");
+  await window.getByTestId("library-row").first().click();
+  await expect(window.getByTestId("paper-pdf")).toHaveText("僅書目，沒有 PDF");
+  await window.screenshot({ path: test.info().outputPath("library-pdf-marks.png") });
   await window.getByRole("button", { name: new RegExp(paperTitle(1), "u") }).click();
+  await expect(window.getByTestId("paper-pdf")).toHaveText("有 PDF");
   await window.getByTestId("paper-read").click();
   await expect(window.getByTestId("reader-frame")).toBeVisible();
   await expect(viewer().locator(".textLayer span", { hasText: paperTitle(1) }).first()).toBeVisible({ timeout: 30_000 });
