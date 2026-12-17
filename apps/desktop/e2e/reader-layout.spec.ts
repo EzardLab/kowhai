@@ -68,6 +68,7 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
   app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   window = await app.firstWindow();
 
+  await sizeWindow(app, window);
   reader = await openPaper(window);
   await expect(window.getByTestId("reader-panel")).toBeHidden();
   await expect(reader.locator(".sidebar-content")).toBeHidden();

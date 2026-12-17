@@ -24,7 +24,9 @@ async function launch(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
-  return { app, window };
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
+  const sized = await waitFor(async () => (await window.evaluate(() => globalThis.innerWidth)) === 1200);
+  return { app, window, sized };
 }
 
 const reader = (window) => window.frameLocator('[data-testid="reader-frame"]');
@@ -53,8 +55,7 @@ export async function readerLayoutFeature({ evidence }) {
   let current;
   try {
     current = await launch(userDataDir);
-    await current.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 800));
-    const sized = await waitFor(async () => (await current.window.evaluate(() => globalThis.innerWidth)) === 1200);
+    const sized = current.sized;
     const width = await current.window.evaluate(() => globalThis.innerWidth);
     const opened = await open(current.window);
     const toolbarFits = sized && (await waitFor(async () => (await overflow(current.window)) === 0));
@@ -72,7 +73,7 @@ export async function readerLayoutFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    const reopened = await open(current.window);
+    const reopened = current.sized && (await open(current.window));
     const stillHidden =
       (await waitFor(async () => !(await current.window.getByTestId("reader-panel").isVisible()))) &&
       !(await reader(current.window).locator(".sidebar-content").isVisible());
