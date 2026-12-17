@@ -36,7 +36,7 @@ function toolbarOverflow(window: Page): Promise<number> {
   );
 }
 
-test("reading mode hides the nav for the PDF, works from inside the PDF and is kept after a restart, and the bar buttons stay put when clicked", async () => {
+test("reading mode hides the icon rail for the PDF, works from inside the PDF and is kept after a restart, and the bar buttons stay put when clicked", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-reading-"));
   let app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   let window = await app.firstWindow();
@@ -47,6 +47,8 @@ test("reading mode hides the nav for the PDF, works from inside the PDF and is k
   await expect(window.getByTestId("reader-panel")).toBeVisible();
   await expect(reader.locator(".sidebar-content")).toBeHidden();
   const withNav = await pdfWidth(window);
+  const railWidth = (await window.getByTestId("app-nav").boundingBox())?.width ?? 0;
+  expect(railWidth).toBeGreaterThan(40);
 
   const toggle = window.getByTestId("reader-panel-toggle");
   const toggleBefore = await toggle.boundingBox();
@@ -61,7 +63,7 @@ test("reading mode hides the nav for the PDF, works from inside the PDF and is k
   await window.getByTestId("reader-reading-mode").click();
   await expect(window.getByTestId("app-nav")).toBeHidden();
   await expect(window.getByTestId("reader-reading-mode")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => pdfWidth(window)).toBeGreaterThan(withNav + 150);
+  await expect.poll(() => pdfWidth(window)).toBeGreaterThan(withNav + railWidth - 2);
   await window.screenshot({ path: test.info().outputPath("reading-mode-1440.png") });
 
   await reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().click();
@@ -84,7 +86,7 @@ test("reading mode hides the nav for the PDF, works from inside the PDF and is k
   await rm(userDataDir, { recursive: true, force: true });
 });
 
-test("a narrow window hides the nav and the panel, keeps the reader toolbar whole and floats the panel when asked", async () => {
+test("a narrow window keeps the icon rail, hides the panel, keeps the reader toolbar whole and floats the panel when asked", async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-narrow-"));
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
@@ -92,7 +94,7 @@ test("a narrow window hides the nav and the panel, keeps the reader toolbar whol
   await sizeWindow(app, window, 1000, 760);
   await openPaper(window);
   await expect(window.getByTestId("reader-body")).toHaveAttribute("data-narrow", "true");
-  await expect(window.getByTestId("app-nav")).toBeHidden();
+  await expect(window.getByTestId("app-nav")).toBeVisible();
   await expect(window.getByTestId("reader-panel")).toBeHidden();
   await expect.poll(() => toolbarOverflow(window)).toBe(0);
   await expect.poll(() => pdfWidth(window)).toBeGreaterThan(900);
@@ -104,6 +106,8 @@ test("a narrow window hides the nav and the panel, keeps the reader toolbar whol
   await expect(window.getByTestId("reader-panel")).toHaveAttribute("data-floats", "true");
   await expect.poll(async () => Math.abs((await pdfWidth(window)) - beforePanel)).toBeLessThan(2);
 
+  await window.getByTestId("reader-reading-mode").click();
+  await expect(window.getByTestId("app-nav")).toBeHidden();
   await window.getByTestId("reader-reading-mode").click();
   await expect(window.getByTestId("app-nav")).toBeVisible();
 

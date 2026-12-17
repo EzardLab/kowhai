@@ -433,10 +433,6 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
   };
 
   function toggleReading() {
-    if (window.matchMedia(narrowReaderQuery).matches) {
-      setNarrowChoice((choice) => toggledNarrowChoice(choice, "nav"));
-      return;
-    }
     setReadingMode(readerLayout.update({ readingMode: !readerLayout.current().readingMode }).readingMode);
   }
 

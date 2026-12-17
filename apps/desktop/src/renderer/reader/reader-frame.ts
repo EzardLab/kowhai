@@ -1,11 +1,10 @@
 export const narrowReaderQuery = "(max-width: 1199.98px)";
 
 export interface NarrowChoice {
-  readonly nav: boolean;
   readonly panel: boolean;
 }
 
-export const closedNarrowChoice: NarrowChoice = { nav: false, panel: false };
+export const closedNarrowChoice: NarrowChoice = { panel: false };
 
 export interface ReaderFrameInput {
   readonly pdfOpen: boolean;
@@ -23,7 +22,7 @@ export interface ReaderFrame {
 }
 
 export function readerFrame(input: ReaderFrameInput): ReaderFrame {
-  const reading = input.pdfOpen && (input.narrow ? !input.narrowChoice.nav : input.readingMode);
+  const reading = input.pdfOpen && input.readingMode;
   return {
     reading,
     navShown: !reading,

@@ -92,7 +92,7 @@ export async function readerReadingModeFeature({ evidence }) {
     const navBack = await waitFor(() => current.window.getByTestId("app-nav").isVisible());
 
     const narrowed = await resize(current.app, current.window, 1000, 760);
-    const narrowNavHidden = await waitFor(async () => !(await current.window.getByTestId("app-nav").isVisible()));
+    const narrowNavKept = await waitFor(() => current.window.getByTestId("app-nav").isVisible());
     const narrowPanelHidden = await waitFor(async () => !(await current.window.getByTestId("reader-panel").isVisible()));
     const narrowShare = (await pdfWidth(current.window)) / 1000;
     const narrowFits = await waitFor(async () => (await toolbarOverflow(current.window)) === 0);
@@ -105,6 +105,8 @@ export async function readerReadingModeFeature({ evidence }) {
       Math.abs((await pdfWidth(current.window)) - beforePanel) < 2;
     shots.push(await evidence.screenshot(current.window, "reading-1000-panel.png"));
     await current.window.getByTestId("reader-reading-mode").click();
+    const narrowNavHidden = await waitFor(async () => !(await current.window.getByTestId("app-nav").isVisible()));
+    await current.window.getByTestId("reader-reading-mode").click();
     const narrowNavBack = await waitFor(() => current.window.getByTestId("app-nav").isVisible());
     const errors = await current.window.getByTestId("reader-error").count();
 
@@ -114,8 +116,8 @@ export async function readerReadingModeFeature({ evidence }) {
         { name: "閱讀模式 hides the app nav and the PDF gets over 75% of a 1440 px window", pass: navHidden && pressed && readingShare > 0.75, actual: { readingShare } },
         { name: "the reading mode shortcut works while the PDF has focus, both ways", pass: shortcutFromPdf && shortcutAgain, actual: { shortcutKey } },
         { name: "reading mode is kept after a restart and one click turns it off", pass: reopened && kept && navBack },
-        { name: "at 1000 px the nav and the panel hide by themselves and the reader toolbar fits", pass: narrowed && narrowNavHidden && narrowPanelHidden && narrowFits && narrowShare > 0.9, actual: { narrowShare, narrowFits } },
-        { name: "at 1000 px 顯示標註欄 opens the panel over the PDF without shrinking the page, and 閱讀模式 brings the nav back", pass: panelFloats && narrowNavBack },
+        { name: "at 1000 px the icon rail stays, the panel hides by itself and the reader toolbar fits", pass: narrowed && narrowNavKept && narrowPanelHidden && narrowFits && narrowShare > 0.9, actual: { narrowShare, narrowFits } },
+        { name: "at 1000 px 顯示標註欄 opens the panel over the PDF without shrinking the page, and 閱讀模式 hides the icon rail and brings it back", pass: panelFloats && narrowNavHidden && narrowNavBack },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,
