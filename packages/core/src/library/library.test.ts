@@ -6,6 +6,7 @@ import {
   addPaper,
   ensureMember,
   finishJob,
+  getAnnotation,
   getClaim,
   getPaper,
   listAnnotations,
@@ -132,6 +133,56 @@ describe("annotations", () => {
     value(addAnnotation(library, ezard.id, { paperId, kind: "note", page: 0, rects: [], color: "#F2B705", visibility: "private" }));
     expect(listAnnotations(library, paperId, ezard.id)).toHaveLength(1);
     expect(listAnnotations(library, paperId, other.id)).toHaveLength(0);
+  });
+
+  it("keeps text box, image and ink annotations with their shapes", () => {
+    const { library, ezard, paperId } = seeded();
+    const text = value(addAnnotation(library, ezard.id, { paperId, kind: "text", page: 0, rects: [[10, 20, 110, 40]], fontSize: 14, rotation: 90, color: "#2EA8E5", comment: "Check this" }));
+    const image = value(addAnnotation(library, ezard.id, { paperId, kind: "image", page: 1, rects: [[50, 60, 250, 260]], color: "#5FB236" }));
+    const ink = value(
+      addAnnotation(library, ezard.id, { paperId, kind: "ink", page: 2, rects: [[1, 2, 7, 8]], ink: { width: 2, paths: [[1, 2, 3, 4, 7, 8]] }, color: "#FF6666" }),
+    );
+    expect(listAnnotations(library, paperId, ezard.id)).toEqual([text, image, ink]);
+    expect(text).toMatchObject({ kind: "text", fontSize: 14, rotation: 90, comment: "Check this" });
+    expect(ink.ink).toEqual({ width: 2, paths: [[1, 2, 3, 4, 7, 8]] });
+    expect(value(updateAnnotation(library, text.id, { comment: "Checked" }))).toMatchObject({ comment: "Checked", fontSize: 14 });
+  });
+
+  it("a stroke annotation reaches another device unchanged", () => {
+    const { library, ezard, paperId } = seeded();
+    const ink = value(
+      addAnnotation(library, ezard.id, { paperId, kind: "ink", page: 0, rects: [[1, 2, 9, 9]], ink: { width: 3, paths: [[1, 2, 5, 6], [7, 8, 9, 9]] }, color: "#A28AE5" }),
+    );
+    const other = testLibrary("b");
+    Y.applyUpdate(other.doc, Y.encodeStateAsUpdate(library.doc));
+    expect(listAnnotations(other, paperId, ezard.id)).toEqual([ink]);
+  });
+
+  it("refuses shapes that do not fit the kind", () => {
+    const { library, ezard, paperId } = seeded();
+    const rect: [number, number, number, number] = [1, 2, 3, 4];
+    const base = { paperId, page: 0, rects: [rect], color: "#F2B705" };
+    const strokes = { width: 2, paths: [[1, 2, 3, 4]] };
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "ink" })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "highlight", ink: strokes })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "highlight", fontSize: 12 })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "ink", ink: { width: 2, paths: [[1, 2, 3]] } })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "ink", ink: { width: 0, paths: [[1, 2]] } })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "ink", ink: { width: 2, paths: [] } })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(addAnnotation(library, ezard.id, { ...base, kind: "text", fontSize: 0 })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(listAnnotations(library, paperId, ezard.id)).toEqual([]);
+  });
+
+  it("refuses a kind change that leaves a shape behind or missing", () => {
+    const { library, ezard, paperId } = seeded();
+    const ink = value(addAnnotation(library, ezard.id, { paperId, kind: "ink", page: 0, rects: [[1, 2, 3, 4]], ink: { width: 2, paths: [[1, 2, 3, 4]] }, color: "#F2B705" }));
+    const text = value(addAnnotation(library, ezard.id, { paperId, kind: "text", page: 0, rects: [[1, 2, 3, 4]], fontSize: 12, color: "#F2B705" }));
+    const mark = value(addAnnotation(library, ezard.id, { paperId, kind: "highlight", page: 0, rects: [[1, 2, 3, 4]], color: "#F2B705" }));
+    expect(updateAnnotation(library, ink.id, { kind: "highlight" })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(updateAnnotation(library, text.id, { kind: "note" })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(updateAnnotation(library, mark.id, { kind: "ink" })).toMatchObject({ ok: false, error: "invalid-input" });
+    expect(value(updateAnnotation(library, mark.id, { kind: "underline" })).kind).toBe("underline");
+    expect(getAnnotation(library, ink.id)?.kind).toBe("ink");
   });
 
   it("refuses an annotation on a missing paper or with a bad page", () => {
