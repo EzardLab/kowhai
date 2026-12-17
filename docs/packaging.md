@@ -26,7 +26,14 @@ Run `pnpm install`, then `pnpm package`. It makes the installer for the system y
 
 ## Downloading a build
 
-Open the repository's Actions tab, pick a successful `Package` run, and download `kowhai-installer-macOS`, `kowhai-installer-Windows` or `kowhai-installer-Linux` from the Artifacts list. You must be signed in to GitHub. Artifacts are kept for 14 days. The workflow never publishes a GitHub release.
+Open the repository's Actions tab, pick a successful `Package` run, and download `kowhai-installer-macOS`, `kowhai-installer-Windows` or `kowhai-installer-Linux` from the Artifacts list. You must be signed in to GitHub. Artifacts are kept for 14 days.
+
+## Making a release
+
+1. Set `version` in `apps/desktop/package.json` and merge that change to `main`.
+2. Push a tag `v` plus that version on the merged commit, for example `git tag v0.1.0 && git push origin v0.1.0`.
+3. The `Package` workflow builds and launch-tests all three installers, then its `draft release` job creates a **draft** pre-release for the tag with the installers, `SHA256SUMS.txt` and the text in `.github/release-notes.md`. The job stops if the tag does not match the app version.
+4. Read the draft on the Releases page and publish it. Nothing is public until someone publishes the draft.
 
 ## Opening an unsigned build
 
