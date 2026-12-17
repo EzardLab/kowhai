@@ -46,8 +46,9 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
     }
     run(async () => {
       const text = await file.text();
+      const path = window.kowhai.importer.pathOf(file);
       input.value = "";
-      return window.kowhai.importer.exportFile({ fileName: file.name, text });
+      return window.kowhai.importer.exportFile(path === "" ? { fileName: file.name, text } : { fileName: file.name, text, path });
     });
   };
 
@@ -77,7 +78,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
       </div>
       <div className="import-card">
         <span className="text-label">Zotero 匯出檔</span>
-        <p className="import-muted">在 Zotero 選「檔案 › 匯出文獻庫」。要保留資料夾，格式選 Zotero RDF，不勾「匯出檔案」；CSL JSON 和 BibTeX 只帶論文。</p>
+        <p className="import-muted">在 Zotero 選「檔案 › 匯出文獻庫」。要保留資料夾，格式選 Zotero RDF；要連 PDF 一起帶進來，再勾「匯出檔案」，然後選匯出資料夾裡的 .rdf 檔。CSL JSON 和 BibTeX 只帶論文。</p>
         <input
           type="file"
           accept=".json,.bib,.bibtex,.rdf,application/json,application/rdf+xml"
@@ -117,7 +118,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
         <div className="import-card" data-testid="import-report">
           <div className="import-row">
             <span data-testid="import-summary">{describeImport(report)}</span>
-            {report.added.length === 0 && (report.folders ?? []).length === 0 ? null : (
+            {report.added.length === 0 && (report.folders ?? []).length === 0 && (report.pdfs?.added ?? 0) === 0 ? null : (
               <Button size="sm" className="import-open" data-testid="import-open-library" onClick={onOpenLibrary}>
                 看書庫
               </Button>

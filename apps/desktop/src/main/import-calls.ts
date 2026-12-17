@@ -1,11 +1,15 @@
+import { basename, dirname, isAbsolute } from "node:path";
+import { sha256Of } from "@kowhai/sync";
 import {
   addImportedPapers,
   addImportedPdf,
+  attachImportedFile,
   fileImportedCollections,
   findIdentifiers,
   identifyPdf,
   pagesSearched,
   parseZoteroExport,
+  type ExportResult,
   type ImportOutcome,
   type ImportedPaper,
   type ImportProblem,
@@ -22,6 +26,9 @@ import {
 } from "../shared/import-api";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
+import { isExportFile, readExportFile, type ExportFileRead } from "./zotero-files";
+
+export type ExportFileReader = (folder: string, path: string) => Promise<ExportFileRead>;
 
 interface Labelled {
   readonly csl: { readonly title: string };
@@ -45,21 +52,107 @@ function report(outcome: ImportOutcome, problems: readonly ImportProblem[]): Imp
   };
 }
 
-export function importExportFile(host: LibraryHost, input: ImportExportFileInput): ImportReport {
+type ParsedExport = Extract<ExportResult, { ok: true }>;
+
+interface FilesOutcome {
+  readonly added: number;
+  readonly missing: number;
+  readonly problems: readonly ImportProblem[];
+}
+
+const noExportFolderMessage = "PDF 沒有一起匯入：讀不到這個檔案所在的資料夾，請從 Zotero 匯出的資料夾選 .rdf 檔";
+const noFilesMessage = "這個匯出沒有附 PDF。要一起匯入 PDF，請在 Zotero 匯出時勾「匯出檔案」，再選匯出資料夾裡的 .rdf 檔";
+
+async function exportFolder(input: ImportExportFileInput): Promise<string | undefined> {
+  const path = input.path;
+  if (path === undefined || !isAbsolute(path) || !path.toLowerCase().endsWith(".rdf") || basename(path) !== input.fileName) {
+    return undefined;
+  }
+  return (await isExportFile(path, input.text)) ? dirname(path) : undefined;
+}
+
+async function attachExportFiles(
+  host: LibraryHost,
+  parsed: ParsedExport,
+  input: ImportExportFileInput,
+  folder: string | undefined,
+  read: ExportFileReader,
+): Promise<FilesOutcome | undefined> {
+  if (parsed.attachments.length === 0) {
+    return undefined;
+  }
+  if (folder === undefined) {
+    return { added: 0, missing: 0, problems: [{ where: input.fileName, message: noExportFolderMessage }] };
+  }
+  let added = 0;
+  const missing: ImportProblem[] = [];
+  const problems: ImportProblem[] = [];
+  for (const attachment of parsed.attachments) {
+    const paper = parsed.papers[attachment.paperIndex];
+    if (paper === undefined) {
+      continue;
+    }
+    let bytes: Uint8Array | undefined;
+    for (const path of attachment.paths) {
+      const found = await read(folder, path);
+      if (found.ok) {
+        bytes = found.bytes;
+        break;
+      }
+    }
+    if (bytes === undefined) {
+      missing.push({ where: paperLabel(paper), message: `匯出資料夾裡找不到它的 PDF（${attachment.paths.join("、")}）` });
+      continue;
+    }
+    const outcome = attachImportedFile(host.library, paper, { sha256: sha256Of(bytes) });
+    switch (outcome.kind) {
+      case "attached":
+        await host.savePaperFile(bytes);
+        added += 1;
+        break;
+      case "already-attached":
+        await host.savePaperFile(bytes);
+        break;
+      case "has-other-file":
+        problems.push({ where: paperLabel(outcome.paper), message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" });
+        break;
+      case "file-on-other-paper":
+        problems.push({ where: paperLabel(paper), message: `這個 PDF 已經是「${paperLabel(outcome.paper)}」的，沒有再放一次` });
+        break;
+      case "not-in-library":
+        break;
+      case "failed":
+        problems.push({ where: paperLabel(paper), message: outcome.message });
+        break;
+    }
+  }
+  const foundNone = added === 0 && missing.length === parsed.attachments.length;
+  return {
+    added,
+    missing: missing.length,
+    problems: foundNone ? [{ where: input.fileName, message: noFilesMessage }, ...problems] : [...missing, ...problems],
+  };
+}
+
+export async function importExportFile(
+  host: LibraryHost,
+  input: ImportExportFileInput,
+  read: ExportFileReader = readExportFile,
+): Promise<ImportReport> {
   const parsed = parseZoteroExport(input.text, input.fileName);
   if (!parsed.ok) {
     return { added: [], repeated: [], problems: [{ where: input.fileName, message: parsed.message }] };
   }
   const memberId = host.owner().id;
   const imported = report(addImportedPapers(host.library, memberId, parsed.papers), parsed.problems);
-  if (parsed.collections.length === 0) {
-    return imported;
-  }
-  const filed = fileImportedCollections(host.library, memberId, parsed.papers, parsed.collections);
+  const filed = parsed.collections.length === 0 ? undefined : fileImportedCollections(host.library, memberId, parsed.papers, parsed.collections);
+  const folder = parsed.attachments.length === 0 ? undefined : await exportFolder(input);
+  const files = await attachExportFiles(host, parsed, input, folder, read);
   return {
     ...imported,
-    problems: [...imported.problems, ...filed.problems],
-    folders: filed.folders.map((folder) => `${folder.path.join(" / ")}（${String(folder.papers)} 篇）`),
+    problems: [...imported.problems, ...(filed?.problems ?? []), ...(files?.problems ?? [])],
+    ...(filed === undefined ? {} : { folders: filed.folders.map((folder) => `${folder.path.join(" / ")}（${String(folder.papers)} 篇）`) }),
+    ...(files === undefined || folder === undefined ? {} : { pdfs: { added: files.added, missing: files.missing } }),
   };
 }
 
@@ -127,7 +220,7 @@ export async function importPdf(
 export const importExportFileCall: LibraryCall<ImportExportFileInput, ImportReport> = {
   channel: importChannels.exportFile,
   parse: parseExportFileInput,
-  run: importExportFile,
+  run: (host, input) => importExportFile(host, input),
 };
 
 export function importIdentifiersCall(lookup: MetadataLookup): LibraryCall<string, ImportReport> {

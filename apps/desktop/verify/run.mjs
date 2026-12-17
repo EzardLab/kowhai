@@ -15,6 +15,7 @@ import { findPapersFeature } from "./features/find-papers.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
+import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -646,6 +647,7 @@ const features = {
       screenshots: [importShot, treeShot],
     };
   },
+  "zotero-pdfs": zoteroPdfsFeature,
 };
 
 async function loadSeed() {
