@@ -11,6 +11,7 @@ import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { LibraryHost } from "./library-host";
 import { serveVersions } from "./versions-ipc";
+import { serveReview } from "./review-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
@@ -130,6 +131,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   });
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
+  serveReview(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);

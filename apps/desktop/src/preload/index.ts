@@ -25,6 +25,7 @@ import {
   type RestoreOutcome,
   type VersionSummary,
 } from "../shared/versions";
+import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 
 const versionFlag = "--kowhai-version=";
 
@@ -56,6 +57,14 @@ async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isGoogleAccountStatus(value)) {
     throw new Error("Main returned an unexpected Google sign-in status");
+  }
+  return value;
+}
+
+async function invokeReviewOutcome(channel: string, input: unknown): Promise<ReviewOutcome> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isReviewOutcome(value)) {
+    throw new Error("Main returned an unexpected review outcome");
   }
   return value;
 }
@@ -164,6 +173,17 @@ const bridge: KowhaiBridge = {
         ipcRenderer.off(ipcChannels.syncChanged, handler);
       };
     },
+  },
+  review: {
+    list: async () => {
+      const value: unknown = await ipcRenderer.invoke(reviewChannels.list);
+      if (!isReviewPapers(value)) {
+        throw new Error("Main returned an unexpected review list");
+      }
+      return value;
+    },
+    confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
+    reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
   },
 };
 

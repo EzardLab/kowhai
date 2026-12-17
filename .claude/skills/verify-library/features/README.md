@@ -10,3 +10,4 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
+| Review agent claims | `review` | [review.md](review.md) |
