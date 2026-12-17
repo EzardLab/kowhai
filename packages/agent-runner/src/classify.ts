@@ -30,7 +30,7 @@ export type ClassifyError = ClaudeRunError | { readonly kind: "bad-suggestions";
 
 export type ClassifyResult = ({ readonly ok: true; readonly run: ClaudeRunSuccess } & ClassifyOutput) | { readonly ok: false; readonly error: ClassifyError };
 
-export interface ClassifyOptions extends Omit<RunClaudeOptions, "prompt" | "cwd" | "jsonSchema" | "allowedTools">, ClassifyRequest {
+export interface ClassifyOptions extends Omit<RunClaudeOptions, "prompt" | "cwd" | "jsonSchema" | "allowedTools" | "tools">, ClassifyRequest {
   readonly workRoot?: string;
 }
 
@@ -103,7 +103,7 @@ export async function classifyPapers(options: ClassifyOptions): Promise<Classify
       prompt: classifyPrompt({ papers, folders, allowNewFolders, ...(newFolderNames === undefined ? {} : { newFolderNames }) }),
       cwd: dir,
       jsonSchema: classifyJsonSchema,
-      allowedTools: classifyTools,
+      tools: classifyTools,
     });
     if (!run.ok) {
       return run;

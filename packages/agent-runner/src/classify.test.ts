@@ -52,6 +52,7 @@ describe("classifyPapers", () => {
       return;
     }
     expect(flag(seen.value.args, "--allowedTools")).toBeUndefined();
+    expect(flag(seen.value.args, "--tools")).toBe("");
     expect(flag(seen.value.args, "--json-schema")).toContain('"suggestions"');
     expect(seen.value.prompt).toContain('"path":"Reactors / SMR"');
   });

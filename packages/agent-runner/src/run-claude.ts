@@ -21,6 +21,7 @@ export interface RunClaudeOptions {
   readonly onLine?: (line: string) => void;
   readonly jsonSchema?: Readonly<Record<string, unknown>>;
   readonly allowedTools?: readonly string[];
+  readonly tools?: readonly string[];
   readonly maxTurns?: number;
   readonly claudePath?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -80,7 +81,15 @@ function isRunnable(path: string, platform: NodeJS.Platform): boolean {
   }
 }
 
-export function claudeArgs(options: Pick<RunClaudeOptions, "jsonSchema" | "allowedTools" | "maxTurns">): string[] {
+function checkedToolNames(names: readonly string[], option: string): string {
+  const bad = names.find((tool) => !toolName.test(tool));
+  if (bad !== undefined) {
+    throw new RangeError(`${option} entry has characters outside letters, digits, space and _.:*()-: ${bad}`);
+  }
+  return names.join(",");
+}
+
+export function claudeArgs(options: Pick<RunClaudeOptions, "jsonSchema" | "allowedTools" | "tools" | "maxTurns">): string[] {
   const args = ["-p", "--output-format", "stream-json", "--verbose"];
   if (options.maxTurns !== undefined) {
     if (!Number.isInteger(options.maxTurns) || options.maxTurns < 1) {
@@ -88,12 +97,11 @@ export function claudeArgs(options: Pick<RunClaudeOptions, "jsonSchema" | "allow
     }
     args.push("--max-turns", String(options.maxTurns));
   }
+  if (options.tools !== undefined) {
+    args.push("--tools", checkedToolNames(options.tools, "tools"));
+  }
   if (options.allowedTools !== undefined && options.allowedTools.length > 0) {
-    const bad = options.allowedTools.find((tool) => !toolName.test(tool));
-    if (bad !== undefined) {
-      throw new RangeError(`allowedTools entry has characters outside letters, digits, space and _.:*()-: ${bad}`);
-    }
-    args.push("--allowedTools", options.allowedTools.join(","));
+    args.push("--allowedTools", checkedToolNames(options.allowedTools, "allowedTools"));
   }
   if (options.jsonSchema !== undefined) {
     args.push("--json-schema", JSON.stringify(options.jsonSchema));
