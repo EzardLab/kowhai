@@ -4,10 +4,12 @@ import type { ReaderPaper } from "../../shared/reader";
 import { usePaperRequests } from "../hooks/use-paper-requests";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
+import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button, Tag } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
+import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 
 interface OpenedPdf {
@@ -20,6 +22,7 @@ interface OpenedPdf {
 export interface ReaderScreenProps {
   readonly hidden: boolean;
   readonly authorName: string;
+  readonly papersToReopen: readonly LibraryPaper[];
   readonly onOpened: (name: string) => void;
 }
 
@@ -178,7 +181,7 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
   );
 }
 
-export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps) {
+export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: ReaderScreenProps) {
   const [pdf, setPdf] = useState<OpenedPdf | null>(null);
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>([]);
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -358,6 +361,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
           <EmptyState title="選一個 PDF 開始讀" testId="reader-empty" actions={<PdfPicker label="選擇 PDF" primary />}>
             PDF 會在 zotero/reader 裡打開。你畫的螢光標記和底線會列在右邊。
           </EmptyState>
+          <ReaderShelf papers={papersToReopen} onOpen={openStored} />
         </div>
       ) : (
         <div className="reader-body">

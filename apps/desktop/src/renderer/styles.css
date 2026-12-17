@@ -410,7 +410,63 @@ input:focus-visible + .reader-pick {
 }
 
 .reader-empty {
+  flex-direction: column;
+  overflow: auto;
   background: var(--surface-sunken);
+}
+
+.reader-shelf {
+  display: grid;
+  gap: var(--space-2);
+  width: min(420px, 100%);
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+.reader-shelf-title {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.reader-shelf-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-shelf-paper {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.reader-shelf-paper:hover,
+.reader-shelf-paper:focus-visible {
+  border-color: var(--ink-muted);
+}
+
+.reader-shelf-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-shelf-meta,
+.reader-shelf-more {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.85em;
 }
 
 .reader-body {
