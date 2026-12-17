@@ -1,12 +1,13 @@
-import { listAnnotations, paperNote, type Library, type Paper } from "@kowhai/core";
+import { listAnnotations, listClaims, paperNote, type Library, type Paper } from "@kowhai/core";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { EmptyState } from "../shell/EmptyState";
 import { AnnotationItem, Button } from "../ui";
 import { AnnotationQuote } from "./annotation-quote";
-import { annotationQuoteContent, annotationText, pageLabel, paperByline } from "./notes-model";
-import { QuoteJumpContext, QuoteView, type QuoteJump } from "./quote-view";
+import { ClaimQuote } from "./claim-quote";
+import { annotationQuoteContent, annotationText, claimQuoteContent, pageLabel, paperByline, quotableClaims } from "./notes-model";
+import { ClaimQuoteView, QuoteJumpContext, QuoteView, type QuoteJump } from "./quote-view";
 
 export interface NotePaneProps {
   readonly library: Library;
@@ -18,6 +19,12 @@ export interface NotePaneProps {
 const QuoteWithJump = AnnotationQuote.extend({
   addNodeView() {
     return ReactNodeViewRenderer(QuoteView);
+  },
+});
+
+const ClaimQuoteWithJump = ClaimQuote.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(ClaimQuoteView);
   },
 });
 
@@ -71,6 +78,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
       extensions: [
         StarterKit.configure({ undoRedo: false, link: false }),
         QuoteWithJump,
+        ClaimQuoteWithJump,
         ...(fragment === undefined ? [] : [Collaboration.configure({ fragment })]),
       ],
       editorProps: {
@@ -80,6 +88,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
     [library, paper.id],
   );
   const annotations = listAnnotations(library, paper.id, viewerId);
+  const claims = quotableClaims(listClaims(library, { paperId: paper.id }));
 
   return (
     <>
@@ -97,38 +106,82 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
           </QuoteJumpContext.Provider>
         </div>
       </div>
-      <aside className="panel" aria-label="這篇論文的標註">
-        <div className="panel-head">
-          <span className="text-label">標註</span>
-          <span className="note-count">{annotations.length}</span>
-        </div>
-        <div className="panel-body" data-testid="note-annotations">
-          {annotations.length === 0 ? (
-            <p className="panel-empty">這篇論文還沒有標註。在閱讀器裡畫的重點會出現在這裡，可以引用到筆記中。</p>
-          ) : (
-            annotations.map((annotation) => (
-              <div className="note-annotation" key={annotation.id}>
-                <AnnotationItem
-                  color="anno-gold"
-                  reader="person"
-                  author="我"
-                  page={pageLabel(annotation.page)}
-                  quote={annotationText(annotation)}
-                  {...(annotation.comment === "" ? {} : { note: annotation.comment })}
-                />
-                <Button
-                  size="sm"
-                  data-testid="note-quote-annotation"
-                  onClick={() => {
-                    editor.chain().focus().insertContent(annotationQuoteContent(annotation)).run();
-                  }}
-                >
-                  引用到筆記
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
+      <aside className="panel note-panel" aria-label="可以引用的標註和論點">
+        <section className="note-panel-section" aria-label="這篇論文的標註">
+          <div className="panel-head">
+            <span className="text-label">標註</span>
+            <span className="note-count">{annotations.length}</span>
+          </div>
+          <div className="panel-body" data-testid="note-annotations">
+            {annotations.length === 0 ? (
+              <p className="panel-empty">這篇論文還沒有標註。在閱讀器裡畫的重點會出現在這裡，可以引用到筆記中。</p>
+            ) : (
+              annotations.map((annotation) => (
+                <div className="note-annotation" key={annotation.id}>
+                  <AnnotationItem
+                    color="anno-gold"
+                    reader="person"
+                    author="我"
+                    page={pageLabel(annotation.page)}
+                    quote={annotationText(annotation)}
+                    {...(annotation.comment === "" ? {} : { note: annotation.comment })}
+                  />
+                  <Button
+                    size="sm"
+                    data-testid="note-quote-annotation"
+                    onClick={() => {
+                      editor.chain().focus().insertContent(annotationQuoteContent(annotation)).run();
+                    }}
+                  >
+                    引用到筆記
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+        <section className="note-panel-section" aria-label="這篇論文的 AI 論點">
+          <div className="panel-head">
+            <span className="text-label">AI 論點</span>
+            <span className="note-count" data-testid="note-claim-count">
+              {claims.confirmed.length}
+            </span>
+          </div>
+          <div className="panel-body" data-testid="note-claims">
+            {claims.confirmed.length === 0 ? (
+              <p className="panel-empty" data-testid="note-claims-empty">
+                還沒有確認過的 AI 論點。AI 讀完論文後，在「待確認」確認過的論點會出現在這裡，可以引用到筆記中。
+              </p>
+            ) : (
+              claims.confirmed.map((claim) => (
+                <div className="note-annotation" key={claim.id} data-testid="note-claim" data-claim-id={claim.id}>
+                  <AnnotationItem
+                    color="anno-green"
+                    reader="agent"
+                    author="AI"
+                    page={pageLabel(claim.page)}
+                    quote={claim.text}
+                    note={`原文：${claim.quote.exact}`}
+                  />
+                  <Button
+                    size="sm"
+                    data-testid="note-quote-claim"
+                    onClick={() => {
+                      editor.chain().focus().insertContent(claimQuoteContent(claim)).run();
+                    }}
+                  >
+                    引用到筆記
+                  </Button>
+                </div>
+              ))
+            )}
+            {claims.waiting === 0 ? null : (
+              <p className="panel-empty" data-testid="note-claims-waiting">
+                {`還有 ${String(claims.waiting)} 則論點在「待確認」，確認後才能引用。`}
+              </p>
+            )}
+          </div>
+        </section>
       </aside>
     </>
   );

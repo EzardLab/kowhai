@@ -9,6 +9,7 @@ import { createServer } from "vite";
 import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
+import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -439,6 +440,7 @@ const features = {
   },
   notes: notesFeature,
   "quote-jump": quoteJumpFeature,
+  "claim-quote": claimQuoteFeature,
   "find-papers": findPapersFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {

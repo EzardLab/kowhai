@@ -85,9 +85,14 @@ export function NotesScreen({ onOpenLibrary, onOpenReader }: NotesScreenProps) {
           library={library}
           paper={selected}
           viewerId={ownerId}
-          onJump={(annotationId, page) => {
+          onJump={(target) => {
             onOpenReader();
-            readerJumps.request({ paperId: selected.id, paperTitle: selected.csl.title, annotationId, page });
+            readerJumps.request({
+              paperId: selected.id,
+              paperTitle: selected.csl.title,
+              page: target.page,
+              ...(target.annotationId === undefined ? {} : { annotationId: target.annotationId }),
+            });
           }}
         />
       )}

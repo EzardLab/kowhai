@@ -222,7 +222,7 @@ export function ReaderScreen({ hidden, authorName, onOpened }: ReaderScreenProps
         authorNameOf,
         stored: pdf.paper.annotations.map(toStored),
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
-        ...(start === undefined ? {} : { startAt: { storedId: start.annotationId, page: start.page } }),
+        ...(start === undefined ? {} : { startAt: start.annotationId === undefined ? { page: start.page } : { storedId: start.annotationId, page: start.page } }),
         onPageChange: setPage,
         onChange: setAnnotations,
         onNeedsRelocation: setNeedsRelocation,

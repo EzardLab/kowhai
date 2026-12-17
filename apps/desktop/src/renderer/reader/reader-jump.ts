@@ -1,7 +1,7 @@
 export interface ReaderJump {
   readonly paperId: string;
   readonly paperTitle: string;
-  readonly annotationId: string;
+  readonly annotationId?: string;
   readonly page: number;
 }
 
