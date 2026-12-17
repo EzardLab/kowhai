@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import type { AnnotationChange, AnnotationDraft, StoredAnnotation } from "./convert";
+import type { PageLayout } from "./anchor";
 import type { ReaderLocation } from "./boundaries/reader-window";
 import { connectAnnotatedReader, type OpenReaderRequest, type ReaderHandle } from "./open-reader";
 import type { AnnotationStore } from "./session";
@@ -47,7 +48,14 @@ function fakeStore() {
   return { store, rows };
 }
 
-function fakeReader() {
+const line = (str: string, y: number) => ({ str, hasEOL: true, x: 50, y, width: str.length * 5, height: 12 });
+
+const layouts: readonly PageLayout[] = [
+  { items: [line("Kowhai library.", 700)] },
+  { items: [line("Front matter.", 700), line("Kowhai library. People and agents read papers together.", 690)] },
+];
+
+function fakeReader(pages: readonly PageLayout[]) {
   const shown: string[] = [];
   const navigated: ReaderLocation[] = [];
   const set: unknown[][] = [];
@@ -59,6 +67,8 @@ function fakeReader() {
       setAnnotations: (annotations) => set.push([...annotations]),
       unsetAnnotations: (ids) => unset.push([...ids]),
       pageText: () => Promise.resolve(pageText),
+      pageCount: () => Promise.resolve(pages.length),
+      pageLayout: (page) => Promise.resolve(pages[page]),
       show: (readerId) => shown.push(readerId),
       navigate: (location) => navigated.push(location),
     };
@@ -88,8 +98,8 @@ const drawn = (id: string): ReaderAnnotation => {
   return annotation;
 };
 
-function connect(startAt?: { readonly storedId: string; readonly page: number }) {
-  const reader = fakeReader();
+function connect(startAt?: { readonly storedId: string; readonly page: number }, pages: readonly PageLayout[] = layouts) {
+  const reader = fakeReader(pages);
   const { store, rows } = fakeStore();
   const changes: (readonly StoredAnnotation[])[] = [];
   const errors: unknown[] = [];
@@ -151,5 +161,27 @@ describe("connectAnnotatedReader", () => {
     expect(rows.get("core-1")?.comment).toBe("Key claim for chapter 2");
     expect(reader.set.at(-1)).toEqual([expect.objectContaining({ id: "core-1", comment: "Key claim for chapter 2" })]);
     expect(errors).toEqual([]);
+  });
+
+  it("moves a highlight that lost its place to the page where its words are, under the same reader id", async () => {
+    const { annotated, reader, rows, errors } = connect();
+    const moved = await annotated.relocate("core-1");
+    expect(moved?.page).toBe(1);
+    expect(moved?.rects).toEqual([[50 + 16 * 5, 687.516, 50 + 38 * 5, 698.616]]);
+    expect(moved?.quote?.exact).toBe("People and agents read");
+    expect(rows.has("core-1")).toBe(false);
+    expect(rows.get(moved?.id ?? "")?.page).toBe(1);
+    expect(reader.set.at(-1)).toEqual([expect.objectContaining({ id: "core-1", position: { pageIndex: 1, rects: moved?.rects } })]);
+    expect(annotated.show(moved?.id ?? "")).toBe(true);
+    expect(reader.shown).toEqual(["core-1"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("leaves a highlight alone when its words are on no page", async () => {
+    const { annotated, reader, rows } = connect(undefined, [layouts[0] ?? { items: [] }]);
+    expect(await annotated.relocate("core-1")).toBeUndefined();
+    expect(await annotated.relocate("core-404")).toBeUndefined();
+    expect(reader.set).toEqual([]);
+    expect(rows.get("core-1")).toEqual(storedRow);
   });
 });
