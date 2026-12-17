@@ -1,4 +1,4 @@
-import { DOMParser } from "@xmldom/xmldom";
+import { DOMParser, type Element } from "@xmldom/xmldom";
 
 export interface XmlElement {
   readonly namespace: string;
@@ -22,13 +22,13 @@ function convert(element: Element): XmlElement {
   for (let index = 0; index < element.attributes.length; index += 1) {
     const attribute = element.attributes.item(index);
     if (attribute !== null) {
-      attributes.set(attributeKey(attribute.namespaceURI ?? "", attribute.localName), attribute.value);
+      attributes.set(attributeKey(attribute.namespaceURI ?? "", attribute.localName ?? attribute.name), attribute.value);
     }
   }
   const children: XmlElement[] = [];
   let text = "";
   for (let index = 0; index < element.childNodes.length; index += 1) {
-    const child = element.childNodes.item(index) as ChildNode | null;
+    const child = element.childNodes.item(index);
     if (child === null) {
       continue;
     }
@@ -38,33 +38,25 @@ function convert(element: Element): XmlElement {
       text += child.nodeValue ?? "";
     }
   }
-  return { namespace: element.namespaceURI ?? "", name: element.localName, attributes, children, text };
-}
-
-function elementOrNothing(value: unknown): Element | undefined {
-  return typeof value === "object" && value !== null && "localName" in value ? (value as Element) : undefined;
+  return { namespace: element.namespaceURI ?? "", name: element.localName ?? element.tagName, attributes, children, text };
 }
 
 export function parseXml(text: string): XmlResult {
   const errors: string[] = [];
   const parser = new DOMParser({
-    errorHandler: {
-      warning: () => undefined,
-      error: (message: string) => {
+    onError: (level, message) => {
+      if (level !== "warning") {
         errors.push(message);
-      },
-      fatalError: (message: string) => {
-        errors.push(message);
-      },
+      }
     },
   });
-  let root: Element | undefined;
+  let root: Element | null;
   try {
-    root = elementOrNothing(parser.parseFromString(text, "text/xml").documentElement);
+    root = parser.parseFromString(text, "text/xml").documentElement;
   } catch (reason) {
-    return { ok: false, message: String(reason) };
+    return { ok: false, message: reason instanceof Error ? reason.message : String(reason) };
   }
-  if (errors.length > 0 || root === undefined) {
+  if (errors.length > 0 || root === null) {
     return { ok: false, message: errors[0] ?? "The file has no XML root element." };
   }
   return { ok: true, root: convert(root) };

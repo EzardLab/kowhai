@@ -5,7 +5,7 @@ Ezard imported 300 papers from a BibTeX export and lost his Zotero folders: BibT
 
 | Step | How |
 |---|---|
-| Reading the XML | `@xmldom/xmldom` 0.8 (MIT, no dependencies) in `boundaries/xml.ts`. Electron main has no `DOMParser`, and a regex reader would trip on entities and nesting |
+| Reading the XML | `@xmldom/xmldom` 0.9 (MIT, no dependencies) in `boundaries/xml.ts`. Electron main has no `DOMParser`, and a regex reader would trip on entities and nesting. 0.8 was ruled out because its types pull the browser DOM types into every Node package that imports the importer, which broke `fetch` body types in `packages/sync` |
 | Papers | Every top-level node with a `z:itemType` other than attachment, note and annotation. Title, authors, editors, date, pages, abstract, URL, publisher and place, tags, language, volume and number, and from its container (inline or by reference) the container title, volume, issue, ISSN, ISBN and DOI. Zotero types map to CSL types; then `cleanCslItem` as for the other formats |
 | A DOI on a shared journal | Zotero writes an article's DOI on its journal node, and two articles in the same journal share that node. A DOI is taken from the journal only when no other item points to the same node, so one article never gets another's DOI and is never merged with it |
 | Folders | Each `z:Collection` gives a name, the papers it holds (attachments and notes left out) and, when another collection lists it, its parent |
