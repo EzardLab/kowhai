@@ -14,6 +14,7 @@ export interface PaperRowProps {
   readonly pendingLabel?: (count: number) => string;
   readonly selected?: boolean;
   readonly onSelect?: () => void;
+  readonly paperId?: string;
 }
 
 const defaultPendingLabel = (count: number) => `${count} to confirm`;
@@ -30,10 +31,17 @@ export function PaperRow({
   pendingLabel = defaultPendingLabel,
   selected = false,
   onSelect,
+  paperId,
 }: PaperRowProps) {
   const source = [venue, year === undefined ? undefined : String(year)].filter((part) => part !== undefined).join(" · ");
   return (
-    <button type="button" className={classes("k-paper-row", selected && "k-paper-row-selected")} aria-pressed={selected} onClick={onSelect}>
+    <button
+      type="button"
+      className={classes("k-paper-row", selected && "k-paper-row-selected")}
+      aria-pressed={selected}
+      onClick={onSelect}
+      {...(paperId === undefined ? {} : { "data-paper-id": paperId, draggable: true })}
+    >
       <span className="k-paper-row-title">{title}</span>
       <span className="k-paper-row-meta">
         {authors}

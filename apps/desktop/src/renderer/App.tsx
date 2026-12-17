@@ -6,6 +6,7 @@ import { useLibraryPapers } from "./hooks/use-library-papers";
 import { CollectionNav } from "./library/CollectionNav";
 import { collectionPath } from "./library/collections";
 import { LibraryScreen } from "./library/LibraryScreen";
+import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
@@ -91,6 +92,23 @@ export function App() {
       />
     ));
   const activeView = registeredViews.find((view) => view.id === route.screen);
+  const libraryScreen = (
+    <LibraryScreen
+      key={collectionId ?? "all"}
+      papers={shownPapers}
+      {...(collectionId === null ? {} : { collectionName: collectionPath(collections, collectionId).join(" / ") })}
+      loadError={sampleLibrary ? null : realLibrary.error}
+      onOpenReader={() => {
+        go("reader");
+      }}
+      onOpenPaper={(paper) => {
+        if (!sampleLibrary) {
+          readerOpens.request({ paperId: paper.id });
+        }
+        go("reader");
+      }}
+    />
+  );
 
   return (
     <div className="app" data-testid="app-root" data-screen={route.screen}>
@@ -142,7 +160,7 @@ export function App() {
           {viewNav("library")}
           {viewsIn("work").length === 0 ? null : <p className="text-label app-nav-label">工作</p>}
           {viewNav("work")}
-          <p className="text-label app-nav-label">收藏集</p>
+          <p className="text-label app-nav-label">資料夾</p>
           <CollectionNav
             collections={collections}
             selectedId={route.screen === "library" ? collectionId : null}
@@ -150,6 +168,7 @@ export function App() {
               setCollectionId(id);
               go("library");
             }}
+            {...(sampleLibrary ? {} : { onChange: window.kowhai.library.changeCollection })}
           />
           <div className="app-nav-end">
             {viewNav("end")}
@@ -165,23 +184,13 @@ export function App() {
           </div>
         </nav>
         <main className="app-main">
-          {route.screen === "library" ? (
-            <LibraryScreen
-              key={collectionId ?? "all"}
-              papers={shownPapers}
-              {...(collectionId === null ? {} : { collectionName: collectionPath(collections, collectionId).join(" / ") })}
-              loadError={sampleLibrary ? null : realLibrary.error}
-              onOpenReader={() => {
-                go("reader");
-              }}
-              onOpenPaper={(paper) => {
-                if (!sampleLibrary) {
-                  readerOpens.request({ paperId: paper.id });
-                }
-                go("reader");
-              }}
-            />
-          ) : null}
+          {route.screen !== "library" ? null : sampleLibrary ? (
+            libraryScreen
+          ) : (
+            <PaperFolderActions collections={collections} viewingId={collectionId} onChange={window.kowhai.library.changeCollection}>
+              {libraryScreen}
+            </PaperFolderActions>
+          )}
           {route.screen === "sync" ? <SyncScreen library={library} /> : null}
           {route.screen === "design" ? <DesignGallery /> : null}
           {activeView === undefined ? null : (

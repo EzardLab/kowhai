@@ -98,7 +98,7 @@ export function LibraryScreen({ papers, collectionName, loadError = null, onOpen
         </div>
         {papers.length === 0 && collectionName !== undefined ? (
           <p className="library-no-match" data-testid="collection-empty">
-            這個收藏集裡還沒有論文。
+            這個資料夾裡還沒有論文。到「全部論文」把論文拖進左邊的資料夾，或在論文上按右鍵加入。
           </p>
         ) : papers.length === 0 ? (
           <div className="library-empty">
@@ -123,6 +123,7 @@ export function LibraryScreen({ papers, collectionName, loadError = null, onOpen
             {shown.map((paper) => (
               <PaperRow
                 key={paper.id}
+                paperId={paper.id}
                 title={paper.title}
                 authors={paper.authors}
                 {...(paper.venue === undefined ? {} : { venue: paper.venue })}

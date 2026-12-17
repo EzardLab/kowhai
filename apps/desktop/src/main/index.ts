@@ -9,6 +9,7 @@ import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
+import { collectionCall } from "./collection-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
@@ -144,6 +145,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
   serveLibraryDoc(host);
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
+  serveLibraryCall(ipcMain, host, collectionCall);
   serveReview(ipcMain, host);
   const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
   serveFindPapers(ipcMain, host, findPapers);

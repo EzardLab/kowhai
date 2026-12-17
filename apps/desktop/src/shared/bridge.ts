@@ -1,5 +1,6 @@
 import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
+import type { CollectionAction, CollectionOutcome } from "./collections-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
 import type { FindPapersBridge } from "./find-papers";
@@ -86,6 +87,7 @@ export interface LibraryPapersSnapshot {
 
 export interface LibraryBridge {
   readonly listPapers: () => Promise<LibraryPapersSnapshot>;
+  readonly changeCollection: (action: CollectionAction) => Promise<CollectionOutcome>;
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
