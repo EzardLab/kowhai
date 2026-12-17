@@ -14,6 +14,7 @@ export function buildInputs(appDir, repoRoot) {
     join(appDir, "electron.vite.config.ts"),
     join(appDir, "package.json"),
     join(repoRoot, "packages"),
+    join(repoRoot, "tools/library-cli/src"),
   ];
 }
 

@@ -5,6 +5,7 @@ import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, sh
 import { ipcChannels } from "../shared/bridge";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
+import { prepareAgentFolder } from "./agent-folder";
 import { AgentTerminals } from "./agent-terminal";
 import { serveAgentTerminals } from "./agent-terminal-ipc";
 import { agentTerminalStarter } from "./start-agent-terminal";
@@ -195,7 +196,13 @@ function serveLibraryDoc(host: LibraryHost): void {
 function serveTerminals(): void {
   const terminals = new AgentTerminals(
     agentTerminalStarter({
-      workFolder: join(app.getPath("userData"), "agent"),
+      prepareFolder: () =>
+        prepareAgentFolder({
+          dataFolder: app.getPath("userData"),
+          runtime: process.execPath,
+          script: join(__dirname, "library-command.js"),
+          env: process.env,
+        }),
       packagedPty: app.isPackaged ? join(process.resourcesPath, "node-pty") : undefined,
       env: process.env,
     }),

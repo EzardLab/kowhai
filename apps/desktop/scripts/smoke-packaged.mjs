@@ -62,6 +62,10 @@ try {
   await window.getByTestId("agent-new-claude").click();
   await window.locator(".xterm-rows", { hasText: "claude ready" }).waitFor({ timeout: windowTimeoutMs });
   check(true, "an agent runs in the packaged app's terminal");
+  await window.keyboard.type("run kowhai-library --help");
+  await window.keyboard.press("Enter");
+  await window.locator(".xterm-rows", { hasText: "status=0." }).waitFor({ timeout: windowTimeoutMs });
+  check(true, "the agent can run kowhai-library from the package");
 
   const google = await window.evaluate(() => window.kowhai.google.status());
   if (process.env["KOWHAI_EXPECT_GOOGLE_SIGN_IN"] === "1") {
