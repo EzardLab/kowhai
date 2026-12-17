@@ -320,16 +320,38 @@ export class LibraryHost {
     await this.#saving;
   }
 
-  async close(): Promise<void> {
+  async close(options: { readonly sendUnsyncedEditForMs?: number } = {}): Promise<void> {
     if (this.#closed) {
       return;
     }
     await this.flush();
+    await this.#sendUnsyncedEdit(options.sendUnsyncedEditForMs ?? 0);
     this.#closed = true;
     this.#doc.off("update", this.#onUpdate);
     this.#doc.off("afterTransaction", this.#afterTransaction);
     this.#stopSync();
     this.#refreshStatus();
+  }
+
+  async #sendUnsyncedEdit(waitMs: number): Promise<void> {
+    const sync = this.#sync;
+    if (sync === undefined || waitMs <= 0 || !this.#autoSync || !sync.hasLocalChanges) {
+      return;
+    }
+    this.#scheduler?.stop();
+    let stopWaiting: () => void = () => undefined;
+    const gaveUp = new Promise<void>((resolve) => {
+      const handle = setTimeout(resolve, waitMs);
+      stopWaiting = () => {
+        clearTimeout(handle);
+      };
+    });
+    const sent = sync.sync().then(
+      () => undefined,
+      () => undefined,
+    );
+    await Promise.race([sent, gaveUp]);
+    stopWaiting();
   }
 
   #switchedOffDuring(scheduler: SyncScheduler): boolean {
