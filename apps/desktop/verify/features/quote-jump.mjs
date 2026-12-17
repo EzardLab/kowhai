@@ -39,9 +39,11 @@ function line(window, text) {
 }
 
 async function inView(window, text) {
-  const box = await line(window, text).boundingBox();
-  const size = await window.evaluate(() => ({ width: globalThis.innerWidth, height: globalThis.innerHeight }));
-  return box !== null && box.y >= 0 && box.y + box.height <= size.height && box.x >= 0 && box.x <= size.width;
+  return line(window, text).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const view = element.ownerDocument.defaultView;
+    return view !== null && box.bottom > 0 && box.top < view.innerHeight && box.right > 0 && box.left < view.innerWidth;
+  });
 }
 
 async function openPaper(window) {
@@ -88,7 +90,7 @@ export async function quoteJumpFeature({ evidence }) {
     const highlighted = await waitFor(async () => (await current.window.getByTestId("annotation-event").getAttribute("data-page")) === "3");
     await line(current.window, "Page one opens the paper.").scrollIntoViewIfNeeded();
     const pageOne = await waitFor(async () => (await current.window.getByTestId("reader-page").getAttribute("data-page")) === "1");
-    const awayFromQuote = !(await inView(current.window, quotedText));
+    const awayFromQuote = await waitFor(async () => !(await inView(current.window, quotedText)));
 
     await openNote(current.window);
     await current.window.getByTestId("note-editor").click();
@@ -117,7 +119,7 @@ export async function quoteJumpFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "a highlight on page 3 is saved, and the reader shows 第 1 頁 after scrolling back to the top", pass: highlighted && pageOne && awayFromQuote },
+        { name: "a highlight on page 3 is saved, and the reader shows 第 1 頁 after scrolling back to the top", pass: highlighted && pageOne && awayFromQuote, actual: { highlighted, pageOne, awayFromQuote } },
         { name: "the quote in the note offers 第 3 頁 · 回到原文", pass: jumpLabel === "第 3 頁 · 回到原文", actual: jumpLabel },
         { name: "clicking it opens the reader with the highlighted line on screen", pass: readerShown && landed && noAsk, actual: { readerShown, landed, noAsk } },
         { name: "after a restart, with no PDF open, the reader asks for this paper's PDF", pass: askShown },
@@ -128,6 +130,6 @@ export async function quoteJumpFeature({ evidence }) {
     };
   } finally {
     await current?.app.close().catch(() => current.app.process().kill());
-    await rm(userDataDir, { recursive: true, force: true });
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }

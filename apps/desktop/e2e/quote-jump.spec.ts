@@ -99,6 +99,6 @@ test("a quote in a note opens the reader at its highlight, now and after a resta
     await expect(bar).toHaveCount(0);
     await second.app.close();
   } finally {
-    await rm(userDataDir, { recursive: true, force: true });
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
