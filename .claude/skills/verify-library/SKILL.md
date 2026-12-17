@@ -47,7 +47,7 @@ The harness closes the app it started (killing only its own pid if close fails) 
 ## Helpers
 
 - `apps/desktop/verify/run.mjs`: the harness. Flags: `--feature <name>` (repeatable), `--out <dir>`, `--doctor`.
-- CI runs `pnpm verify` on macOS, Windows and Linux and uploads `verify-artifacts/` as `verify-<os>`.
+- CI runs `pnpm verify` on Linux, and on macOS and Windows too for a release tag or a manual run (decision 0019), and uploads `verify-artifacts/` as `verify-<os>`.
 
 ## Keeping it honest
 

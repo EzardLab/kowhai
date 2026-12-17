@@ -12,7 +12,7 @@ Only the project owner contributes to Kowhai at the moment, so outside pull requ
 2. Keep each pull request small, with one purpose.
 3. Write a failing test first, then the code.
 4. Run `pnpm check`, then `pnpm build && pnpm e2e`, then `pnpm verify` (on Linux, prefix the last two with `xvfb-run -a`). Attach the test output and the screenshots from `verify-artifacts/` to the pull request.
-5. CI must pass on macOS, Windows and Linux.
+5. CI must pass. It runs on Linux; macOS and Windows are checked before each release.
 
 The rules the checks enforce are listed in [docs/rules.md](docs/rules.md). The map of the code is in [CLAUDE.md](CLAUDE.md).
 
