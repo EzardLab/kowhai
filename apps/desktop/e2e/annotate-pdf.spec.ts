@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { selectedZoteroText, zoteroMarks } from "./zotero-marks";
 
 const sample = (): string => join(test.info().project.testDir, "fixtures/sample-paper.pdf");
 
@@ -55,23 +56,22 @@ test("keeps highlights, colour changes, comments and deletes after the app resta
     await expect(events.nth(0)).toContainText(first);
     await expect(events.nth(1)).toContainText(second);
 
-    const sidebar = viewerOf(opened.window).reader.locator("#annotations .annotation");
     await events.nth(1).getByTestId("annotation-go").click();
-    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation.selected")).toContainText(second);
+    await expect.poll(() => selectedZoteroText(opened.window)).toContain(second);
     await events.nth(0).getByTestId("annotation-go").click();
-    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation.selected")).toContainText(first);
+    await expect.poll(() => selectedZoteroText(opened.window)).toContain(first);
 
     const comment = events.nth(0).getByTestId("annotation-comment");
     await comment.fill(note);
     await comment.blur();
-    await expect(sidebar.filter({ hasText: note })).toHaveCount(1);
+    await expect.poll(async () => (await zoteroMarks(opened.window)).filter((mark) => mark.comment === note).length).toBe(1);
     await expect(comment).toHaveValue(note);
 
     await events.nth(0).locator('[data-testid="annotation-color"][data-color="#5fb236"]').click();
     await expect(events.nth(0)).toHaveAttribute("data-color", "#5fb236");
     await events.nth(1).getByTestId("annotation-delete").click();
     await expect(events).toHaveCount(1);
-    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation")).toHaveCount(1);
+    await expect.poll(async () => (await zoteroMarks(opened.window)).length).toBe(1);
     await expect(opened.window.getByTestId("reader-error")).toHaveCount(0);
     await opened.app.close();
 
@@ -82,7 +82,7 @@ test("keeps highlights, colour changes, comments and deletes after the app resta
     await expect(kept.first()).toHaveAttribute("data-color", "#5fb236");
     await expect(kept.first()).toHaveAttribute("data-relocate", "no");
     await expect(kept.first().getByTestId("annotation-comment")).toHaveValue(note);
-    await expect(viewerOf(reopened.window).reader.locator("#annotations .annotation")).toHaveCount(1, { timeout: 30_000 });
+    await expect.poll(async () => (await zoteroMarks(reopened.window)).length, { timeout: 30_000 }).toBe(1);
     await reopened.window.screenshot({ path: test.info().outputPath("annotate-pdf-reopened.png") });
 
     await kept.first().getByTestId("annotation-delete").click();

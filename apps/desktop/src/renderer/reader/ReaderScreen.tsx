@@ -1,5 +1,6 @@
 import {
   openAnnotatedReader,
+  readingModeShortcutLabel,
   spreadAllowed,
   spreadModes,
   zoteroReaderPage,
@@ -11,8 +12,10 @@ import {
 } from "@kowhai/reader-bridge";
 import { useRef, useState, type ChangeEvent, type SyntheticEvent } from "react";
 import type { ReaderPaper } from "../../shared/reader";
+import { useMediaQuery } from "../hooks/use-media-query";
 import { usePaperRequests } from "../hooks/use-paper-requests";
 import { useReaderJump } from "../hooks/use-reader-jump";
+import { useReadingMode } from "../hooks/use-reading-mode";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
@@ -22,6 +25,7 @@ import { readerOpens, storedPaperNotice } from "./reader-open";
 import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 import { layoutMemoryIn } from "./layout-memory";
+import { closedNarrowChoice, narrowReaderQuery, readerFrame, toggledNarrowChoice } from "./reader-frame";
 import { viewMemoryIn } from "./view-memory";
 
 const readerViews = viewMemoryIn(window.localStorage);
@@ -39,6 +43,7 @@ export interface ReaderScreenProps {
   readonly authorName: string;
   readonly papersToReopen: readonly LibraryPaper[];
   readonly onOpened: (name: string) => void;
+  readonly onReadingChange: (reading: boolean) => void;
 }
 
 const pickerId = "open-pdf";
@@ -236,7 +241,10 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
   );
 }
 
-export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: ReaderScreenProps) {
+const platform = window.kowhai.platform;
+const readingShortcut = readingModeShortcutLabel(platform);
+
+export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onReadingChange }: ReaderScreenProps) {
   const [pdf, setPdf] = useState<OpenedPdf | null>(null);
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>([]);
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -246,8 +254,36 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
   const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(() => readerLayout.current().panelOpen);
+  const [readingMode, setReadingMode] = useState(() => readerLayout.current().readingMode);
+  const narrow = useMediaQuery(narrowReaderQuery);
+  const [narrowChoice, setNarrowChoice] = useState(closedNarrowChoice);
+  const [wasNarrow, setWasNarrow] = useState(narrow);
+  if (narrow !== wasNarrow) {
+    setWasNarrow(narrow);
+    setNarrowChoice(closedNarrowChoice);
+  }
+  const frame = readerFrame({ pdfOpen: pdf !== null, narrow, readingMode, panelOpen, narrowChoice });
+  const reading = frame.reading;
   const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
+  const openingSidebar = useReadingMode({
+    reading,
+    onReadingChange,
+    sidebar: () => {
+      const handle = reader.current?.handle;
+      return handle === undefined
+        ? undefined
+        : {
+            savedOpen: () => readerLayout.current().sidebarOpen,
+            setOpen: (open) => {
+              handle.setSidebarOpen(open);
+            },
+          };
+    },
+    keysActive: !hidden && pdf !== null,
+    platform,
+    onShortcut: toggleReading,
+  });
   const jump = useReaderJump(readerJumps, (wanted) => {
     if (pdf === null || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
       return false;
@@ -320,7 +356,8 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
     const start = jumpFits(pending, pdf.paper.paperId) ? pending : undefined;
     const paperId = pdf.paper.paperId;
     const remembered = readerViews.recall(paperId);
-    const { sidebarOpen, sidebarWidth, sidebarView } = readerLayout.current();
+    const { sidebarOpen: savedSidebarOpen, sidebarWidth, sidebarView } = readerLayout.current();
+    const sidebarOpen = openingSidebar(savedSidebarOpen);
     try {
       reader.current = openAnnotatedReader(event.currentTarget, {
         pdf: pdf.bytes,
@@ -332,6 +369,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
         ...(remembered === undefined ? {} : { viewState: remembered }),
         sidebar: { sidebarOpen, sidebarWidth, sidebarView },
         onSidebarChange: readerLayout.update,
+        shortcuts: { platform, onShortcut: toggleReading },
         onPageChange: setPage,
         onViewStateChange: (view) => {
           readerViews.remember(paperId, view);
@@ -387,8 +425,20 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
   };
 
   const togglePanel = () => {
+    if (narrow) {
+      setNarrowChoice((choice) => toggledNarrowChoice(choice, "panel"));
+      return;
+    }
     setPanelOpen(readerLayout.update({ panelOpen: !panelOpen }).panelOpen);
   };
+
+  function toggleReading() {
+    if (window.matchMedia(narrowReaderQuery).matches) {
+      setNarrowChoice((choice) => toggledNarrowChoice(choice, "nav"));
+      return;
+    }
+    setReadingMode(readerLayout.update({ readingMode: !readerLayout.current().readingMode }).readingMode);
+  }
 
   const list = inReadingOrder(annotations);
 
@@ -416,19 +466,6 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
             {pageLabel(page)}
           </span>
         )}
-        {pdf === null ? null : (
-          <Button
-            variant="quiet"
-            size="sm"
-            className="reader-panel-toggle"
-            data-testid="reader-panel-toggle"
-            aria-pressed={panelOpen}
-            aria-controls="reader-annotation-panel"
-            onClick={togglePanel}
-          >
-            {panelOpen ? "收起標註欄" : `顯示標註欄 · ${String(list.length)}`}
-          </Button>
-        )}
         {notice === null ? null : (
           <span className="reader-notice" data-testid="reader-notice" role="status">
             {notice}
@@ -438,6 +475,32 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
           <span className="reader-error" data-testid="reader-error" role="alert">
             {error}
           </span>
+        )}
+        {pdf === null ? null : (
+          <div className="reader-bar-frame" role="group" aria-label="版面">
+            <Button
+              variant={reading ? "primary" : "quiet"}
+              size="sm"
+              data-testid="reader-reading-mode"
+              aria-pressed={reading}
+              aria-keyshortcuts={platform === "darwin" ? "Meta+Shift+F" : "Control+Shift+F"}
+              title={`收起左邊的選單，讓論文佔滿視窗（${readingShortcut}）`}
+              onClick={toggleReading}
+            >
+              閱讀模式
+            </Button>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="reader-panel-toggle"
+              data-testid="reader-panel-toggle"
+              aria-pressed={frame.panelShown}
+              aria-controls="reader-annotation-panel"
+              onClick={togglePanel}
+            >
+              {frame.panelShown ? "收起標註欄" : `顯示標註欄 · ${String(list.length)}`}
+            </Button>
+          </div>
         )}
         {pdf === null ? null : (
           <ViewControls
@@ -456,7 +519,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
           <ReaderShelf papers={papersToReopen} onOpen={openStored} />
         </div>
       ) : (
-        <div className="reader-body">
+        <div className="reader-body" data-testid="reader-body" data-narrow={String(narrow)}>
           <iframe
             key={`${pdf.name}-${pdf.openedAt}`}
             data-testid="reader-frame"
@@ -464,7 +527,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened }: R
             src={zoteroReaderPage}
             onLoad={startReader}
           />
-          <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" hidden={!panelOpen}>
+          <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
             </div>

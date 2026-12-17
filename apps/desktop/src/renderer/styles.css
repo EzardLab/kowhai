@@ -368,6 +368,7 @@ input:focus-visible + .reader-pick {
 }
 
 .reader-bar-name {
+  min-width: 0;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -394,9 +395,17 @@ input:focus-visible + .reader-pick {
   white-space: nowrap;
 }
 
-.reader-panel-toggle {
+.reader-bar-frame {
+  display: flex;
   flex: none;
+  gap: var(--space-1);
   margin-left: auto;
+}
+
+.reader-panel-toggle {
+  min-width: 10em;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .reader-jump {
@@ -476,9 +485,18 @@ input:focus-visible + .reader-pick {
 }
 
 .reader-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.reader-body .panel[data-floats="true"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
 }
 
 .reader-body .panel {
@@ -694,5 +712,4 @@ input:focus-visible + .reader-pick {
   display: flex;
   flex: none;
   gap: var(--space-1);
-  margin-left: auto;
 }

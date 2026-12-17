@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { selectedZoteroText, zoteroMarks } from "./zotero-marks";
 
 const paperFile = (): string => join(test.info().project.testDir, "fixtures/eight-page-paper.pdf");
 const lineOnPageSix = "Quote this line from the sixth page.";
@@ -71,7 +72,7 @@ test("finds a highlight that lost its place by its words and keeps the new place
     await expect(moving).toHaveAttribute("data-page", "6");
     await expect(moving).toHaveAttribute("data-relocate", "no");
     await expect(moving.getByTestId("annotation-relocate")).toHaveCount(0);
-    await expect(viewerOf(opened.window).reader.locator("#annotations .annotation.selected")).toContainText(lineOnPageSix);
+    await expect.poll(() => selectedZoteroText(opened.window)).toContain(lineOnPageSix);
     await expect(viewerOf(opened.window).viewer.locator(".textLayer span", { hasText: lineOnPageSix }).first()).toBeInViewport();
     await opened.window.screenshot({ path: test.info().outputPath("relocate-moved.png") });
 
@@ -86,7 +87,7 @@ test("finds a highlight that lost its place by its words and keeps the new place
     await openPaper(reopened.window);
     const kept = reopened.window.getByTestId("annotation-event").filter({ hasText: lineOnPageSix });
     await expect(kept).toHaveAttribute("data-page", "6");
-    await expect(viewerOf(reopened.window).reader.locator("#annotations .annotation")).toHaveCount(2, { timeout: 30_000 });
+    await expect.poll(async () => (await zoteroMarks(reopened.window)).length, { timeout: 30_000 }).toBe(2);
     await expect(kept).toHaveAttribute("data-relocate", "no", { timeout: 30_000 });
     await reopened.app.close();
   } finally {

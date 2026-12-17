@@ -60,11 +60,17 @@ export async function readerLayoutFeature({ evidence }) {
     const width = await current.window.evaluate(() => globalThis.innerWidth);
     const opened = await open(current.window);
     const toolbarFits = sized && (await waitFor(async () => (await overflow(current.window)) === 0));
-    const sidebarShown = await reader(current.window).locator(".sidebar-content").isVisible();
+    const sidebarClosed = !(await reader(current.window).locator(".sidebar-content").isVisible());
     const crowded = await pdfWidth(current.window);
     shots.push(await evidence.screenshot(current.window, "reader-layout-default.png"));
     await current.window.getByTestId("reader-panel-toggle").click();
     const panelHidden = await waitFor(async () => !(await current.window.getByTestId("reader-panel").isVisible()));
+    await reader(current.window).getByTitle("Toggle Sidebar").click();
+    const sidebarOpened = await waitFor(() => reader(current.window).locator(".sidebar-content").isVisible());
+    const thumbnailsFirst = (await reader(current.window).locator("#viewThumbnail").getAttribute("aria-selected")) === "true";
+    const noSecondList = !(await reader(current.window).locator("#viewAnnotations").isVisible());
+    const withSidebar = await pdfWidth(current.window);
+    shots.push(await evidence.screenshot(current.window, "reader-layout-thumbnails.png"));
     await reader(current.window).getByTitle("Toggle Sidebar").click();
     const sidebarHidden = await waitFor(async () => !(await reader(current.window).locator(".sidebar-content").isVisible()));
     const roomy = await pdfWidth(current.window);
@@ -86,8 +92,9 @@ export async function readerLayoutFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "a fresh profile opens the paper with the reader sidebar and the annotation panel, and the reader toolbar fits in a 1200px window", pass: opened && sidebarShown && toolbarFits, actual: { width, sidebarShown, toolbarFits } },
-        { name: "收起標註欄 and the reader's sidebar toggle hide both and the page gets wider", pass: panelHidden && sidebarHidden && roomy > crowded + 300, actual: { crowded, roomy } },
+        { name: "a fresh profile opens the paper with the annotation panel and zotero/reader's sidebar closed, and the reader toolbar fits in a 1200px window", pass: opened && sidebarClosed && toolbarFits, actual: { width, sidebarClosed, toolbarFits } },
+        { name: "zotero/reader's sidebar opens on thumbnails and has no second annotation list (the 標註 panel is the only one)", pass: sidebarOpened && thumbnailsFirst && noSecondList, actual: { sidebarOpened, thumbnailsFirst, noSecondList } },
+        { name: "收起標註欄 hides the panel and the page gets wider; closing the sidebar again gives the room back", pass: panelHidden && sidebarHidden && roomy > crowded + 200 && roomy > withSidebar + 150, actual: { crowded, withSidebar, roomy } },
         { name: "the layout is kept on this computer", pass: saved },
         { name: "after a restart both stay hidden and the page is as wide as before", pass: reopened && stillHidden && sameRoom },
         { name: "顯示標註欄 brings the panel back", pass: panelBack },

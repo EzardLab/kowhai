@@ -45,7 +45,7 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
 
   await sizeWindow(app, window);
   let reader = await openPaper(window);
-  await expect(reader.locator(".sidebar-content")).toBeVisible();
+  await expect(reader.locator(".sidebar-content")).toBeHidden();
   await expect(window.getByTestId("reader-panel")).toBeVisible();
   await expect.poll(() => readerOverflow(window)).toBe(0);
   const withPanel = await frameWidth(window);
@@ -55,6 +55,10 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
   await expect(window.getByTestId("reader-panel-toggle")).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => frameWidth(window)).toBeGreaterThan(withPanel + 200);
 
+  await reader.getByTitle("Toggle Sidebar").click();
+  await expect(reader.locator(".sidebar-content")).toBeVisible();
+  await expect(reader.locator("#viewThumbnail")).toHaveAttribute("aria-selected", "true");
+  await expect(reader.locator("#viewAnnotations")).toBeHidden();
   await reader.getByTitle("Show Outline").click();
   await expect(reader.getByTitle("Show Outline")).toHaveAttribute("aria-selected", "true");
   const withSidebar = await pdfWidth(window);
@@ -62,9 +66,7 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
   await expect(reader.locator(".sidebar-content")).toBeHidden();
   await expect.poll(() => pdfWidth(window)).toBeGreaterThan(withSidebar + 150);
   const roomiest = await pdfWidth(window);
-  await expect
-    .poll(() => window.evaluate(() => globalThis.localStorage.getItem("kowhai.reader.layout") ?? ""))
-    .toContain('"sidebarOpen":false');
+  await expect.poll(() => window.evaluate(() => globalThis.localStorage.getItem("kowhai.reader.layout") ?? "")).toContain('"sidebarOpen":false');
 
   await app.close();
   app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
