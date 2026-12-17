@@ -76,6 +76,17 @@ function annotationEntry(annotation: Annotation): Record<string, unknown> {
   });
 }
 
+function memberFolderName(name: string): string | undefined {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return slug === "" ? undefined : slug;
+}
+
 function readme(papers: readonly Paper[], manifest: Manifest): string {
   const rows = manifest.papers.map((entry, index) => {
     const title = (papers[index]?.csl.title ?? "").replace(/\s+/g, " ").replace(/\|/g, "\\|");
@@ -100,7 +111,7 @@ export function exportLibrary(library: Library, options: ExportOptions): Exporte
   const keys = citationKeys(papers);
   const paperFolders = new Set<string>();
   const memberFolders = new Set<string>();
-  const memberFolder = new Map(members.map((member) => [member.id, folderFor(member.id, memberFolders)]));
+  const memberFolder = new Map(members.map((member) => [member.id, folderFor(memberFolderName(member.name) ?? member.id, memberFolders)]));
   const verified = new Map<string, Claim<"verified">[]>();
   for (const claim of listClaims(library)) {
     if (claim.state === "verified") {
@@ -119,7 +130,7 @@ export function exportLibrary(library: Library, options: ExportOptions): Exporte
 
   for (const paper of papers) {
     const citationKey = keys.get(paper.id) ?? paper.id;
-    const folder = folderFor(paper.id, paperFolders);
+    const folder = folderFor(citationKey, paperFolders);
     manifest.papers.push({ id: paper.id, folder, citationKey });
     const base = `${papersFolder}/${folder}`;
     files.set(

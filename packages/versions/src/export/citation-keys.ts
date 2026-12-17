@@ -22,7 +22,7 @@ function baseKey(paper: Paper): string {
   const name = ascii(author?.family ?? author?.literal ?? author?.given ?? "").replace(/ /g, "");
   const year = cslYear(paper.csl) ?? "";
   const word = firstWord(paper.csl.title);
-  const key = `${name === "" ? "paper" : name}${year}${word}`;
+  const key = name !== "" ? `${name}${year}${word}` : word !== "" ? `${word}${year}` : `paper${year}`;
   return key.slice(0, 60);
 }
 
