@@ -1,4 +1,45 @@
-import type { SyncOverview, SyncStatus } from "../../shared/bridge";
+import type { PaperSyncSummary, SyncOverview, SyncProblemKind, SyncStatus } from "../../shared/bridge";
+
+const problemText: Readonly<Record<Exclude<SyncProblemKind, "other">, string>> = {
+  offline: "連不上 Google Drive，請檢查網路",
+  "sign-in": "Google 登入已失效，請重新登入",
+  "drive-full": "Google Drive 空間已滿，請先清出空間",
+  "rate-limited": "Google Drive 暫時限制同步次數",
+  server: "Google Drive 暫時出錯",
+};
+
+function failedText(status: SyncStatus): string {
+  const problem = status.problem ?? "other";
+  if (problem === "other") {
+    return `同步失敗：${status.message}`;
+  }
+  return problem === "sign-in" ? problemText[problem] : `${problemText[problem]}，稍後會自動再試`;
+}
+
+function paperLines(papers: PaperSyncSummary | null): string[] {
+  if (papers === null) {
+    return [];
+  }
+  const lines: string[] = [];
+  if (papers.downloaded > 0) {
+    lines.push(`收到 ${String(papers.downloaded)} 個 PDF`);
+  }
+  if (papers.uploaded > 0) {
+    lines.push(`上傳 ${String(papers.uploaded)} 個 PDF`);
+  }
+  if (papers.problem !== null) {
+    const which = papers.failed > 0 ? ` ${String(papers.failed)} 個` : "";
+    const reason = papers.problem === "other" ? "" : `：${problemText[papers.problem]}`;
+    lines.push(`有${which} PDF 沒有同步${reason}，稍後會再試`);
+  }
+  if (papers.notUploadedYet > 0) {
+    lines.push(`${String(papers.notUploadedYet)} 篇論文的 PDF 還沒傳到雲端，要等有這個檔案的電腦開著 Kowhai 同步`);
+  }
+  if (papers.damaged > 0) {
+    lines.push(`${String(papers.damaged)} 個 PDF 檔案內容不對，沒有同步`);
+  }
+  return lines;
+}
 
 export function describeSync(status: SyncStatus | null): string {
   if (status === null) {
@@ -13,9 +54,9 @@ export function describeSync(status: SyncStatus | null): string {
     case "syncing":
       return "同步中";
     case "ok":
-      return status.message;
+      return ["已同步", ...paperLines(status.papers)].join("，");
     case "failed":
-      return `同步失敗：${status.message}`;
+      return failedText(status);
   }
 }
 
@@ -32,9 +73,9 @@ export function shortSync(status: SyncStatus | null): string {
     case "syncing":
       return "同步中";
     case "ok":
-      return "已同步";
+      return status.papers?.problem == null ? "已同步" : "PDF 未同步完";
     case "failed":
-      return "同步失敗";
+      return status.problem === "offline" ? "離線" : status.problem === "sign-in" ? "需要重新登入" : "同步失敗";
   }
 }
 

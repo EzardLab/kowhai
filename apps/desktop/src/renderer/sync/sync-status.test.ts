@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { SyncOverview, SyncStatus } from "../../shared/bridge";
+import type { PaperSyncSummary, SyncOverview, SyncStatus } from "../../shared/bridge";
 import { describeSchedule, describeSync, shortSync } from "./sync-status";
 
-const status = (overrides: Partial<SyncStatus>): SyncStatus => ({ mode: "folder", state: "ok", message: "Synced.", deviceId: "device", ...overrides });
+const status = (overrides: Partial<SyncStatus>): SyncStatus => ({
+  mode: "folder",
+  state: "ok",
+  message: "Synced.",
+  deviceId: "device",
+  problem: null,
+  papers: null,
+  ...overrides,
+});
+
+const papers = (overrides: Partial<PaperSyncSummary>): PaperSyncSummary => ({
+  uploaded: 0,
+  downloaded: 0,
+  notUploadedYet: 0,
+  damaged: 0,
+  failed: 0,
+  problem: null,
+  ...overrides,
+});
 
 describe("describeSync", () => {
   it("reads each state in Traditional Chinese and keeps main's own message", () => {
@@ -11,8 +29,28 @@ describe("describeSync", () => {
     expect(describeSync(status({ mode: "drive", state: "never" }))).toBe("已登入 Google Drive，還沒同步過");
     expect(describeSync(status({ state: "never" }))).toBe("還沒同步過");
     expect(describeSync(status({ state: "syncing" }))).toBe("同步中");
-    expect(describeSync(status({ state: "ok", message: "Synced. 2 changes" }))).toBe("Synced. 2 changes");
-    expect(describeSync(status({ state: "failed", message: "offline" }))).toBe("同步失敗：offline");
+    expect(describeSync(status({ state: "ok", message: "Synced. Read 2 device file(s)" }))).toBe("已同步");
+    expect(describeSync(status({ state: "failed", message: "EACCES", problem: "other" }))).toBe("同步失敗：EACCES");
+  });
+
+  it("says why a sync failed in plain words", () => {
+    const failed = (problem: SyncStatus["problem"]) => describeSync(status({ mode: "drive", state: "failed", message: "detail", problem }));
+    expect(failed("offline")).toBe("連不上 Google Drive，請檢查網路，稍後會自動再試");
+    expect(failed("sign-in")).toBe("Google 登入已失效，請重新登入");
+    expect(failed("drive-full")).toBe("Google Drive 空間已滿，請先清出空間，稍後會自動再試");
+    expect(failed("rate-limited")).toBe("Google Drive 暫時限制同步次數，稍後會自動再試");
+    expect(failed("server")).toBe("Google Drive 暫時出錯，稍後會自動再試");
+  });
+
+  it("tells what happened to the PDFs, and that the library synced even when some PDFs did not", () => {
+    expect(describeSync(status({ papers: papers({ downloaded: 2, uploaded: 1 }) }))).toBe("已同步，收到 2 個 PDF，上傳 1 個 PDF");
+    expect(describeSync(status({ papers: papers({ uploaded: 1, failed: 2, problem: "drive-full" }) }))).toBe(
+      "已同步，上傳 1 個 PDF，有 2 個 PDF 沒有同步：Google Drive 空間已滿，請先清出空間，稍後會再試",
+    );
+    expect(describeSync(status({ papers: papers({ problem: "offline" }) }))).toBe("已同步，有 PDF 沒有同步：連不上 Google Drive，請檢查網路，稍後會再試");
+    expect(describeSync(status({ papers: papers({ notUploadedYet: 3, damaged: 1 }) }))).toBe(
+      "已同步，3 篇論文的 PDF 還沒傳到雲端，要等有這個檔案的電腦開著 Kowhai 同步，1 個 PDF 檔案內容不對，沒有同步",
+    );
   });
 });
 
@@ -24,6 +62,10 @@ describe("shortSync", () => {
     expect(shortSync(status({ state: "syncing" }))).toBe("同步中");
     expect(shortSync(status({ state: "ok" }))).toBe("已同步");
     expect(shortSync(status({ state: "failed" }))).toBe("同步失敗");
+    expect(shortSync(status({ state: "failed", problem: "offline" }))).toBe("離線");
+    expect(shortSync(status({ state: "failed", problem: "sign-in" }))).toBe("需要重新登入");
+    expect(shortSync(status({ papers: papers({ failed: 1, problem: "server" }) }))).toBe("PDF 未同步完");
+    expect(shortSync(status({ papers: papers({ downloaded: 1 }) }))).toBe("已同步");
   });
 });
 

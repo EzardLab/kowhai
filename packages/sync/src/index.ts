@@ -26,3 +26,5 @@ export type { RemotePaperFile, RemotePaperFiles } from "./paper-files";
 export { LocalPaperFiles } from "./local-paper-files";
 export { PaperFileSync, paperFileHashes } from "./paper-file-sync";
 export type { DamagedPaperFile, PaperFileSyncFailure, PaperFileSyncOptions, PaperFileSyncReport, PaperFileSyncResult } from "./paper-file-sync";
+export { syncProblemOf } from "./sync-problem";
+export type { FailureFacts, SyncProblem } from "./sync-problem";

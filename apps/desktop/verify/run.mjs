@@ -336,7 +336,7 @@ const features = {
           { name: "A's offline edit survives a restart", pass: aKept === "A: shared note", actual: aKept },
           { name: "B ends with both offline edits", pass: bMerged === "A: shared note :B", actual: bMerged },
           { name: "A ends with both offline edits", pass: aMerged === "A: shared note :B", actual: aMerged },
-          { name: "the status line says it synced", pass: statusText?.startsWith("Synced.") === true, actual: statusText },
+          { name: "the status line says it synced", pass: statusText?.startsWith("已同步") === true, actual: statusText },
           { name: "B gets A's next edit without pressing sync", pass: bAuto },
           { name: "the screen says when it last synced", pass: scheduleText?.includes("上次同步") === true, actual: scheduleText },
           { name: "automatic sync can be turned off", pass: autoOff },
