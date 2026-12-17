@@ -234,19 +234,16 @@ const features = {
     try {
       current = await launchReader(userDataDir);
       const card = (type) => current.window.locator(`[data-testid="annotation-event"][data-type="${type}"]`);
-      const page = await readerFrames(current.window).viewer.locator('.page[data-page-number="1"]').boundingBox();
-      if (page === null) {
-        throw new Error("The first page has no position on screen");
-      }
-      const at = (fx, fy) => ({ x: page.x + page.width * fx, y: page.y + page.height * fy });
+      await readerFrames(current.window).viewer.locator(".textLayer span").first().waitFor({ timeout: 30_000 });
+      const page = await pointerOnFirstPage(current.window);
       await pickReaderTool(current.window, "ink");
-      await dragOnPage(current.window, at(0.2, 0.75), at(0.5, 0.85));
+      await page.drag([0.2, 0.3], [0.5, 0.45]);
       const inkCard = await waitFor(async () => (await card("ink").count()) === 1);
       await pickReaderTool(current.window, "area");
-      await dragOnPage(current.window, at(0.55, 0.7), at(0.85, 0.9));
+      await page.drag([0.55, 0.3], [0.85, 0.55]);
       const imageCard = await waitFor(async () => (await card("image").count()) === 1);
       await pickReaderTool(current.window, "text");
-      await current.window.mouse.click(at(0.3, 0.95).x, at(0.3, 0.95).y);
+      await page.click([0.3, 0.75]);
       const textCard = await waitFor(async () => (await card("text").count()) === 1);
       const words = card("text").getByTestId("annotation-comment");
       await words.fill(boxed);
@@ -638,12 +635,25 @@ async function pickReaderTool(window, name) {
   }
 }
 
-async function dragOnPage(window, from, to) {
-  await window.mouse.move(from.x, from.y);
-  await window.mouse.down();
-  await window.mouse.move((from.x + to.x) / 2, to.y, { steps: 8 });
-  await window.mouse.move(to.x, to.y, { steps: 8 });
-  await window.mouse.up();
+async function pointerOnFirstPage(window) {
+  const page = readerFrames(window).viewer.locator('.page[data-page-number="1"]');
+  const box = await page.boundingBox();
+  if (box === null) {
+    throw new Error("The first page has no position on screen");
+  }
+  const position = ([fx, fy]) => ({ x: box.width * fx, y: box.height * fy });
+  return {
+    async drag(from, to) {
+      await page.hover({ position: position(from), force: true });
+      await window.mouse.down();
+      for (let step = 1; step <= 10; step += 1) {
+        const t = step / 10;
+        await page.hover({ position: position([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]), force: true });
+      }
+      await window.mouse.up();
+    },
+    click: (spot) => page.click({ position: position(spot), force: true }),
+  };
 }
 
 async function launchProfile(userDataDir, syncFolder) {

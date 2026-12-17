@@ -16,7 +16,7 @@ Open 閱讀器, pick a PDF. Pick the pen and draw a line, pick the area tool and
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature annotate-shapes`. The driver uses its own temporary user data folder and starts the app twice. In the first run it opens `apps/desktop/e2e/fixtures/sample-paper.pdf`, drags with the ink tool near the bottom of page 1, drags with the area tool beside it, clicks with the text tool, fills the text card's `annotation-comment` with "Check the second figure" and blurs it. In the second run it opens the same PDF and reads the cards and the reader's own sidebar.
+`pnpm verify --feature annotate-shapes`. The driver uses its own temporary user data folder and starts the app twice. In the first run it opens `apps/desktop/e2e/fixtures/sample-paper.pdf`, drags with the ink tool and then the area tool across page 1, clicks lower down with the text tool, fills the text card's `annotation-comment` with "Check the second figure" and blurs it. In the second run it opens the same PDF and reads the cards and the reader's own sidebar.
 
 End state that proves it: nine passing checks; `annotate-shapes-made.png` shows three cards (圖片區域, 手繪, 文字框 with its words); `annotate-shapes-reopened.png`, after the restart, shows the same three cards and three items in the reader's sidebar.
 
@@ -24,3 +24,4 @@ End state that proves it: nine passing checks; `annotate-shapes-made.png` shows 
 
 - Clicking an active tool turns it off, so check for the `active` class before clicking.
 - The pen needs a drag with several mouse moves; a single jump draws nothing.
+- Point at the page through its locator (`hover`/`click` with a `position`), not through `page.mouse` and a bounding box. On a small screen (1024×768, as on Windows CI) the reader's frames scroll sideways and a bounding box no longer matches where the page is drawn.
