@@ -1,0 +1,96 @@
+name: Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/package.yml
+      - apps/desktop/electron-builder.yml
+      - apps/desktop/electron.vite.config.ts
+      - apps/desktop/scripts/**
+      - apps/desktop/build/**
+      - apps/desktop/package.json
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Google OAuth secrets
+        shell: bash
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: node tools/check-google-oauth-env.mjs
+
+      - name: Build unsigned installers
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: pnpm package
+
+      - name: Allow the Electron sandbox on Ubuntu
+        if: ${{ runner.os == 'Linux' }}
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Launch the packaged app (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          KOWHAI_EXPECT_GOOGLE_SIGN_IN: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID != '' && '1' || '0' }}
+        run: xvfb-run -a pnpm --filter @kowhai/desktop run smoke:packaged
+
+      - name: Launch the packaged app
+        if: ${{ runner.os != 'Linux' }}
+        env:
+          KOWHAI_EXPECT_GOOGLE_SIGN_IN: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID != '' && '1' || '0' }}
+        run: pnpm --filter @kowhai/desktop run smoke:packaged
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: kowhai-installer-${{ runner.os }}
+          path: |
+            apps/desktop/dist/installers/*.dmg
+            apps/desktop/dist/installers/*.exe
+            apps/desktop/dist/installers/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload launch screenshot
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-smoke-${{ runner.os }}
+          path: apps/desktop/dist/smoke/
+          if-no-files-found: ignore

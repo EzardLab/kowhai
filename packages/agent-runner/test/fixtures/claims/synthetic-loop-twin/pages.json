@@ -1,0 +1,8 @@
+{
+  "title": "A Reduced-Order Digital Twin of a Research Reactor Coolant Loop",
+  "pages": [
+    "A Reduced-Order Digital Twin of a Research Reactor Coolant Loop\n\nThis is a synthetic paper written for Kowhai's tests. It is not a real study.\n\nAbstract. We build a reduced-order model of the primary coolant loop of a small research reactor and couple it to live loop sensors. The model runs faster than real time on a laptop. Over 1,200 hours of recorded loop data it predicts the outlet temperature within 0.4 K, while the full CFD model needs three days per transient.\n\n1. Introduction\nDigital twins of nuclear plants are mostly offline simulators today. Few of them read plant data while the plant runs.",
+    "2. Method\nWe ran 64 CFD cases of the loop and kept the first 12 modes of a proper orthogonal decomposition, which hold 99.2% of the temperature variance. The reduced model is updated every 10 s with a Kalman ﬁlter that reads eight thermo-\ncouples.\n\n3. Results\nThe twin reproduced the outlet tempera-\nture within 0.4 K over 1,200 hours of loop data. A full transient takes 1.8 s on one laptop core, about 40 times faster than real time.",
+    "4. Discussion\nThe twin failed when a pump tripped: the temperature error rose to 3.1 K for about two minutes, because no pump-trip case was among the training runs. We therefore see the twin as an operator aid, not a safety system.\n\n5. Conclusion\nA reduced-order twin can follow a coolant loop within 0.4 K at a cost a single laptop can carry, but it needs training cases for every event it should follow."
+  ]
+}

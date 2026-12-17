@@ -1,43 +1,12 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseJson } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runClaude, type ClaudeEvent, type RunClaudeOptions } from "./run-claude";
+import { fakeClaudeScript, fakeEnv, isWindows, tempDir } from "./testing/fake-claude";
 
-const fixture = fileURLToPath(new URL("../test/fake-claude.mjs", import.meta.url));
-const isWindows = process.platform === "win32";
-
-function tempDir(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), `kowhai-${prefix}-`));
-}
-
-function installFakeClaude(): string {
-  const bin = tempDir("bin");
-  if (isWindows) {
-    writeFileSync(join(bin, "claude.cmd"), `@"${process.execPath}" "${fixture}" %*\r\n`);
-  } else {
-    const shim = join(bin, "claude");
-    writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
-    chmodSync(shim, 0o755);
-  }
-  return bin;
-}
-
-const fakeBin = installFakeClaude();
-
-function fakeEnv(mode: string, extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const pathKey = isWindows ? "Path" : "PATH";
-  const base: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.toUpperCase() !== "PATH") {
-      base[key] = value;
-    }
-  }
-  return { ...base, [pathKey]: `${fakeBin}${isWindows ? ";" : ":"}${process.env["PATH"] ?? process.env["Path"] ?? ""}`, FAKE_CLAUDE_MODE: mode, ...extra };
-}
+const fixture = fakeClaudeScript;
 
 function run(mode: string, overrides: Partial<RunClaudeOptions> = {}, extraEnv: Record<string, string> = {}) {
   return runClaude({
