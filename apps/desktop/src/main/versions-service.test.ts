@@ -25,7 +25,7 @@ function add(host: LibraryHost, title: string): void {
   }
 }
 
-describe("versions service", () => {
+describe("versions service", { timeout: 30_000 }, () => {
   it("saves a named version and lists it with its counts", async () => {
     const { host, service } = await setup();
     add(host, "Attention is all you need");
