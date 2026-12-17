@@ -11,7 +11,7 @@ These builds are **not code-signed**, so your computer will warn you the first t
 
 **Opening an unsigned build**
 
-- macOS: open the dmg, drag Kowhai to Applications, then right-click Kowhai and choose Open. If macOS still refuses, run `xattr -cr /Applications/Kowhai.app` in Terminal.
+- macOS: open the dmg and drag Kowhai to Applications. The first time you open it, macOS blocks it: open System Settings, Privacy & Security, scroll down and click Open Anyway next to Kowhai, then confirm. If macOS says the app is damaged, run `xattr -cr /Applications/Kowhai.app` in Terminal.
 - Windows: when SmartScreen appears, choose More info, then Run anyway.
 - Linux: run `chmod +x kowhai-*.AppImage` and open it. Some distributions need `libfuse2` first.
 
