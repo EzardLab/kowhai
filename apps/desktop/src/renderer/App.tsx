@@ -172,7 +172,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" onOpened={setPdfName} />
+          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} />
         </main>
       </div>
     </div>
