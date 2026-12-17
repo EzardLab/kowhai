@@ -12,6 +12,8 @@ import { listPapersCall } from "./library-papers";
 import { LibraryHost } from "./library-host";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
+import { LibraryMirror } from "./library-mirror";
+import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 
 function loadAppIcon(): Electron.NativeImage {
@@ -129,6 +131,7 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     }
     host.setNote(note);
   });
+  serveLibraryDoc(host);
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveReview(ipcMain, host);
@@ -151,6 +154,18 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
       .finally(() => {
         app.quit();
       });
+  });
+}
+
+function serveLibraryDoc(host: LibraryHost): void {
+  if (process.env[sampleLibraryEnv] === "1") {
+    addSampleLibrary(host.library, host.owner());
+  }
+  const mirror = new LibraryMirror(host.library.doc);
+  ipcMain.handle(ipcChannels.libraryDocState, () => mirror.state());
+  ipcMain.handle(ipcChannels.libraryDocApplyNoteEdit, (_event, update: unknown) => mirror.applyNoteEdit(update));
+  mirror.onUpdate((update) => {
+    sendToWindows(ipcChannels.libraryDocUpdate, update);
   });
 }
 

@@ -124,6 +124,30 @@ const bridge: KowhaiBridge = {
       };
     },
   },
+  libraryDoc: {
+    state: async (): Promise<Uint8Array> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryDocState);
+      if (!(value instanceof Uint8Array)) {
+        throw new Error("Main returned an unexpected library state");
+      }
+      return value;
+    },
+    applyNoteEdit: async (update: Uint8Array): Promise<boolean> => {
+      const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryDocApplyNoteEdit, update);
+      return value === true;
+    },
+    onUpdate: (listener: (update: Uint8Array) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, update: unknown): void => {
+        if (update instanceof Uint8Array) {
+          listener(update);
+        }
+      };
+      ipcRenderer.on(ipcChannels.libraryDocUpdate, handler);
+      return () => {
+        ipcRenderer.off(ipcChannels.libraryDocUpdate, handler);
+      };
+    },
+  },
   google: {
     status: () => invokeGoogle(ipcChannels.googleStatus),
     signIn: () => invokeGoogle(ipcChannels.googleSignIn),

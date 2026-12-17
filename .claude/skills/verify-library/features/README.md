@@ -8,6 +8,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | App shell and navigation | `app-shell` | [app-shell.md](app-shell.md) |
 | Read a PDF and highlight it | `read-pdf` | [read-pdf.md](read-pdf.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
+| Notes on a paper | `notes` | [notes.md](notes.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |
