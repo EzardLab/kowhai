@@ -2,19 +2,7 @@ name: Package
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
-    paths:
-      - .github/workflows/package.yml
-      - apps/desktop/electron-builder.yml
-      - apps/desktop/electron.vite.config.ts
-      - apps/desktop/scripts/**
-      - apps/desktop/build/**
-      - apps/desktop/package.json
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
   workflow_dispatch:
 
 permissions:
