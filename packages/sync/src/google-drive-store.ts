@@ -8,8 +8,12 @@ import {
   parseDriveFileMetadata,
   parseDriveFolder,
   parseDriveFolderList,
+  parseDrivePaperFile,
+  parseDrivePaperFileList,
   type DriveFile,
+  type DrivePaperFile,
 } from "./boundaries/drive-responses";
+import { isSha256, paperFileName, type RemotePaperFile, type RemotePaperFiles } from "./paper-files";
 import { RemoteStoreError, type RemoteFile, type RemoteStore } from "./remote-store";
 
 export const driveFileScope = "https://www.googleapis.com/auth/drive.file";
@@ -18,6 +22,9 @@ export const defaultDriveApiBase = "https://www.googleapis.com";
 const folderMimeType = "application/vnd.google-apps.folder";
 const fileFields = "id,name,version";
 const libraryProperty = "kowhaiLibrary";
+const paperFileProperty = "kowhaiPaperFile";
+const sha256Property = "kowhaiSha256";
+const paperFileFields = "id,name,version,appProperties";
 
 export type AccessTokenProvider = (options: { readonly forceRefresh: boolean }) => Promise<string>;
 
@@ -29,7 +36,7 @@ export interface GoogleDriveStoreOptions {
   readonly apiBase?: string;
 }
 
-export class GoogleDriveStore implements RemoteStore {
+export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
   readonly #folderName: string;
   readonly #libraryId: string;
   readonly #getAccessToken: AccessTokenProvider;
@@ -53,21 +60,79 @@ export class GoogleDriveStore implements RemoteStore {
 
   async list(): Promise<readonly RemoteFile[]> {
     const files: DriveFile[] = [];
+    await this.#eachPage(libraryProperty, fileFields, (text) => {
+      const page = checked(parseDriveFileList(text), "file list");
+      files.push(...page.files);
+      return page.nextPageToken;
+    });
+    return files;
+  }
+
+  async listPaperFiles(): Promise<readonly RemotePaperFile[]> {
+    const files: DrivePaperFile[] = [];
+    await this.#eachPage(paperFileProperty, paperFileFields, (text) => {
+      const page = checked(parseDrivePaperFileList(text), "paper file list");
+      files.push(...page.files);
+      return page.nextPageToken;
+    });
+    return files.flatMap((file) => {
+      const sha256 = file.appProperties?.[sha256Property];
+      return sha256 !== undefined && isSha256(sha256) ? [{ id: file.id, sha256, version: file.version }] : [];
+    });
+  }
+
+  readPaperFile(id: string): Promise<Uint8Array> {
+    return this.read(id);
+  }
+
+  async createPaperFile(sha256: string, content: Uint8Array): Promise<RemotePaperFile> {
+    const name = paperFileName(sha256);
+    const folderId = await this.#folder();
+    const start = new URL(`${this.#apiBase}/upload/drive/v3/files`);
+    start.searchParams.set("uploadType", "resumable");
+    start.searchParams.set("fields", paperFileFields);
+    const metadata = {
+      name,
+      mimeType: "application/pdf",
+      parents: [folderId],
+      appProperties: { [paperFileProperty]: this.#libraryId, [sha256Property]: sha256 },
+    };
+    const session = await this.#request(start, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": "application/pdf",
+        "X-Upload-Content-Length": String(content.length),
+      },
+      body: JSON.stringify(metadata),
+    });
+    const location = session.headers.get("Location");
+    const uploadUrl = location === null ? undefined : urlOrUndefined(location);
+    if (uploadUrl === undefined || uploadUrl.origin !== new URL(this.#apiBase).origin) {
+      throw new RemoteStoreError("Google Drive did not give an upload address on its own site", { retryable: true });
+    }
+    const text = await this.#text(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "application/pdf" },
+      body: content,
+    });
+    const file = checked(parseDrivePaperFile(text), "uploaded paper file");
+    return { id: file.id, sha256, version: file.version };
+  }
+
+  async #eachPage(property: string, fields: string, readPage: (text: string) => string | undefined): Promise<void> {
     let pageToken: string | undefined;
     do {
       const url = new URL(`${this.#apiBase}/drive/v3/files`);
-      url.searchParams.set("q", `appProperties has { key = '${libraryProperty}' and value = '${this.#libraryId}' } and trashed = false`);
-      url.searchParams.set("fields", `nextPageToken,files(${fileFields})`);
+      url.searchParams.set("q", `appProperties has { key = '${property}' and value = '${this.#libraryId}' } and trashed = false`);
+      url.searchParams.set("fields", `nextPageToken,files(${fields})`);
       url.searchParams.set("pageSize", "1000");
       url.searchParams.set("spaces", "drive");
       if (pageToken !== undefined) {
         url.searchParams.set("pageToken", pageToken);
       }
-      const page = checked(parseDriveFileList(await this.#text(url, { method: "GET" })), "file list");
-      files.push(...page.files);
-      pageToken = page.nextPageToken;
+      pageToken = readPage(await this.#text(url, { method: "GET" }));
     } while (pageToken !== undefined);
-    return files;
   }
 
   async get(id: string): Promise<RemoteFile | undefined> {
@@ -197,6 +262,14 @@ export class GoogleDriveStore implements RemoteStore {
       const message = error instanceof Error ? error.message : String(error);
       throw new RemoteStoreError(`Could not reach Google Drive: ${message}`, { retryable: true });
     }
+  }
+}
+
+function urlOrUndefined(text: string): URL | undefined {
+  try {
+    return new URL(text);
+  } catch {
+    return undefined;
   }
 }
 
