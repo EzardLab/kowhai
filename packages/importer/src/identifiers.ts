@@ -88,24 +88,40 @@ export function parseIdentifier(input: string): Identifier | undefined {
 const doiInText = /\b10\.\d{4,9}\/[^\s"<>]+/g;
 const arxivInText = /(?:arxiv:\s*|arxiv\.org\/(?:abs|pdf)\/)(\d{4}\.\d{4,5}(?:v\d+)?|[a-zA-Z-]+(?:\.[A-Za-z]{2})?\/\d{7}(?:v\d+)?)/gi;
 
-export function findIdentifiers(text: string): Identifier[] {
-  const found: Identifier[] = [];
+interface FoundAt {
+  readonly at: number;
+  readonly identifier: Identifier | undefined;
+}
+
+function identifiersAt(text: string): { readonly arxiv: FoundAt[]; readonly doi: FoundAt[] } {
+  return {
+    arxiv: [...text.matchAll(arxivInText)].map((match) => ({ at: match.index, identifier: parseIdentifier(`arXiv:${match[1] ?? ""}`) })),
+    doi: [...text.matchAll(doiInText)].map((match) => ({ at: match.index, identifier: parseIdentifier(match[0]) })),
+  };
+}
+
+function unique(found: readonly FoundAt[]): Identifier[] {
+  const result: Identifier[] = [];
   const seen = new Set<string>();
-  const add = (identifier: Identifier | undefined): void => {
+  for (const { identifier } of found) {
     if (identifier === undefined) {
-      return;
+      continue;
     }
     const key = identifier.kind === "doi" ? `doi:${identifier.doi}` : `arxiv:${identifier.arxivId}`;
     if (!seen.has(key)) {
       seen.add(key);
-      found.push(identifier);
+      result.push(identifier);
     }
-  };
-  for (const match of text.matchAll(arxivInText)) {
-    add(parseIdentifier(`arXiv:${match[1] ?? ""}`));
   }
-  for (const match of text.matchAll(doiInText)) {
-    add(parseIdentifier(match[0]));
-  }
-  return found;
+  return result;
+}
+
+export function findIdentifiers(text: string): Identifier[] {
+  const { arxiv, doi } = identifiersAt(text);
+  return unique([...arxiv, ...doi]);
+}
+
+export function findIdentifiersInOrder(text: string): Identifier[] {
+  const { arxiv, doi } = identifiersAt(text);
+  return unique([...arxiv, ...doi].sort((left, right) => left.at - right.at));
 }
