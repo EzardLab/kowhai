@@ -1,6 +1,6 @@
 import type { Paper } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
-import { bibtexEntry, bibtexType, escapeBibtex, toBibtex } from "./bibtex";
+import { bibtexEntry, bibtexType, escapeBibtex, protectCase, toBibtex } from "./bibtex";
 import { citationKeys } from "./citation-keys";
 
 function paper(id: string, csl: Paper["csl"], extra: Partial<Paper> = {}): Paper {
@@ -66,5 +66,32 @@ describe("BibTeX", () => {
     const keys = citationKeys(papers);
     expect([...keys.values()]).toEqual(["muller2020reactora", "muller2020reactorb", "paper"]);
     expect(toBibtex(papers, keys).match(/^@/gm)).toHaveLength(3);
+  });
+
+  it("writes a master's thesis as mastersthesis with its school and place", () => {
+    const entry = bibtexEntry(
+      paper("p4", {
+        type: "thesis",
+        genre: "Master's thesis",
+        title: "A symbolic analysis of relay and switching circuits",
+        author: [{ family: "Shannon", given: "Claude E." }],
+        issued: { "date-parts": [[1940]] },
+        publisher: "Massachusetts Institute of Technology",
+        "publisher-place": "Cambridge, MA",
+      }),
+      "shannon1940symbolic",
+    );
+    expect(entry).toContain("@mastersthesis{shannon1940symbolic,");
+    expect(entry).toContain("school = {Massachusetts Institute of Technology}");
+    expect(entry).toContain("address = {Cambridge, MA}");
+    expect(bibtexEntry(paper("p5", { type: "thesis", genre: "博士論文", title: "x" }), "k")).toContain("@phdthesis{k,");
+  });
+
+  it("keeps the title's capitals when a BibTeX style changes case", () => {
+    expect(protectCase("Highly accurate protein structure prediction with AlphaFold")).toBe("Highly accurate protein structure prediction with {AlphaFold}");
+    expect(protectCase("BERT: Pre-training of Deep Transformers")).toBe("{BERT:} {Pre-training} of {Deep} {Transformers}");
+    expect(protectCase("Retrospective on optimization")).toBe("Retrospective on optimization");
+    expect(protectCase("統計學習方法")).toBe("統計學習方法");
+    expect(protectCase(escapeBibtex("Digital twins & \\LaTeX"))).toBe("Digital twins \\& {\\textbackslash{}LaTeX}");
   });
 });

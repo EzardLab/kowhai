@@ -65,7 +65,7 @@ test("saves a version, exports the library to a folder and restores the version"
   await expect(item.getByTestId("version-restore-confirm")).toHaveCount(0);
   await item.getByTestId("version-restore").click();
   await item.getByTestId("version-restore-confirm").click();
-  await expect(window.getByTestId("versions-message")).toContainText("移除 2");
+  await expect(window.getByTestId("versions-message")).toContainText("書庫現在有 1 篇論文");
   const backup = window.locator('[data-testid="version-item"][data-reason="before-restore"]');
   await expect(backup).toHaveCount(1);
   const backupPapers = await window.evaluate(async () => {

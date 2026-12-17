@@ -28,6 +28,8 @@ Folder names are the paper and member ids when those are safe file names (letter
 
 The same library always gives the same bytes, so a git commit of a new export shows only what changed.
 
+`library.bib` keeps the title's capitals by putting braces around words that have them (`{AlphaFold}`), so BibTeX styles that change case do not lower them. A thesis whose genre says master's (or 碩士) is `@mastersthesis`, other theses `@phdthesis`; the CSL place goes in `address`. `notes.md` follows CommonMark: bold, italic and strikethrough that start or end with punctuation, as often in Chinese, are written as `<strong>`, `<em>` and `<del>`, and a paragraph that starts with `#`, `-`, `>` or `1.` is escaped so it stays a paragraph.
+
 Citation keys are the first author's family name, the year and the first word of the title that is not a short word like "the", in ASCII (`shih2024digital`). Papers that would share a key get `a`, `b`, `c`. A paper with no author in Latin letters starts with `paper`.
 
 ## From the command line
