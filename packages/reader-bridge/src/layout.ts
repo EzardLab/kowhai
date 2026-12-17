@@ -1,7 +1,7 @@
 import { parseJson } from "@kowhai/core";
 import { z } from "zod";
 
-export const sidebarViews = ["annotations", "thumbnails", "outline"] as const;
+export const sidebarViews = ["thumbnails", "outline"] as const;
 export type SidebarView = (typeof sidebarViews)[number];
 
 export const sidebarWidthRange = { min: 160, max: 480 } as const;
@@ -14,20 +14,25 @@ export interface SidebarLayout {
 
 export interface ReaderLayout extends SidebarLayout {
   readonly panelOpen: boolean;
+  readonly readingMode: boolean;
 }
 
 export const defaultReaderLayout: ReaderLayout = {
-  sidebarOpen: true,
+  sidebarOpen: false,
   sidebarWidth: 240,
-  sidebarView: "annotations",
+  sidebarView: "thumbnails",
   panelOpen: true,
+  readingMode: false,
 };
+
+const zoteroAnnotationsView = "annotations";
 
 const savedLayoutSchema = z.object({
   sidebarOpen: z.boolean().optional().catch(undefined),
   sidebarWidth: z.number().optional().catch(undefined),
-  sidebarView: z.enum(sidebarViews).optional().catch(undefined),
+  sidebarView: z.enum([...sidebarViews, zoteroAnnotationsView]).optional().catch(undefined),
   panelOpen: z.boolean().optional().catch(undefined),
+  readingMode: z.boolean().optional().catch(undefined),
 });
 
 export function clampSidebarWidth(width: number): number {
@@ -43,11 +48,13 @@ export function parseReaderLayout(text: string | null): ReaderLayout {
     return defaultReaderLayout;
   }
   const saved = parsed.value;
+  const view = saved.sidebarView === undefined || saved.sidebarView === zoteroAnnotationsView ? undefined : saved.sidebarView;
   return {
-    sidebarOpen: saved.sidebarOpen ?? defaultReaderLayout.sidebarOpen,
+    sidebarOpen: view === undefined ? defaultReaderLayout.sidebarOpen : (saved.sidebarOpen ?? defaultReaderLayout.sidebarOpen),
     sidebarWidth: saved.sidebarWidth === undefined || !Number.isFinite(saved.sidebarWidth) ? defaultReaderLayout.sidebarWidth : clampSidebarWidth(saved.sidebarWidth),
-    sidebarView: saved.sidebarView ?? defaultReaderLayout.sidebarView,
+    sidebarView: view ?? defaultReaderLayout.sidebarView,
     panelOpen: saved.panelOpen ?? defaultReaderLayout.panelOpen,
+    readingMode: saved.readingMode ?? defaultReaderLayout.readingMode,
   };
 }
 

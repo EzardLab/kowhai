@@ -129,34 +129,23 @@ function framesIn(node: Node): readonly HTMLIFrameElement[] {
   return element.nodeName === "IFRAME" ? [element as HTMLIFrameElement, ...nested] : nested;
 }
 
-export function watchViewContextMenus(frame: HTMLIFrameElement, reader: object, onError: (error: unknown) => void): void {
+function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTMLIFrameElement, doc: Document) => void): void {
   const doc = frame.contentDocument;
   if (doc === null) {
     return;
   }
-  const controls = readerViewControls(reader);
   const hooked = new WeakSet<Document>();
   const listen = (inner: HTMLIFrameElement) => {
-    const attach = () => {
+    const hook = () => {
       const innerDoc = inner.contentDocument;
       if (innerDoc === null || hooked.has(innerDoc)) {
         return;
       }
       hooked.add(innerDoc);
-      innerDoc.addEventListener(
-        "contextmenu",
-        (event) => {
-          try {
-            openMenuFor(reader, inner, event, () => viewMenu(controls));
-          } catch (error) {
-            onError(error);
-          }
-        },
-        true,
-      );
+      attach(inner, innerDoc);
     };
-    attach();
-    inner.addEventListener("load", attach);
+    hook();
+    inner.addEventListener("load", hook);
   };
   doc.querySelectorAll("iframe").forEach(listen);
   new MutationObserver((records) => {
@@ -166,4 +155,32 @@ export function watchViewContextMenus(frame: HTMLIFrameElement, reader: object, 
       });
     }
   }).observe(doc.documentElement, { childList: true, subtree: true });
+}
+
+export function watchViewContextMenus(frame: HTMLIFrameElement, reader: object, onError: (error: unknown) => void): void {
+  const controls = readerViewControls(reader);
+  eachInnerDocument(frame, (inner, innerDoc) => {
+    innerDoc.addEventListener(
+      "contextmenu",
+      (event) => {
+        try {
+          openMenuFor(reader, inner, event, () => viewMenu(controls));
+        } catch (error) {
+          onError(error);
+        }
+      },
+      true,
+    );
+  });
+}
+
+export function watchReaderKeys(frame: HTMLIFrameElement, onKeyDown: (event: KeyboardEvent) => void): void {
+  frame.contentDocument?.addEventListener("keydown", onKeyDown, true);
+  eachInnerDocument(frame, (_inner, innerDoc) => {
+    innerDoc.addEventListener("keydown", onKeyDown, true);
+  });
+}
+
+export function setSidebarOpen(reader: object, open: boolean): void {
+  invoke(reader, "toggleSidebar", open);
 }

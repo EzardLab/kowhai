@@ -7,7 +7,7 @@ The reader screen (閱讀器 in the icon rail). Besides highlights, zotero/reade
 - Each one gets an `annotation-event` card whose `data-type` is `text`, `image` or `ink`. The card shows 文字框, 圖片區域 or 手繪.
 - A text box's words are its comment. Typing in the card's `annotation-comment` box (placeholder 文字框的文字…) and leaving it saves them, and the reader shows them inside the box.
 - Ink is stored as its strokes and pen width; erasing part of a stroke in the reader replaces the stored stroke.
-- An image area stores only its rectangle. The reader's sidebar shows it without a picture.
+- An image area stores only its rectangle. zotero/reader keeps it without a picture.
 - `annotation-unsupported` now appears only for an annotation whose position can't be read.
 
 ## How to get to it (user POV)
@@ -16,9 +16,9 @@ Open 閱讀器, pick a PDF. Pick the pen and draw a line, pick the area tool and
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature annotate-shapes`. The driver uses its own temporary user data folder and starts the app twice. In the first run it opens `apps/desktop/e2e/fixtures/sample-paper.pdf`, drags with the ink tool and then the area tool across page 1, clicks lower down with the text tool, fills the text card's `annotation-comment` with "Check the second figure" and blurs it. In the second run it opens the same PDF and reads the cards and the reader's own sidebar.
+`pnpm verify --feature annotate-shapes`. The driver uses its own temporary user data folder and starts the app twice. In the first run it opens `apps/desktop/e2e/fixtures/sample-paper.pdf`, drags with the ink tool and then the area tool across page 1, clicks lower down with the text tool, fills the text card's `annotation-comment` with "Check the second figure" and blurs it. In the second run it opens the same PDF and reads the cards and the annotations zotero/reader holds (`apps/desktop/verify/zotero-marks.mjs`; its sidebar has no annotations view).
 
-End state that proves it: nine passing checks; `annotate-shapes-made.png` shows three cards (圖片區域, 手繪, 文字框 with its words); `annotate-shapes-reopened.png`, after the restart, shows the same three cards and three items in the reader's sidebar.
+End state that proves it: nine passing checks; `annotate-shapes-made.png` shows three cards (圖片區域, 手繪, 文字框 with its words); `annotate-shapes-reopened.png`, after the restart, shows the same three cards and the three marks on the page.
 
 ## Gotchas
 

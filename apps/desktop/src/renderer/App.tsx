@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useDismiss } from "./hooks/use-dismiss";
@@ -52,6 +52,10 @@ export function App() {
   const realLibrary = useLibraryPapers();
   const narrow = useNarrowWindow();
   const [pdfName, setPdfName] = useState<string | null>(null);
+  const [readerReading, setReaderReading] = useState(false);
+  const onReadingChange = useCallback((reading: boolean) => {
+    setReaderReading(reading);
+  }, []);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
     setSampleLibrary(true);
@@ -161,7 +165,7 @@ export function App() {
         </div>
       </header>
       <div className="app-body">
-        <AppRail groups={rail} activeId={route.screen} states={railStates} hidden={false} onPress={pressRail} />
+        <AppRail groups={rail} activeId={route.screen} states={railStates} hidden={route.screen === "reader" && readerReading} onPress={pressRail} />
         {columnShown ? (
           <FolderColumn
             variant="column"
@@ -221,7 +225,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} />
+          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} onReadingChange={onReadingChange} />
         </main>
       </div>
     </div>

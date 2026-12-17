@@ -73,6 +73,7 @@ function fakeReader(pages: readonly PageLayout[]) {
       navigate: (location) => navigated.push(location),
       setSpreadMode: () => undefined,
       openViewOptions: () => undefined,
+      setSidebarOpen: () => undefined,
     };
   };
   return { open, shown, navigated, set, unset, opened };
@@ -192,6 +193,26 @@ describe("connectAnnotatedReader", () => {
     expect(reader.opened.request?.sidebar).toEqual({ sidebarOpen: true, sidebarWidth: 300, sidebarView: "outline" });
     reader.opened.request?.onSidebarChange?.({ sidebarOpen: false });
     expect(changes).toEqual([{ sidebarOpen: false }]);
+  });
+
+  it("hands the reader the app's shortcuts so they work while the PDF has focus", () => {
+    const reader = fakeReader(layouts);
+    const pressed: string[] = [];
+    connectAnnotatedReader(reader.open, {
+      pdf: new Uint8Array(),
+      authorName: "Ezard",
+      authorNameOf: () => "Ezard",
+      stored: [],
+      store: fakeStore().store,
+      shortcuts: { platform: "darwin", onShortcut: (shortcut) => pressed.push(shortcut) },
+      onChange: () => undefined,
+      onNeedsRelocation: () => undefined,
+      onUnsupported: () => undefined,
+      onError: () => undefined,
+    });
+    expect(reader.opened.request?.shortcuts?.platform).toBe("darwin");
+    reader.opened.request?.shortcuts?.onShortcut("reading-mode");
+    expect(pressed).toEqual(["reading-mode"]);
   });
 
   it("passes the reader's spread and scroll changes on to the screen", () => {

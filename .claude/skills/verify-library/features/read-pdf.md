@@ -1,6 +1,6 @@
 # Read a PDF and highlight it
 
-The reader screen (閱讀器 in the icon rail). The user picks a PDF with "開啟 PDF". It opens in zotero/reader (toolbar, annotation sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows as an annotation card in the "標註" panel on the right.
+The reader screen (閱讀器 in the icon rail). The user picks a PDF with "開啟 PDF". It opens in zotero/reader (toolbar, thumbnails and outline sidebar, pages). A highlight made with the reader's highlight tool comes back to Kowhai as data and shows as an annotation card in the "標註" panel on the right.
 
 ## Sub-features
 
@@ -18,7 +18,7 @@ Start Kowhai, click 閱讀器 in the icon rail (or "開啟 PDF" on the library s
 
 `pnpm verify --feature read-pdf`. The driver clicks `nav-reader`, sets `apps/desktop/e2e/fixtures/sample-paper.pdf` on `open-pdf`, waits for the line "People and agents read this sentence together." in the PDF text layer (two nested frames: `reader-frame`, then the reader's `viewer.html` frame), clicks `.toolbar-button.highlight` inside the reader, drags across that line with the mouse, and waits for `annotation-event`.
 
-End state that proves it: seven passing checks (the event check reads `data-type="highlight"`, `data-page="1"` and the quote), `read-pdf-opened.png` shows the sample page in the reader, `read-pdf-highlighted.png` shows the yellow highlight, the reader's sidebar entry and the matching line on the right.
+End state that proves it: seven passing checks (the event check reads `data-type="highlight"`, `data-page="1"` and the quote), `read-pdf-opened.png` shows the sample page in the reader, `read-pdf-highlighted.png` shows the yellow highlight and the matching card on the right.
 
 ## Gotchas
 

@@ -2,12 +2,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { zoteroMarks } from "./zotero-marks";
+import { wideWindow } from "./wide-window";
 
 const sample = (): string => join(test.info().project.testDir, "fixtures/sample-paper.pdf");
 
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(sample());
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
@@ -91,7 +94,7 @@ test("keeps ink, text box and image annotations after the app restarts", async (
     const kept = reopened.window.getByTestId("annotation-event");
     await expect(kept).toHaveCount(3);
     await expect(reopened.window.locator('[data-testid="annotation-event"][data-type="text"]')).toContainText(boxed);
-    await expect(viewerOf(reopened.window).reader.locator("#annotations .annotation")).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(async () => (await zoteroMarks(reopened.window)).length, { timeout: 30_000 }).toBe(3);
     await expect(reopened.window.getByTestId("reader-error")).toHaveCount(0);
     await reopened.window.screenshot({ path: test.info().outputPath("annotate-shapes-reopened.png") });
 

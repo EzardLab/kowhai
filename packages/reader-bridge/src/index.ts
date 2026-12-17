@@ -42,7 +42,9 @@ export {
   type OpenAnnotatedReaderRequest,
   type OpenReaderRequest,
   type ReaderHandle,
+  type ReaderShortcuts,
 } from "./open-reader";
+export { readerShortcut, readingModeShortcutLabel, type ReaderShortcut, type ShortcutKey } from "./shortcuts";
 export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
 export { annotationsNeedingRelocation } from "./relocate";
 export type { ReaderLocation } from "./boundaries/reader-window";

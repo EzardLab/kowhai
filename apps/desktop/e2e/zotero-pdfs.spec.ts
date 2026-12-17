@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { paperTitle, writeZoteroExport } from "./zotero-export";
+import { wideWindow } from "./wide-window";
 
 function storedPdfs(folder: string): number {
   return readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && /^[0-9a-f]{64}\.pdf$/u.test(entry.name)).length;
@@ -22,6 +23,7 @@ test("a Zotero export with files brings 320 papers, their folders and their PDFs
 
   const app = await electron.launch({ args: [".", `--user-data-dir=${userData}`] });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-import").click();
   await window.getByTestId("import-file").setInputFiles(rdf);
   await expect(window.getByTestId("import-summary")).toHaveText("新增 320 篇，放進 30 個資料夾，帶進 317 個 PDF，3 筆無法讀取", { timeout: 60_000 });
