@@ -1,0 +1,71 @@
+name: Release tag
+
+on:
+  push:
+    branches: [main]
+    paths: [apps/desktop/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: tag and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether this commit is a release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          read_version() {
+            git show "$1:apps/desktop/package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version"
+          }
+          version="$(read_version "$GITHUB_SHA")"
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            before="$(read_version "$BEFORE_SHA")"
+            if [ "$before" = "$version" ]; then
+              echo "The app version is still $version, so this is not a release."
+              echo "make=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "$tag already exists; it is never moved."
+            echo "make=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "make=true" >> "$GITHUB_OUTPUT"
+
+      - name: Tag this commit
+        if: ${{ steps.release.outputs.make == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+
+      - name: Build the installers and the draft release
+        if: ${{ steps.release.outputs.make == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh workflow run package.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Tagged $GITHUB_SHA as $TAG and started Package for it."
