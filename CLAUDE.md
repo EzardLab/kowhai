@@ -66,8 +66,13 @@ Ezard reviews and merges every pull request that touches any of these:
 - new dependencies or licenses
 - `CLAUDE.md`
 
-An agent may merge any other pull request itself once CI passes on macOS, Windows and Linux and the pull request carries verify output, then posts a one-line summary. Never enable auto-merge or force-push a shared branch.
+An agent may merge any other pull request itself once CI passes (the whole check runs on Linux; macOS and Windows run it only for a release tag, a manual run or a version change in the merge queue, decisions 0019 and 0020) and the pull request carries verify output, then posts a one-line summary. Never force-push a shared branch, and turn on auto-merge only to put a pull request in the merge queue.
 
-Before you ask Ezard to review a pull request, and before you merge one, merge the latest `main` into its branch (merge, never rebase or force-push) and wait for CI to pass on macOS, Windows and Linux on that new commit. The `Update open PRs` workflow does this for every open, non-draft pull request whenever `main` moves. It skips a branch that conflicts with `main` and leaves a comment on the pull request: resolving that conflict is the job of whoever owns the branch.
+How a pull request gets into `main` depends on whether the `branch protection` ruleset has a merge queue (`gh api repos/{owner}/{repo}/rules/branches/main` lists a `merge_queue` rule):
+
+- **With a merge queue:** you do not need to merge `main` into the branch first; CI on the branch's own commits is enough to ask for review. To merge, add the pull request to the queue (the merge box on GitHub, or turn on auto-merge for it with merge method `merge`). The queue runs CI on the pull request merged with the latest `main` and merges it only if all three checks pass. If that run fails, GitHub takes it out of the queue and `CI failure report` comments on the pull request. `Update open PRs` does nothing while the queue is on. A branch that conflicts with `main` is for its owner to fix: merge `main` into it (merge, never rebase).
+- **Without one:** before you ask Ezard to review a pull request, and before you merge one, merge the latest `main` into its branch (merge, never rebase or force-push) and wait for CI to pass on that new commit. The `Update open PRs` workflow does this for every open, non-draft pull request whenever `main` moves. It skips a branch that conflicts with `main` and leaves a comment on the pull request: resolving that conflict is the job of whoever owns the branch.
+
+Decision 0016 has why.
 
 Never put keys or tokens in the repo. They go in GitHub Actions secrets. Never weaken a check to get a green build.

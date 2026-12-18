@@ -4,19 +4,25 @@ import type {
   candidateFieldsSchema,
   claimFieldsSchema,
   cslItemSchema,
+  inkSchema,
   jobSchema,
   memberSchema,
+  paperCollectionFieldsSchema,
   paperSchema,
   replySchema,
   storedReviewSchema,
+  suggestionFieldsSchema,
+  suggestionTargetSchema,
   textQuoteSchema,
 } from "./schemas";
 
 export type Member = z.infer<typeof memberSchema>;
 export type Paper = z.infer<typeof paperSchema>;
+export type PaperCollection = z.infer<typeof paperCollectionFieldsSchema> & { readonly paperIds: readonly string[] };
 export type CslItem = z.infer<typeof cslItemSchema>;
 export type TextQuote = z.infer<typeof textQuoteSchema>;
 export type Annotation = z.infer<typeof annotationSchema>;
+export type Ink = z.infer<typeof inkSchema>;
 export type Reply = z.infer<typeof replySchema>;
 export type Job = z.infer<typeof jobSchema>;
 export type StoredReview = z.infer<typeof storedReviewSchema>;
@@ -49,6 +55,10 @@ export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
 export type PaperCandidate<S extends ReviewState> = z.infer<typeof candidateFieldsSchema> & Review<S>;
 export type AnyPaperCandidate = PaperCandidate<"pending"> | PaperCandidate<"verified"> | PaperCandidate<"rejected">;
 
+export type SuggestionTarget = z.infer<typeof suggestionTargetSchema>;
+export type CollectionSuggestion<S extends ReviewState> = z.infer<typeof suggestionFieldsSchema> & Review<S>;
+export type AnyCollectionSuggestion = CollectionSuggestion<"pending"> | CollectionSuggestion<"verified"> | CollectionSuggestion<"rejected">;
+
 export type LibraryError =
   | "invalid-input"
   | "member-not-found"
@@ -58,7 +68,10 @@ export type LibraryError =
   | "job-finished"
   | "claim-not-found"
   | "candidate-not-found"
-  | "already-reviewed";
+  | "suggestion-not-found"
+  | "already-reviewed"
+  | "collection-not-found"
+  | "name-taken";
 
 export type Result<T> =
   | { readonly ok: true; readonly value: T }

@@ -73,7 +73,7 @@ describe("parseZoteroExport", () => {
   });
 
   it("says when a file is not an export", () => {
-    expect(parseZoteroExport("hello")).toEqual({ ok: false, message: "This file is not a BibTeX or CSL JSON export." });
+    expect(parseZoteroExport("hello")).toEqual({ ok: false, message: "This file is not a BibTeX, CSL JSON or Zotero RDF export." });
     expect(parseZoteroExport("[1, 2", "x.json").ok).toBe(false);
     expect(detectExportFormat("\uFEFF  [ ]")).toBe("csl-json");
     expect(detectExportFormat("% comment\n@article{a,}")).toBe("bibtex");

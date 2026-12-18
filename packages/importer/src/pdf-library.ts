@@ -33,3 +33,34 @@ export function addImportedPdf(library: Library, by: string, paper: ImportedPape
   const added = addPaper(library, by, { ...paper, ...file });
   return added.ok ? { kind: "added", paper: added.value } : { kind: "failed", message: added.message };
 }
+
+export interface ImportedFile {
+  readonly sha256: string;
+}
+
+export type FileAttachOutcome =
+  | { readonly kind: "attached"; readonly paper: Paper }
+  | { readonly kind: "already-attached"; readonly paper: Paper }
+  | { readonly kind: "has-other-file"; readonly paper: Paper }
+  | { readonly kind: "file-on-other-paper"; readonly paper: Paper }
+  | { readonly kind: "not-in-library" }
+  | { readonly kind: "failed"; readonly message: string };
+
+export function attachImportedFile(library: Library, paper: ImportedPaper, file: ImportedFile): FileAttachOutcome {
+  const target = matchingPaper(listPapers(library), paper);
+  if (target === undefined) {
+    return { kind: "not-in-library" };
+  }
+  if (target.sha256 === file.sha256) {
+    return { kind: "already-attached", paper: target };
+  }
+  if (target.sha256 !== undefined) {
+    return { kind: "has-other-file", paper: target };
+  }
+  const holder = paperWithFile(library, file.sha256);
+  if (holder !== undefined) {
+    return { kind: "file-on-other-paper", paper: holder };
+  }
+  const attached = setPaperFile(library, target.id, { sha256: file.sha256 });
+  return attached.ok ? { kind: "attached", paper: attached.value } : { kind: "failed", message: attached.message };
+}

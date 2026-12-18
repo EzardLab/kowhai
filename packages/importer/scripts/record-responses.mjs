@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const folder = new URL("../test/fixtures/doi-org/", import.meta.url);
-const userAgent = "Kowhai/0.0 (https://github.com/EzardShih/kowhai)";
+const userAgent = "Kowhai/0.0 (https://github.com/EzardLab/kowhai)";
 
 for (const name of (await readdir(folder)).filter((file) => file.endsWith(".json"))) {
   const path = join(folder.pathname, name);

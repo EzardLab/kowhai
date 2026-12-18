@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import type { KowhaiBridge } from "../src/shared/bridge";
+import { wideWindow } from "./wide-window";
 
 declare global {
   var kowhai: KowhaiBridge;
@@ -26,6 +27,7 @@ async function launch(userDataDir: string, syncFolder: string, extraEnv: Record<
     env: { ...baseEnv(), KOWHAI_SYNC_FOLDER: syncFolder, ...extraEnv },
   });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-sync").click();
   await expect(window.getByTestId("test-note")).toBeEnabled();
   return { app, window };
@@ -142,6 +144,44 @@ test("a PDF opened in the reader on one profile reaches the other through the sy
   await syncNow(b.window);
   await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
   expect(readFileSync(join(dirB, "papers", name)).equals(bytes)).toBe(true);
+  await b.app.close();
+});
+
+test("the library opens a PDF that was synced from the other profile", async () => {
+  const shared = mkdtempSync(join(tmpdir(), "kowhai-e2e-open-shared-"));
+  const dirA = mkdtempSync(join(tmpdir(), "kowhai-e2e-open-a-"));
+  const dirB = mkdtempSync(join(tmpdir(), "kowhai-e2e-open-b-"));
+  const fixture = join(test.info().project.testDir, "fixtures/sample-paper.pdf");
+  const name = `${createHash("sha256").update(readFileSync(fixture)).digest("hex")}.pdf`;
+
+  const a = await launch(dirA, shared);
+  await a.window.getByTestId("nav-reader").click();
+  await a.window.getByTestId("open-pdf").setInputFiles(fixture);
+  await expect(a.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+  await a.window.getByTestId("nav-sync").click();
+  await syncNow(a.window);
+  await a.app.close();
+
+  const b = await launch(dirB, shared);
+  await syncNow(b.window);
+  await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
+  rmSync(join(dirB, "papers", name));
+
+  await b.window.getByTestId("nav-library").click();
+  await b.window.getByRole("button", { name: /sample-paper/u }).click();
+  await b.window.getByTestId("paper-read").click();
+  await expect(b.window.getByTestId("reader-notice")).toContainText("還沒同步到這台電腦");
+  await expect(b.window.getByTestId("reader-frame")).toHaveCount(0);
+
+  await b.window.getByTestId("nav-sync").click();
+  await syncNow(b.window);
+  await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
+  await b.window.getByTestId("nav-library").click();
+  await b.window.getByRole("button", { name: /sample-paper/u }).click();
+  await b.window.getByTestId("paper-read").click();
+  await expect(b.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+  await expect(b.window.getByTestId("reader-frame")).toBeVisible();
+  await expect(b.window.getByTestId("reader-notice")).toHaveCount(0);
   await b.app.close();
 });
 

@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
@@ -25,6 +26,7 @@ async function launch(userDataDir) {
   delete env["KOWHAI_SYNC_FOLDER"];
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   return { app, window };
 }
@@ -139,7 +141,20 @@ export async function quoteJumpFeature({ evidence }) {
     current = await launch(userDataDir);
     await openNote(current.window);
     await current.window.getByTestId("note-quote-jump").click();
+    const landedFromStore = await waitFor(() => inView(current.window, quotedText), 30_000);
+    const noAskFromStore = (await current.window.getByTestId("reader-jump").count()) === 0;
+    shots.push(await evidence.screenshot(current.window, "quote-jump-stored.png"));
+    await current.app.close();
+
+    const papers = join(userDataDir, "papers");
+    for (const name of await readdir(papers)) {
+      await rm(join(papers, name));
+    }
+    current = await launch(userDataDir);
+    await openNote(current.window);
+    await current.window.getByTestId("note-quote-jump").click();
     const askShown = await waitFor(async () => ((await current.window.getByTestId("reader-jump").textContent()) ?? "").includes("要跳到「eight-page-paper」第 6 頁"));
+    const noticeText = await current.window.getByTestId("reader-notice").textContent({ timeout: 5_000 }).catch(() => null);
     shots.push(await evidence.screenshot(current.window, "quote-jump-ask.png"));
     await openPaper(current.window);
     const landedAfterOpen = await waitFor(() => inView(current.window, quotedText), 30_000);
@@ -152,7 +167,8 @@ export async function quoteJumpFeature({ evidence }) {
         { name: "a highlight on page 6 is saved, and the reader shows 第 1 頁 after scrolling back to the top", pass: highlighted && pageOne && awayFromQuote, actual: { highlighted, pageOne, awayFromQuote, pageAfterHighlight, ...positions } },
         { name: "the quote in the note offers 第 6 頁 · 回到原文", pass: jumpLabel === "第 6 頁 · 回到原文", actual: jumpLabel },
         { name: "clicking it opens the reader with the highlighted line on screen", pass: readerShown && landed && noAsk, actual: { readerShown, landed, noAsk } },
-        { name: "after a restart, with no PDF open, the reader asks for this paper's PDF", pass: askShown },
+        { name: "after a restart, the quote opens the PDF kept on this computer at the highlighted line, without asking", pass: landedFromStore && noAskFromStore, actual: { landedFromStore, noAskFromStore } },
+        { name: "with the kept PDF gone, the reader asks for this paper's PDF and says it is not on this computer", pass: askShown && (noticeText ?? "").includes("還沒同步到這台電腦"), actual: { askShown, noticeText } },
         { name: "opening the PDF lands on the highlighted line and clears the ask", pass: landedAfterOpen && askGone, actual: { landedAfterOpen, askGone } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],

@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseReaderAnnotations } from "./annotation";
-import { changeBetween, movedOnPage, normalizeColor, readerToDraft, sortIndexFor, storedToReader, type StoredAnnotation } from "./convert";
+import { changeBetween, inkBounds, movedOnPage, normalizeColor, readerToDraft, sortIndexFor, storedToReader, type StoredAnnotation } from "./convert";
 
 const savedByReader = {
   type: "highlight",
@@ -61,9 +61,32 @@ describe("readerToDraft", () => {
     expect(result.ok && result.draft.comment).toBe("a sticky note");
   });
 
-  it("refuses kinds Kowhai does not keep yet", () => {
-    for (const type of ["text", "image", "ink"]) {
-      expect(readerToDraft(reader({ type }), undefined)).toMatchObject({ ok: false, reason: "unsupported-kind" });
+  it("keeps a text box with its words, font size and rotation, and no quote", () => {
+    const result = readerToDraft(reader({ type: "text", text: undefined, comment: "Check this", position: { pageIndex: 1, fontSize: 18, rotation: 90, rects: [[10, 20, 110, 40]] } }), "page text");
+    expect(result).toEqual({ ok: true, draft: { kind: "text", page: 1, rects: [[10, 20, 110, 40]], fontSize: 18, rotation: 90, color: "#ffd400", comment: "Check this" } });
+  });
+
+  it("leaves out a text box rotation of zero", () => {
+    const result = readerToDraft(reader({ type: "text", position: { pageIndex: 0, fontSize: 14, rotation: 0, rects: [[1, 2, 3, 4]] } }), undefined);
+    expect(result.ok && "rotation" in result.draft).toBe(false);
+  });
+
+  it("keeps an image area as its rectangle", () => {
+    const result = readerToDraft(reader({ type: "image", text: undefined, position: { pageIndex: 3, rects: [[50, 60, 250, 260]] } }), "page text");
+    expect(result).toEqual({ ok: true, draft: { kind: "image", page: 3, rects: [[50, 60, 250, 260]], color: "#ffd400", comment: "" } });
+  });
+
+  it("keeps ink strokes with their width and a bounding box", () => {
+    const result = readerToDraft(reader({ type: "ink", text: undefined, position: { pageIndex: 0, width: 2, paths: [[10, 20, 30, 40], [5, 50, 6, 51]] } }), undefined);
+    expect(result).toEqual({
+      ok: true,
+      draft: { kind: "ink", page: 0, rects: [[4, 19, 31, 52]], ink: { width: 2, paths: [[10, 20, 30, 40], [5, 50, 6, 51]] }, color: "#ffd400", comment: "" },
+    });
+  });
+
+  it("refuses ink without readable strokes", () => {
+    for (const position of [{ pageIndex: 0, width: 2, paths: [] }, { pageIndex: 0, width: 2, paths: [[1, 2, 3]] }, { pageIndex: 0, paths: [[1, 2]] }]) {
+      expect(readerToDraft(reader({ type: "ink", position }), undefined)).toMatchObject({ ok: false, reason: "no-position" });
     }
   });
 
@@ -99,12 +122,26 @@ describe("storedToReader", () => {
     });
   });
 
+  it("gives the reader ink strokes without rectangles, and a text box its font size", () => {
+    const ink = { width: 2, paths: [[1, 2, 3, 4]] };
+    expect(storedToReader({ ...stored, kind: "ink", quote: undefined, rects: [[0, 1, 4, 5]], ink }, "Ezard").position).toEqual({ pageIndex: 2, width: 2, paths: [[1, 2, 3, 4]] });
+    expect(storedToReader({ ...stored, kind: "text", quote: undefined, fontSize: 18 }, "Ezard").position).toEqual({ pageIndex: 2, rects: stored.rects, fontSize: 18, rotation: 0 });
+  });
+
   it("is read back by the reader schema and turns into the same draft", () => {
     const rect = fc.tuple(fc.double({ min: 0, max: 2000, noNaN: true }), fc.double({ min: 0, max: 2000, noNaN: true }), fc.double({ min: 0, max: 2000, noNaN: true }), fc.double({ min: 0, max: 2000, noNaN: true }));
     fc.assert(
-      fc.property(fc.constantFrom("highlight", "underline", "note"), fc.nat(500), fc.array(rect, { minLength: 1, maxLength: 4 }), fc.string(), (kind, page, rects, comment) => {
+      fc.property(fc.constantFrom("highlight", "underline", "note", "text", "image", "ink"), fc.nat(500), fc.array(rect, { minLength: 1, maxLength: 4 }), fc.string(), (kind, page, rects, comment) => {
         const { quote, ...base } = stored;
-        const input: StoredAnnotation = kind === "note" ? { ...base, kind, page, rects, comment } : { ...base, quote, kind, page, rects, comment };
+        const strokes = { width: 2, paths: rects.map((each) => [...each]) };
+        const input: StoredAnnotation =
+          kind === "highlight" || kind === "underline"
+            ? { ...base, quote, kind, page, rects, comment }
+            : kind === "ink"
+              ? { ...base, kind, page, rects: [inkBounds(strokes)], ink: strokes, comment }
+              : kind === "text"
+                ? { ...base, kind, page, rects, fontSize: 12, rotation: 180, comment }
+                : { ...base, kind, page, rects, comment };
         const [back] = parseReaderAnnotations([storedToReader(input, "Ezard")]);
         if (back === undefined) {
           return false;
@@ -135,5 +172,16 @@ describe("movedOnPage and changeBetween", () => {
   it("sees new rectangles or a new page as a move", () => {
     expect(movedOnPage(stored, { ...stored, page: 3 })).toBe(true);
     expect(movedOnPage(stored, { ...stored, rects: [[1, 2, 3, 4]] })).toBe(true);
+  });
+
+  it("sees changed strokes, font size or rotation as a move", () => {
+    const ink = { ...stored, kind: "ink" as const, ink: { width: 2, paths: [[1, 2, 3, 4]] } };
+    expect(movedOnPage(ink, { ...ink, ink: { width: 2, paths: [[1, 2, 3, 5]] } })).toBe(true);
+    expect(movedOnPage(ink, { ...ink, ink: { width: 3, paths: [[1, 2, 3, 4]] } })).toBe(true);
+    expect(movedOnPage(ink, { ...ink, ink: { width: 2, paths: [[1, 2, 3, 4]] } })).toBe(false);
+    const text = { ...stored, kind: "text" as const, fontSize: 14 };
+    expect(movedOnPage(text, { ...text, fontSize: 18 })).toBe(true);
+    expect(movedOnPage(text, { ...text, rotation: 90 })).toBe(true);
+    expect(movedOnPage(text, { ...text, fontSize: 14, comment: "new words" })).toBe(false);
   });
 });

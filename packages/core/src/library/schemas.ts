@@ -44,6 +44,14 @@ export const paperSchema = z.object({
   fromCandidate: idSchema.optional(),
 });
 
+export const paperCollectionFieldsSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(100),
+  parentId: idSchema.optional(),
+  createdBy: idSchema,
+  createdAt: timestampSchema,
+});
+
 export const replySchema = z.object({
   id: idSchema,
   authorId: idSchema,
@@ -51,7 +59,17 @@ export const replySchema = z.object({
   createdAt: timestampSchema,
 });
 
-export const annotationKinds = ["highlight", "underline", "note"] as const;
+export const inkPathSchema = z
+  .array(z.number())
+  .min(2)
+  .refine((points) => points.length % 2 === 0, "An ink path is a list of x, y pairs");
+
+export const inkSchema = z.object({
+  width: z.number().positive(),
+  paths: z.array(inkPathSchema).min(1),
+});
+
+export const annotationKinds = ["highlight", "underline", "note", "text", "image", "ink"] as const;
 export const visibilities = ["team", "private"] as const;
 
 export const annotationSchema = z.object({
@@ -61,6 +79,9 @@ export const annotationSchema = z.object({
   page: pageSchema,
   rects: z.array(rectSchema),
   quote: textQuoteSchema.optional(),
+  fontSize: z.number().positive().optional(),
+  rotation: z.number().optional(),
+  ink: inkSchema.optional(),
   color: colorSchema,
   comment: z.string(),
   visibility: z.enum(visibilities),
@@ -70,7 +91,7 @@ export const annotationSchema = z.object({
   replies: z.array(replySchema),
 });
 
-export const jobKinds = ["find-papers", "extract-claims", "summarize"] as const;
+export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify"] as const;
 export const jobOutcomes = ["succeeded", "failed", "cancelled"] as const;
 
 export const jobSchema = z.object({
@@ -124,5 +145,19 @@ export const candidateFieldsSchema = z.object({
   doi: doiSchema.optional(),
   arxivId: arxivIdSchema.optional(),
   reason: z.string(),
+  proposedAt: timestampSchema,
+});
+
+export const suggestionTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("existing"), collectionId: idSchema }),
+  z.object({ kind: z.literal("new"), name: paperCollectionFieldsSchema.shape.name, parentId: idSchema.optional() }),
+]);
+
+export const suggestionFieldsSchema = z.object({
+  id: idSchema,
+  jobId: idSchema,
+  paperId: idSchema,
+  target: suggestionTargetSchema,
+  reason: z.string().trim().min(1).max(500),
   proposedAt: timestampSchema,
 });

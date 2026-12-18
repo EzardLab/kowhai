@@ -1,4 +1,4 @@
-import { listAnnotations, listClaims, listPapers } from "@kowhai/core";
+import { listAnnotations, listClaims, listPaperCollections, listPapers } from "@kowhai/core";
 import { ipcChannels, type LibraryPapersSnapshot } from "../shared/bridge";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
@@ -10,8 +10,15 @@ export function libraryPapersSnapshot(host: LibraryHost): LibraryPapersSnapshot 
     papers: papers.map((paper) => ({
       id: paper.id,
       csl: paper.csl,
+      hasPdf: paper.sha256 !== undefined,
       ...(paper.doi === undefined ? {} : { doi: paper.doi }),
       ...(paper.arxivId === undefined ? {} : { arxivId: paper.arxivId }),
+    })),
+    collections: listPaperCollections(host.library).map((found) => ({
+      id: found.id,
+      name: found.name,
+      ...(found.parentId === undefined ? {} : { parentId: found.parentId }),
+      paperIds: found.paperIds,
     })),
     annotations: papers.flatMap((paper) => listAnnotations(host.library, paper.id, viewerId).map((annotation) => ({ paperId: annotation.paperId }))),
     claims: listClaims(host.library).map((claim) => ({ paperId: claim.paperId, state: claim.state })),

@@ -13,7 +13,7 @@ papers/<paper>/
   pdf.json                SHA-256, Drive file id and page count of the paper's PDF (only when it has one)
   notes.md                the paper's note as Markdown (only when it has one)
   claims.yaml             claims a member verified, with who verified them and when (only when there are some)
-  annotations/<member>.yaml   that member's highlights, underlines and notes on the paper, with their replies
+  annotations/<member>.yaml   that member's highlights, underlines, notes, text boxes, image areas and ink strokes on the paper, with their replies
 ```
 
 What it leaves out on purpose:

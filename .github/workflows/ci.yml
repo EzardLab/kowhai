@@ -2,9 +2,11 @@ name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,44 +16,93 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version-changed: ${{ steps.version.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'merge_group' }}
+        with:
+          fetch-depth: 0
+
+      - name: Did the merge change the app version?
+        id: version
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          read_version() {
+            git show "$1:apps/desktop/package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version"
+          }
+          before="$(read_version "$BASE_SHA")"
+          after="$(read_version "$HEAD_SHA")"
+          echo "App version: $before -> $after"
+          if [ "$before" != "$after" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     name: check (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    needs: scope
+    # Pull requests, the merge queue and pushes to main run the whole check on
+    # Linux only. The macOS and Windows checks still report, from a short Linux
+    # job, because the ruleset requires their names. A release tag (package.yml
+    # calls this workflow), manual runs, and a merge queue run that changes the
+    # app version check all three systems (decisions 0019 and 0020).
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.scope.outputs.version-changed == 'true') && matrix.os || 'ubuntu-latest' }}
+    env:
+      FULL_RUN: ${{ matrix.os == 'ubuntu-latest' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.scope.outputs.version-changed == 'true' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
+      - name: Leave ${{ matrix.os }} to the release
+        if: ${{ env.FULL_RUN != 'true' }}
+        run: echo "The whole check runs on Linux only here. A release tag, a manual run or a version change in the merge queue checks ${{ matrix.os }}."
+
       - uses: actions/checkout@v4
+        if: ${{ env.FULL_RUN == 'true' }}
 
       - uses: pnpm/action-setup@v4
+        if: ${{ env.FULL_RUN == 'true' }}
 
       - uses: actions/setup-node@v4
+        if: ${{ env.FULL_RUN == 'true' }}
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install
+        if: ${{ env.FULL_RUN == 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
+        if: ${{ env.FULL_RUN == 'true' }}
         run: pnpm typecheck
 
       - name: Lint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         run: pnpm lint
 
       - name: Dependency boundaries
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         run: pnpm depcheck
 
       - name: Unit and property tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         run: pnpm test
 
       - name: Check Google OAuth secrets
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         shell: bash
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
@@ -59,34 +110,34 @@ jobs:
         run: node tools/check-google-oauth-env.mjs
 
       - name: Build desktop app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: pnpm build
 
       - name: Allow the Electron sandbox on Ubuntu
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: End-to-end tests (Linux)
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
         run: xvfb-run -a pnpm e2e
 
       - name: End-to-end tests
-        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os != 'Linux' }}
         run: pnpm e2e
 
       - name: Verify library (Linux)
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
         run: xvfb-run -a pnpm verify
 
       - name: Verify library
-        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os != 'Linux' }}
         run: pnpm verify
 
       - name: Upload screenshots and traces
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-${{ matrix.os }}
@@ -94,7 +145,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload verify evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: verify-${{ matrix.os }}

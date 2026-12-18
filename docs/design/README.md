@@ -22,7 +22,7 @@ Colours, type, spacing and components for the Kowhai desktop app. The values liv
 | Highlights | `anno-gold` (default), `anno-red`, `anno-green`, `anno-blue`, `anno-purple`, `anno-gray` |
 | Spacing | `space-1` 4 px to `space-7` 48 px |
 | Radius | `radius-sm` 4, `radius-md` 6, `radius-lg` 10, `radius-pill` |
-| Sizes | `control-sm` 28, `control-md` 32, `sidebar-width` 248, `panel-width` 320 |
+| Sizes | `control-sm` 28, `control-md` 32, `sidebar-width` 248, `panel-width` 320, `reader-panel-width` 288 |
 | Type classes | `text-display`, `text-title`, `text-heading`, `text-body`, `text-body-strong`, `text-small`, `text-label`, `text-paper-title`, `text-quote`, `text-mono` |
 | Fonts | `--font-sans`, `--font-serif`, `--font-mono` |
 

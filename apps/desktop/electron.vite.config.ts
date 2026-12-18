@@ -12,6 +12,12 @@ export default defineConfig({
     },
     build: {
       externalizeDeps: false,
+      rolldownOptions: {
+        input: {
+          index: resolve(__dirname, "src/main/index.ts"),
+          "library-command": resolve(__dirname, "../../tools/library-cli/src/agent.ts"),
+        },
+      },
     },
   },
   preload: {},

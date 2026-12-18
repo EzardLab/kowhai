@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { maxFoundPapers, papersJsonSchema, parsePapersOutput, type FoundPaper } from "./boundaries/papers-output";
 import { runClaude, type ClaudeRunError, type ClaudeRunSuccess, type RunClaudeOptions } from "./run-claude";
+import { removeWorkFolder } from "./work-folder";
 
 export type FindPapersError = ClaudeRunError | { readonly kind: "bad-papers"; readonly message: string } | { readonly kind: "no-topic" };
 
@@ -72,6 +73,6 @@ export async function findPapers(options: FindPapersOptions): Promise<FindPapers
     }
     return { ok: true, papers: parsed.papers.slice(0, count), run };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeWorkFolder(dir);
   }
 }

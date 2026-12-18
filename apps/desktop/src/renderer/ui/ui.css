@@ -428,3 +428,98 @@
   display: flex;
   gap: var(--space-2);
 }
+
+.k-icon {
+  flex: none;
+}
+
+.k-icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.k-icon-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.k-icon-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.k-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.k-icon-button[aria-pressed="true"],
+.k-icon-button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--surface-selected);
+  color: var(--brand);
+}
+
+.k-icon-button[aria-pressed="true"] .k-icon {
+  stroke-width: 2.1;
+}
+
+.k-icon-button-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.k-icon-button-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 2px solid var(--surface-page);
+  border-radius: var(--radius-pill);
+  background: var(--ink-muted);
+  color: var(--surface-page);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+.k-tip {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 10px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--surface-page);
+  box-shadow: var(--shadow-popover);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.k-tip-label {
+  font-weight: 600;
+}
+
+.k-tip-hint {
+  opacity: 0.8;
+}

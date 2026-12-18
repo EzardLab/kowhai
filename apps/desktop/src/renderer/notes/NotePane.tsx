@@ -3,7 +3,7 @@ import { Collaboration } from "@tiptap/extension-collaboration";
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { EmptyState } from "../shell/EmptyState";
-import { AnnotationItem, Button } from "../ui";
+import { AnnotationItem, Button, IconButton, type IconName } from "../ui";
 import { AnnotationQuote } from "./annotation-quote";
 import { ClaimQuote } from "./claim-quote";
 import { annotationQuoteContent, annotationText, claimQuoteContent, pageLabel, paperByline, quotableClaims } from "./notes-model";
@@ -42,19 +42,19 @@ function Toolbar({ editor }: ToolProps) {
       bullets: current.isActive("bulletList"),
     }),
   });
-  const tools = [
-    { id: "bold", label: "粗體", on: state.bold, run: () => editor.chain().focus().toggleBold().run() },
-    { id: "italic", label: "斜體", on: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
-    { id: "heading", label: "標題", on: state.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { id: "bullets", label: "清單", on: state.bullets, run: () => editor.chain().focus().toggleBulletList().run() },
+  const tools: readonly { readonly id: string; readonly label: string; readonly icon: IconName; readonly on: boolean; readonly run: () => boolean }[] = [
+    { id: "bold", label: "粗體", icon: "bold", on: state.bold, run: () => editor.chain().focus().toggleBold().run() },
+    { id: "italic", label: "斜體", icon: "italic", on: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
+    { id: "heading", label: "標題", icon: "heading", on: state.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { id: "bullets", label: "清單", icon: "bullets", on: state.bullets, run: () => editor.chain().focus().toggleBulletList().run() },
   ];
   return (
     <div className="note-toolbar" role="toolbar" aria-label="筆記格式">
       {tools.map((tool) => (
-        <Button
+        <IconButton
           key={tool.id}
-          size="sm"
-          variant={tool.on ? "primary" : "quiet"}
+          icon={tool.icon}
+          label={tool.label}
           aria-pressed={tool.on}
           data-testid={`note-tool-${tool.id}`}
           onMouseDown={(event) => {
@@ -63,9 +63,7 @@ function Toolbar({ editor }: ToolProps) {
           onClick={() => {
             tool.run();
           }}
-        >
-          {tool.label}
-        </Button>
+        />
       ))}
     </div>
   );

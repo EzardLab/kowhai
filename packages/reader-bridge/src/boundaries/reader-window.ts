@@ -3,6 +3,7 @@ export type ReaderLocation = { readonly annotationID: string } | { readonly page
 export interface ZoteroReaderOptions {
   readonly type: "pdf";
   readonly location?: ReaderLocation;
+  readonly primaryViewState?: object;
   readonly data: { readonly buf: Uint8Array; readonly url: string };
   readonly annotations: readonly unknown[];
   readonly readOnly: boolean;
@@ -10,7 +11,7 @@ export interface ZoteroReaderOptions {
   readonly showAnnotations: boolean;
   readonly sidebarOpen: boolean;
   readonly sidebarWidth: number;
-  readonly sidebarView: "annotations";
+  readonly sidebarView: "annotations" | "thumbnails" | "outline";
   readonly onSaveAnnotations: (annotations: unknown) => void;
   readonly onDeleteAnnotations: (ids: unknown) => void;
   readonly onConfirm: (title: string, text: string) => boolean;

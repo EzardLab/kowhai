@@ -113,6 +113,34 @@ describe("syncing paper files through Drive", () => {
     expect(drive.paperFileCount()).toBe(1);
   });
 
+  it("tells how many uploads are done out of how many, as each one finishes", async () => {
+    const drive = new FakeDrive();
+    const seen: string[] = [];
+    const doc = new Y.Doc();
+    const library = openLibrary(doc, { now: () => "2026-12-17T00:00:00.000Z", newId: (() => { let id = 0; return () => `p-${String(id++)}`; })() });
+    value(ensureMember(library, { id: "owner", name: "Ezard", color: "#F2B705" }));
+    const files = new LocalPaperFiles(await mkdtemp(join(tmpdir(), "kowhai-papers-progress-")));
+    const sync = new PaperFileSync({
+      local: files,
+      remote: driveStore(drive),
+      wanted: () => paperFileHashes(library),
+      onUploadProgress: (progress) => {
+        seen.push(`${String(progress.done)}/${String(progress.total)}`);
+      },
+    });
+    for (const title of ["one", "two", "three"]) {
+      const sha256 = await files.write(pdf(title));
+      value(addPaper(library, "owner", { csl: { type: "article-journal", title }, sha256 }));
+    }
+
+    expect(report(await sync.sync()).uploaded).toHaveLength(3);
+    expect(seen).toEqual(["0/3", "1/3", "2/3", "3/3"]);
+
+    seen.length = 0;
+    report(await sync.sync());
+    expect(seen).toEqual([]);
+  });
+
   it("makes no Drive request when no paper has a file", async () => {
     const drive = new FakeDrive();
     const laptop = await computer(drive, "laptop");
@@ -180,6 +208,49 @@ describe("syncing paper files through Drive", () => {
     expect(drive.paperFileCount()).toBe(0);
     expect(report(await laptop.paperSync.sync()).uploaded).toEqual([sha256]);
     expect(drive.paperFileCount()).toBe(1);
+  });
+
+  it("keeps going past a file Drive refuses, so one bad file does not hold back the others", async () => {
+    const drive = new FakeDrive();
+    const laptop = await computer(drive, "laptop");
+    const desktop = await computer(drive, "desktop");
+    const fromDesktop = await addPdfPaper(desktop, "From desktop", pdf("desktop"));
+    report(await desktop.paperSync.sync());
+    const first = await addPdfPaper(laptop, "One", pdf("one"));
+    const second = await addPdfPaper(laptop, "Two", pdf("two"));
+    await syncLibraries(laptop, desktop);
+    drive.failNextRequestWithMethod("POST", 403, '{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}');
+
+    const result = await laptop.paperSync.sync();
+
+    expect(result).toMatchObject({ ok: false, status: 403, retryable: false, downloaded: [fromDesktop] });
+    if (result.ok) {
+      throw new Error("expected a failure");
+    }
+    expect(result.uploaded).toHaveLength(1);
+    expect(result.failedFiles).toHaveLength(1);
+    expect([...result.uploaded, ...result.failedFiles].sort()).toEqual([first, second].sort());
+    expect(result.message).toMatch(/^1 paper file\(s\) could not sync\. Google Drive answered 403/);
+    expect(report(await laptop.paperSync.sync()).uploaded).toEqual(result.failedFiles);
+    expect(drive.paperFileCount()).toBe(3);
+  });
+
+  it("stops at once when Drive cannot be reached at all", async () => {
+    const drive = new FakeDrive();
+    let offlineAfterList = false;
+    const fetcher: typeof fetch = (input, init) => {
+      if (offlineAfterList && (init?.method ?? "GET") !== "GET") {
+        return Promise.reject(new TypeError("fetch failed"));
+      }
+      return drive.fetch(input, init);
+    };
+    const laptop = await computer(drive, "laptop", driveStore(drive, "default", fetcher));
+    await addPdfPaper(laptop, "One", pdf("one"));
+    await addPdfPaper(laptop, "Two", pdf("two"));
+    offlineAfterList = true;
+    const result = await laptop.paperSync.sync();
+    expect(result).toMatchObject({ ok: false, status: undefined, retryable: true, uploaded: [], failedFiles: [] });
+    expect(drive.requests.filter((request) => request.method === "POST")).toHaveLength(0);
   });
 
   it("does not upload twice when Drive lists a new file late", async () => {

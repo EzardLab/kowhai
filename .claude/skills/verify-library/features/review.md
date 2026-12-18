@@ -1,6 +1,6 @@
 # Review agent claims (待確認)
 
-The 待確認 screen (工作 in the side bar). It lists the claims an agent pulled out of a paper, each with the page and the quote it rests on. A person confirms, edits and confirms, or rejects each one with a reason. Main writes the result through core (`verifyClaim`, `rejectClaim`) as the library owner, so it is saved and synced like any other library change.
+The 待確認 screen (工作 in the icon rail). It lists the claims an agent pulled out of a paper, each with the page and the quote it rests on. A person confirms, edits and confirms, or rejects each one with a reason. Main writes the result through core (`verifyClaim`, `rejectClaim`) as the library owner, so it is saved and synced like any other library change.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ The 待確認 screen (工作 in the side bar). It lists the claims an agent pull
 
 ## How to get to it (user POV)
 
-Start Kowhai and click 待確認 under 工作 in the side bar. Until an agent job can be started from the app, claims only exist in a library that already has them.
+Start Kowhai and click 待確認 under 工作 in the icon rail. Until an agent job can be started from the app, claims only exist in a library that already has them.
 
 ## Driving it with Playwright Electron
 

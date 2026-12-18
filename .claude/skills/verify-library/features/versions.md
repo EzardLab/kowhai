@@ -1,6 +1,6 @@
 # Versions and export
 
-The versions screen (版本 at the bottom of the side bar): a name box with "存成新的一版" and "匯出到資料夾…", a message line, and a 時間軸 of saved versions. Electron main saves an automatic version when the app starts and every 10 minutes if the library changed. Any version can be restored; main first saves the current library as 回復前的備份. Export writes `<folder>/kowhai-library` and commits it with git. Decision: [0014](../../../../docs/decisions/0014-versions-and-export.md).
+The versions screen (版本 at the bottom of the icon rail): a name box with "存成新的一版" and "匯出到資料夾…", a message line, and a 時間軸 of saved versions. Electron main saves an automatic version when the app starts and every 10 minutes if the library changed. Any version can be restored; main first saves the current library as 回復前的備份. Export writes `<folder>/kowhai-library` and commits it with git. Decision: [0014](../../../../docs/decisions/0014-versions-and-export.md).
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The versions screen (版本 at the bottom of the side bar): a name box with "存
 
 ## How to get to it (user POV)
 
-Open 版本 in the side bar, type a name, press "存成新的一版". Press "匯出到資料夾…" and pick a folder. Press "回到這一版" on an older version and confirm.
+Open 版本 in the icon rail, type a name, press "存成新的一版". Press "匯出到資料夾…" and pick a folder. Press "回到這一版" on an older version and confirm.
 
 ## Driving it with Playwright Electron
 
@@ -26,5 +26,5 @@ End state that proves it: the message says 移除 2 (the paper and its device's 
 
 ## Gotchas
 
-- The 全部論文 count in the side bar is still the shell's placeholder until the library screen shows real data, so it reads 0 here.
+- The 全部論文 count in the 資料夾 column is still the shell's placeholder until the library screen shows real data, so it reads 0 here.
 - Restoring does not touch the sync screen's 測試筆記; it is not part of core's collections.

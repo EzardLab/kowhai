@@ -1,12 +1,12 @@
-import type { Annotation, AnyClaim, Paper } from "@kowhai/core";
+import type { Annotation, AnyClaim } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
-import { cslAuthors, cslTags, cslVenue, cslYear, libraryPapers } from "./from-core";
+import type { LibraryPaperRecord } from "../../shared/bridge";
+import { cslAuthors, cslShortAuthors, cslTags, cslVenue, cslYear, libraryPapers } from "./from-core";
 
-const paper = (id: string, csl: Paper["csl"], extra: Partial<Paper> = {}): Paper => ({
+const paper = (id: string, csl: LibraryPaperRecord["csl"], extra: Partial<LibraryPaperRecord> = {}): LibraryPaperRecord => ({
   id,
   csl,
-  addedBy: "m-ezard",
-  addedAt: "2026-12-13T09:00:00Z",
+  hasPdf: false,
   ...extra,
 });
 
@@ -41,6 +41,15 @@ describe("CSL fields", () => {
     expect(cslAuthors({ type: "article", title: "t", author: "not a list" })).toBe("作者不明");
   });
 
+  it("names the first author by family name and adds 等 when there are more", () => {
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ family: "Chen", given: "S." }, { literal: "王志遠" }] })).toBe("Chen 等");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ literal: "王志遠" }] })).toBe("王志遠");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{ given: "Plato" }] })).toBe("Plato");
+    expect(cslShortAuthors({ type: "article", title: "t", author: [{}, { family: "Singh" }] })).toBe("Singh");
+    expect(cslShortAuthors({ type: "article", title: "t" })).toBeUndefined();
+    expect(cslShortAuthors({ type: "article", title: "t", author: "not a list" })).toBeUndefined();
+  });
+
   it("reads the venue, the year and the keywords", () => {
     const csl = { type: "article-journal", title: "t", "container-title": "J. Comput. Phys.", issued: { "date-parts": [[2025, 3]] }, keyword: "UQ, ROM" };
     expect(cslVenue(csl)).toBe("J. Comput. Phys.");
@@ -56,15 +65,16 @@ describe("libraryPapers", () => {
   it("turns core papers into rows with their counts", () => {
     const rows = libraryPapers({
       papers: [
-        paper("p1", { type: "article", title: "First" }, { doi: "10.1000/one" }),
+        paper("p1", { type: "article", title: "First" }, { doi: "10.1000/one", hasPdf: true }),
         paper("p2", { type: "article", title: "Second" }, { arxivId: "2409.01234" }),
       ],
       annotations: [annotation("a1", "p1"), annotation("a2", "p1"), annotation("a3", "p2")],
       claims: [claim("c1", "p1", "pending"), claim("c2", "p1", "rejected"), claim("c3", "p2", "pending")],
+      collections: [],
     });
     expect(rows).toEqual([
-      { id: "p1", title: "First", authors: "作者不明", doi: "10.1000/one", tags: [], personCount: 2, agentCount: 1, pendingCount: 1 },
-      { id: "p2", title: "Second", authors: "作者不明", venue: "arXiv 2409.01234", tags: [], personCount: 1, agentCount: 1, pendingCount: 1 },
+      { id: "p1", title: "First", authors: "作者不明", doi: "10.1000/one", hasPdf: true, tags: [], personCount: 2, agentCount: 1, pendingCount: 1 },
+      { id: "p2", title: "Second", authors: "作者不明", venue: "arXiv 2409.01234", hasPdf: false, tags: [], personCount: 1, agentCount: 1, pendingCount: 1 },
     ]);
   });
 });

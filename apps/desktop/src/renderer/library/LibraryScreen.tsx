@@ -1,15 +1,39 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDismiss } from "../hooks/use-dismiss";
+import { useNarrowWindow } from "../hooks/use-narrow-window";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, PaperRow, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
-import { matchPapers, summarizeLibrary, type LibraryPaper } from "./papers";
+import { Button, IconButton, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { PaperTable } from "./PaperTable";
+import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
+
+const sortStorageKey = "kowhai.library.sort";
+
+function savedSort(): PaperSort {
+  try {
+    return parseSort(window.localStorage.getItem(sortStorageKey));
+  } catch {
+    return defaultSort;
+  }
+}
+
+function saveSort(sort: PaperSort): void {
+  try {
+    window.localStorage.setItem(sortStorageKey, formatSort(sort));
+  } catch {
+    return;
+  }
+}
 
 export interface LibraryScreenProps {
   readonly papers: readonly LibraryPaper[];
+  readonly collectionName?: string;
+  readonly emptyText?: string;
   readonly loadError?: string | null;
   readonly onOpenReader: () => void;
+  readonly onOpenPaper: (paper: LibraryPaper) => void;
 }
 
-function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | undefined; readonly onOpenReader: () => void }) {
+function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | undefined; readonly onOpenPaper: (paper: LibraryPaper) => void }) {
   if (paper === undefined) {
     return <p className="panel-empty">選一篇論文，這裡會顯示它的資料、標註和待確認的 AI 擷取。</p>;
   }
@@ -28,8 +52,18 @@ function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | u
           ))}
         </div>
       )}
+      <p className="paper-detail-source" data-testid="paper-pdf" data-pdf={paper.hasPdf}>
+        {paper.hasPdf ? "有 PDF" : "僅書目，沒有 PDF"}
+      </p>
       <div className="paper-detail-row">
-        <Button variant="primary" size="sm" onClick={onOpenReader}>
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="paper-read"
+          onClick={() => {
+            onOpenPaper(paper);
+          }}
+        >
           開始閱讀
         </Button>
       </div>
@@ -47,11 +81,19 @@ function PaperDetail({ paper, onOpenReader }: { readonly paper: LibraryPaper | u
   );
 }
 
-export function LibraryScreen({ papers, loadError = null, onOpenReader }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const shown = matchPapers(papers, query);
+  const [sort, setSort] = useState(savedSort);
+  const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
+  const narrow = useNarrowWindow();
+  const [detailOpen, setDetailOpen] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const overlay = narrow && detailOpen && selected !== undefined;
+  useDismiss(overlay, panelRef, () => {
+    setDetailOpen(false);
+  });
 
   return (
     <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
@@ -59,9 +101,16 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader }: Librar
         <div className="screen-head">
           <div className="screen-head-top">
             <div className="screen-head-grow">
-              <h1 className="text-title">全部論文</h1>
-              <p className="screen-head-summary" data-testid="library-summary">
-                {summarizeLibrary(papers)}
+              <h1 className="text-title" data-testid="library-title">
+                {collectionName ?? "全部論文"}
+              </h1>
+              <p className="screen-head-summary">
+                <span data-testid="library-summary">{summarizeLibrary(papers)}</span>
+                {papers.length > 0 && sort.key === "added" ? (
+                  <span className="library-order" data-testid="library-order">
+                    {sort.direction === "desc" ? "，最近加入的在前" : "，最早加入的在前"}
+                  </span>
+                ) : null}
               </p>
             </div>
             <Button variant="primary" data-testid="library-open-pdf" onClick={onOpenReader}>
@@ -85,7 +134,11 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader }: Librar
             />
           )}
         </div>
-        {papers.length === 0 ? (
+        {papers.length === 0 && collectionName !== undefined ? (
+          <p className="library-no-match" data-testid="collection-empty">
+            {emptyText ?? "這個資料夾裡還沒有論文。到「全部論文」把論文拖進左邊的資料夾，或在論文上按右鍵加入。"}
+          </p>
+        ) : papers.length === 0 ? (
           <div className="library-empty">
             <EmptyState
               title="書庫還沒有論文"
@@ -104,36 +157,43 @@ export function LibraryScreen({ papers, loadError = null, onOpenReader }: Librar
             沒有符合「{query.trim()}」的論文。
           </p>
         ) : (
-          <div className="library-rows" data-testid="library-rows">
-            {shown.map((paper) => (
-              <PaperRow
-                key={paper.id}
-                title={paper.title}
-                authors={paper.authors}
-                {...(paper.venue === undefined ? {} : { venue: paper.venue })}
-                {...(paper.year === undefined ? {} : { year: paper.year })}
-                tags={paper.tags}
-                personCount={paper.personCount}
-                agentCount={paper.agentCount}
-                pendingCount={paper.pendingCount}
-                pendingLabel={(count) => `${count} 筆待確認`}
-                selected={paper.id === selectedId}
-                onSelect={() => {
-                  setSelectedId(paper.id);
-                }}
-              />
-            ))}
-          </div>
+          <PaperTable
+            papers={shown}
+            sort={sort}
+            selectedId={selectedId}
+            onSort={(key) => {
+              const next = nextSort(sort, key);
+              setSort(next);
+              saveSort(next);
+            }}
+            onSelect={(paper) => {
+              setSelectedId(paper.id);
+              setDetailOpen(true);
+            }}
+          />
         )}
       </div>
-      <aside className="panel" aria-label="選中的論文">
-        <div className="panel-head">
-          <span className="text-label">選中的論文</span>
-        </div>
-        <div className="panel-body">
-          <PaperDetail paper={selected} onOpenReader={onOpenReader} />
-        </div>
-      </aside>
+      {narrow && !overlay ? null : (
+        <aside ref={panelRef} className="panel library-detail" aria-label="選中的論文" data-overlay={overlay} data-testid="library-detail">
+          <div className="panel-head">
+            <span className="text-label">選中的論文</span>
+            {overlay ? (
+              <IconButton
+                icon="close"
+                label="關閉論文資訊"
+                className="library-detail-close"
+                data-testid="library-detail-close"
+                onClick={() => {
+                  setDetailOpen(false);
+                }}
+              />
+            ) : null}
+          </div>
+          <div className="panel-body">
+            <PaperDetail paper={selected} onOpenPaper={onOpenPaper} />
+          </div>
+        </aside>
+      )}
     </section>
   );
 }

@@ -107,10 +107,12 @@ describe("GoogleAccount", () => {
     const { account, host, drive } = await setup({ saved: "refresh-saved" });
     await account.start();
     const sha256 = await host.savePaperFile(new TextEncoder().encode("%PDF-1.7\nsigned in\n"));
-    addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "On Drive" }, sha256 });
+    addPaper(host.library, host.owner().id, { csl: { type: "article-journal", title: "On Drive", author: [{ family: "Shih" }], issued: { "date-parts": [[2024]] } }, sha256 });
     expect((await host.syncNow()).message).toContain("Paper files: 1 uploaded");
-    expect(drive.fileNames()).toContain(`${sha256}.pdf`);
     expect(drive.paperFileCount()).toBe(1);
+    expect(drive.paths()).toEqual([`Kowhai/_sync/device-${host.deviceId}.kowhai`, "Kowhai/papers/shih2024drive/shih2024drive.pdf"]);
+    expect(host.status.message).toContain("Drive folders: 2 file(s) put in place");
+    expect((await host.syncNow()).message).not.toContain("Drive folders");
   });
 
   it("starts signed in from a saved token", async () => {

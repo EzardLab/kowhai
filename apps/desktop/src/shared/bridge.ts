@@ -1,8 +1,11 @@
 import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
+import type { ClassifyBridge } from "./classify";
+import type { CollectionAction, CollectionOutcome } from "./collections-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
 import type { FindPapersBridge } from "./find-papers";
+import type { AgentTerminalBridge } from "./agent-terminal";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -16,11 +19,31 @@ export type SyncMode = "off" | "folder" | "drive";
 
 export type SyncState = "never" | "syncing" | "ok" | "failed";
 
+export type SyncProblemKind = "offline" | "sign-in" | "drive-full" | "rate-limited" | "server" | "other";
+
+export interface PaperSyncSummary {
+  readonly uploaded: number;
+  readonly downloaded: number;
+  readonly notUploadedYet: number;
+  readonly damaged: number;
+  readonly failed: number;
+  readonly problem: SyncProblemKind | null;
+}
+
+export interface SyncProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
 export interface SyncStatus {
   readonly mode: SyncMode;
   readonly state: SyncState;
   readonly message: string;
   readonly deviceId: string;
+  readonly problem: SyncProblemKind | null;
+  readonly papers: PaperSyncSummary | null;
+  readonly uploading: SyncProgress | null;
+  readonly foldersWaiting: number;
 }
 
 export interface SyncOverview {
@@ -51,20 +74,30 @@ export interface PaperCsl {
 export interface LibraryPaperRecord {
   readonly id: string;
   readonly csl: PaperCsl;
+  readonly hasPdf: boolean;
   readonly doi?: string | undefined;
   readonly arxivId?: string | undefined;
 }
 
 export type ClaimState = "pending" | "verified" | "rejected";
 
+export interface LibraryCollectionRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly parentId?: string | undefined;
+  readonly paperIds: readonly string[];
+}
+
 export interface LibraryPapersSnapshot {
   readonly papers: readonly LibraryPaperRecord[];
+  readonly collections: readonly LibraryCollectionRecord[];
   readonly annotations: readonly { readonly paperId: string }[];
   readonly claims: readonly { readonly paperId: string; readonly state: ClaimState }[];
 }
 
 export interface LibraryBridge {
   readonly listPapers: () => Promise<LibraryPapersSnapshot>;
+  readonly changeCollection: (action: CollectionAction) => Promise<CollectionOutcome>;
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
@@ -97,12 +130,14 @@ export interface KowhaiBridge {
   readonly platform: string;
   readonly version: string;
   readonly agent: AgentBridge;
+  readonly agentTerminal: AgentTerminalBridge;
   readonly library: LibraryBridge;
   readonly libraryDoc: LibraryDocBridge;
   readonly google: GoogleBridge;
   readonly sync: SyncBridge;
   readonly versions: VersionsBridge;
   readonly review: ReviewBridge;
+  readonly classify: ClassifyBridge;
   readonly findPapers: FindPapersBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
@@ -146,15 +181,50 @@ export function isAgentSelfTestResult(value: unknown): value is AgentSelfTestRes
 const syncModes: readonly unknown[] = ["off", "folder", "drive"];
 const syncStates: readonly unknown[] = ["never", "syncing", "ok", "failed"];
 
-export function isSyncStatus(value: unknown): value is SyncStatus {
+const syncProblems: readonly unknown[] = ["offline", "sign-in", "drive-full", "rate-limited", "server", "other"];
+
+function isProblemOrNull(value: unknown): value is SyncProblemKind | null {
+  return value === null || syncProblems.includes(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isPaperSyncSummary(value: unknown): value is PaperSyncSummary {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   return (
+    ["uploaded", "downloaded", "notUploadedYet", "damaged", "failed"].every((key) => isCount(Reflect.get(value, key))) &&
+    isProblemOrNull(Reflect.get(value, "problem"))
+  );
+}
+
+function isSyncProgress(value: unknown): value is SyncProgress {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const done: unknown = Reflect.get(value, "done");
+  const total: unknown = Reflect.get(value, "total");
+  return isCount(done) && isCount(total) && done <= total;
+}
+
+export function isSyncStatus(value: unknown): value is SyncStatus {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const papers: unknown = Reflect.get(value, "papers");
+  const uploading: unknown = Reflect.get(value, "uploading");
+  return (
     syncModes.includes(Reflect.get(value, "mode")) &&
     syncStates.includes(Reflect.get(value, "state")) &&
     hasString(value, "message") &&
-    hasString(value, "deviceId")
+    hasString(value, "deviceId") &&
+    isProblemOrNull(Reflect.get(value, "problem")) &&
+    (papers === null || isPaperSyncSummary(papers)) &&
+    (uploading === null || isSyncProgress(uploading)) &&
+    isCount(Reflect.get(value, "foldersWaiting"))
   );
 }
 
@@ -195,12 +265,27 @@ function isPaperRecord(value: unknown): value is LibraryPaperRecord {
     isObject(csl) &&
     hasString(csl, "type") &&
     hasString(csl, "title") &&
+    typeof Reflect.get(value, "hasPdf") === "boolean" &&
     hasOptionalString(value, "doi") &&
     hasOptionalString(value, "arxivId")
   );
 }
 
 const claimStates: readonly unknown[] = ["pending", "verified", "rejected"];
+
+function isCollectionRecord(value: unknown): value is LibraryCollectionRecord {
+  if (!isObject(value)) {
+    return false;
+  }
+  const paperIds: unknown = Reflect.get(value, "paperIds");
+  return (
+    hasString(value, "id") &&
+    hasString(value, "name") &&
+    hasOptionalString(value, "parentId") &&
+    Array.isArray(paperIds) &&
+    paperIds.every((paperId) => typeof paperId === "string")
+  );
+}
 
 export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersSnapshot {
   if (!isObject(value)) {
@@ -209,9 +294,12 @@ export function isLibraryPapersSnapshot(value: unknown): value is LibraryPapersS
   const papers: unknown = Reflect.get(value, "papers");
   const annotations: unknown = Reflect.get(value, "annotations");
   const claims: unknown = Reflect.get(value, "claims");
+  const collections: unknown = Reflect.get(value, "collections");
   return (
     Array.isArray(papers) &&
     papers.every(isPaperRecord) &&
+    Array.isArray(collections) &&
+    collections.every(isCollectionRecord) &&
     Array.isArray(annotations) &&
     annotations.every((each) => isObject(each) && hasString(each, "paperId")) &&
     Array.isArray(claims) &&

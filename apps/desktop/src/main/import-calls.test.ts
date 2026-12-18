@@ -1,7 +1,8 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { listPapers } from "@kowhai/core";
+import { dirname, join } from "node:path";
+import { listPaperCollections, listPapers } from "@kowhai/core";
+import { sha256Of } from "@kowhai/sync";
 import { createMetadataLookup, pdfSha256 } from "@kowhai/importer";
 import { doiOrgRecording, fixtureText, replayHttp } from "@kowhai/importer/testing";
 import { describe, expect, it } from "vitest";
@@ -15,24 +16,169 @@ async function host(): Promise<LibraryHost> {
 const lookup = () =>
   createMetadataLookup(replayHttp([doiOrgRecording("nature14539"), doiOrgRecording("arxiv-1706.03762"), doiOrgRecording("missing")]).get);
 
+const rdfName = "Exported Items.rdf";
+const zoteroPdf = (label: string): Uint8Array => new TextEncoder().encode(`%PDF-1.4\n% ${label}\n%%EOF\n`);
+
+async function zoteroExport(files: Readonly<Record<string, string>>): Promise<string> {
+  const folder = join(await mkdtemp(join(tmpdir(), "kowhai-zotero-")), "Exported Items");
+  await mkdir(folder, { recursive: true });
+  const rdfPath = join(folder, rdfName);
+  await writeFile(rdfPath, fixtureText("zotero/with-files/Exported Items.rdf"));
+  for (const [path, label] of Object.entries(files)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), zoteroPdf(label));
+  }
+  return rdfPath;
+}
+
+const allFiles = {
+  "files/7/LeCun et al. - 2015 - Deep learning.pdf": "deep",
+  "files/20/Vaswani et al. - 2017 - Attention Is All You Need.pdf": "attention",
+  "files/22/Attention supplement.pdf": "supplement",
+  "files/24/Reduced order.pdf": "reduced",
+};
+
+const withFilesInput = (path: string) => ({ fileName: rdfName, text: fixtureText("zotero/with-files/Exported Items.rdf"), path });
+
+function stored(library: LibraryHost, title: string): string | undefined {
+  return listPapers(library.library).find((paper) => paper.csl.title === title)?.sha256;
+}
+
+describe("importExportFile with Zotero files", () => {
+  it("stores each paper's first PDF with it and says which PDFs were missing", async () => {
+    const library = await host();
+    const result = await importExportFile(library, withFilesInput(await zoteroExport(allFiles)));
+    expect(result.pdfs).toEqual({ added: 3, missing: 1 });
+    expect(result.problems.map((problem) => problem.message)).toContainEqual(expect.stringContaining("files/23/Thermal striping.pdf"));
+    const attention = stored(library, "Attention Is All You Need");
+    expect(attention).toBe(sha256Of(zoteroPdf("attention")));
+    expect(await library.readPaperFile(attention ?? "")).toEqual(zoteroPdf("attention"));
+    expect(stored(library, "Deep learning")).toBe(sha256Of(zoteroPdf("deep")));
+    expect(await library.paperFiles.has(sha256Of(zoteroPdf("supplement")))).toBe(false);
+    await library.close();
+  });
+
+  it("falls back to a paper's second PDF when the first is missing", async () => {
+    const library = await host();
+    const rest = Object.fromEntries(Object.entries(allFiles).filter(([path]) => !path.startsWith("files/20/")));
+    const result = await importExportFile(library, withFilesInput(await zoteroExport(rest)));
+    expect(result.pdfs).toEqual({ added: 3, missing: 1 });
+    expect(stored(library, "Attention Is All You Need")).toBe(sha256Of(zoteroPdf("supplement")));
+    await library.close();
+  });
+
+  it("gives PDFs to papers imported earlier and changes nothing on a second import", async () => {
+    const library = await host();
+    await importExportFile(library, { fileName: "library.json", text: fixtureText("zotero/library.json") });
+    const path = await zoteroExport(allFiles);
+    const first = await importExportFile(library, withFilesInput(path));
+    expect(first.pdfs).toEqual({ added: 3, missing: 1 });
+    expect(stored(library, "Deep learning")).toBe(sha256Of(zoteroPdf("deep")));
+    const second = await importExportFile(library, withFilesInput(path));
+    expect(second.pdfs).toEqual({ added: 0, missing: 1 });
+    expect(second.problems.filter((problem) => problem.message.includes("另一個 PDF"))).toEqual([]);
+    expect(listPapers(library.library)).toHaveLength(20);
+    await library.close();
+  });
+
+  it("keeps a different PDF a paper already has", async () => {
+    const library = await host();
+    await importExportFile(library, withFilesInput(await zoteroExport(allFiles)));
+    const changed = await zoteroExport({ ...allFiles, "files/7/LeCun et al. - 2015 - Deep learning.pdf": "deep, newer copy" });
+    const result = await importExportFile(library, withFilesInput(changed));
+    expect(result.problems).toContainEqual({ where: "Deep learning", message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" });
+    expect(stored(library, "Deep learning")).toBe(sha256Of(zoteroPdf("deep")));
+    await library.close();
+  });
+
+  it("says once that the export has no files when none of them are there", async () => {
+    const library = await host();
+    const result = await importExportFile(library, withFilesInput(await zoteroExport({})));
+    expect(result.pdfs).toEqual({ added: 0, missing: 4 });
+    const aboutPdfs = result.problems.filter((problem) => problem.message.includes("PDF"));
+    expect(aboutPdfs.map((problem) => problem.where)).toEqual([rdfName]);
+    expect(aboutPdfs[0]?.message).toContain("勾「匯出檔案」");
+    await library.close();
+  });
+
+  it("imports the papers but no PDFs when it does not know where the file came from", async () => {
+    const library = await host();
+    const result = await importExportFile(library, { fileName: rdfName, text: fixtureText("zotero/with-files/Exported Items.rdf") });
+    expect(result.added).toHaveLength(4);
+    expect(result.pdfs).toBeUndefined();
+    expect(result.problems.map((problem) => problem.where)).toContain(rdfName);
+    await library.close();
+  });
+
+  it("refuses a path that does not name the file it claims", async () => {
+    const library = await host();
+    const path = await zoteroExport(allFiles);
+    const result = await importExportFile(library, { ...withFilesInput(path), path: join(dirname(path), "other.rdf") });
+    expect(result.pdfs).toBeUndefined();
+    expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
+    await library.close();
+  });
+
+  it("reads no PDFs from a folder whose .rdf file is not the one imported", async () => {
+    const library = await host();
+    const path = await zoteroExport(allFiles);
+    await writeFile(path, "<rdf:RDF/>");
+    const result = await importExportFile(library, withFilesInput(path));
+    expect(result.added).toHaveLength(4);
+    expect(result.pdfs).toBeUndefined();
+    expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
+    await library.close();
+  });
+
+  it("reads no PDFs when the named .rdf file is not there", async () => {
+    const library = await host();
+    const path = await zoteroExport(allFiles);
+    const result = await importExportFile(library, { ...withFilesInput(path), path: join(dirname(dirname(path)), rdfName) });
+    expect(result.pdfs).toBeUndefined();
+    expect(listPapers(library.library).every((paper) => paper.sha256 === undefined)).toBe(true);
+    await library.close();
+  });
+});
+
 describe("importExportFile", () => {
   it("adds a Zotero export, then reports every paper as repeated the second time", async () => {
     const library = await host();
     const input = { fileName: "library.json", text: fixtureText("zotero/library.json") };
-    const first = importExportFile(library, input);
+    const first = await importExportFile(library, input);
     expect(first.added).toHaveLength(20);
     expect(first.added).toContain("Deep learning");
     expect(first.problems).toEqual([]);
-    const second = importExportFile(library, input);
+    expect(first.folders).toBeUndefined();
+    const second = await importExportFile(library, input);
     expect(second.added).toEqual([]);
     expect(second.repeated).toHaveLength(20);
     expect(listPapers(library.library)).toHaveLength(20);
     await library.close();
   });
 
+  it("puts the papers of a Zotero RDF export into its folders, including papers imported before", async () => {
+    const library = await host();
+    await importExportFile(library, { fileName: "library.json", text: fixtureText("zotero/library.json") });
+    const result = await importExportFile(library, { fileName: "My Library.rdf", text: fixtureText("zotero/library.rdf") });
+    expect(result.added).toEqual([]);
+    expect(result.repeated).toHaveLength(4);
+    expect(result.folders).toEqual([
+      "Thermal hydraulics（1 篇）",
+      "Machine learning（3 篇）",
+      "Empty for now（0 篇）",
+      "Thermal hydraulics / Thermal striping（1 篇）",
+    ]);
+    const collections = listPaperCollections(library.library);
+    expect(collections.map((found) => found.name).sort()).toEqual(["Empty for now", "Machine learning", "Thermal hydraulics", "Thermal striping"]);
+    const parent = collections.find((found) => found.name === "Thermal hydraulics");
+    expect(collections.find((found) => found.name === "Thermal striping")?.parentId).toBe(parent?.id);
+    expect(listPapers(library.library)).toHaveLength(20);
+    await library.close();
+  });
+
   it("reports a file it cannot read and adds nothing", async () => {
     const library = await host();
-    const result = importExportFile(library, { fileName: "notes.txt", text: "hello" });
+    const result = await importExportFile(library, { fileName: "notes.txt", text: "hello" });
     expect(result.added).toEqual([]);
     expect(result.problems.map((problem) => problem.where)).toEqual(["notes.txt"]);
     expect(listPapers(library.library)).toEqual([]);

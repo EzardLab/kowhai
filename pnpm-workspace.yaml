@@ -6,6 +6,7 @@ packages:
 onlyBuiltDependencies:
   - electron
   - esbuild
+  - node-pty
 
 packageExtensions:
   "@peculiar/utils@2":

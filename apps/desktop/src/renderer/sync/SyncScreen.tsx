@@ -2,7 +2,7 @@ import type { GoogleAccountStatus } from "../../shared/bridge";
 import type { LibraryNote } from "../hooks/use-library-note";
 import { useGoogleAccount } from "../hooks/use-google-account";
 import { useSyncOverview } from "../hooks/use-sync-overview";
-import { Button } from "../ui";
+import { Button, Icon } from "../ui";
 import { describeSchedule, describeSync } from "./sync-status";
 
 function GoogleControls(props: {
@@ -56,7 +56,13 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
       <div className="sync-card">
         <div className="sync-row">
           <span className="text-label">狀態</span>
-          <span data-testid="sync-status" data-state={status?.state ?? "loading"} data-mode={status?.mode ?? "loading"}>
+          <span
+            data-testid="sync-status"
+            data-state={status?.state ?? "loading"}
+            data-mode={status?.mode ?? "loading"}
+            data-problem={status?.problem ?? status?.papers?.problem ?? ""}
+            title={status?.message ?? ""}
+          >
             {describeSync(status)}
           </span>
           <Button
@@ -67,6 +73,7 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
             disabled={status === null || status.mode === "off" || status.state === "syncing"}
             onClick={syncNow}
           >
+            <Icon name="refresh" size={14} />
             立即同步
           </Button>
         </div>

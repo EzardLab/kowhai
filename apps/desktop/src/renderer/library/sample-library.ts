@@ -1,15 +1,14 @@
-import type { CslItem, Paper } from "@kowhai/core";
+import type { CslItem } from "@kowhai/core";
+import type { LibraryPaperRecord } from "../../shared/bridge";
 import { libraryPapers, type CoreLibraryData } from "./from-core";
 import type { LibraryPaper } from "./papers";
-
-const addedAt = "2026-12-13T09:00:00Z";
-const member = "m-sample";
 
 interface SampleSpec {
   readonly id: string;
   readonly csl: CslItem;
   readonly doi?: string;
   readonly arxivId?: string;
+  readonly referenceOnly?: boolean;
   readonly notes: number;
   readonly verified: number;
   readonly pending: number;
@@ -58,6 +57,7 @@ const specs: readonly SampleSpec[] = [
       "PINN",
     ),
     arxivId: "2409.01234",
+    referenceOnly: true,
     notes: 0,
     verified: 4,
     pending: 4,
@@ -88,13 +88,12 @@ const times = <T>(count: number, make: () => T): readonly T[] => Array.from({ le
 
 export const sampleLibrary: CoreLibraryData = {
   papers: specs.map(
-    (spec): Paper => ({
+    (spec): LibraryPaperRecord => ({
       id: spec.id,
       csl: spec.csl,
+      hasPdf: spec.referenceOnly !== true,
       ...(spec.doi === undefined ? {} : { doi: spec.doi }),
       ...(spec.arxivId === undefined ? {} : { arxivId: spec.arxivId }),
-      addedBy: member,
-      addedAt,
     }),
   ),
   annotations: specs.flatMap((spec) => times(spec.notes, () => ({ paperId: spec.id }))),
@@ -102,6 +101,11 @@ export const sampleLibrary: CoreLibraryData = {
     ...times(spec.verified, () => ({ paperId: spec.id, state: "verified" as const })),
     ...times(spec.pending, () => ({ paperId: spec.id, state: "pending" as const })),
   ]),
+  collections: [
+    { id: "sample-thermal", name: "熱流", paperIds: ["sample-coupled-cfd", "sample-lbe"] },
+    { id: "sample-thermal-lbe", name: "鉛鉍冷卻", parentId: "sample-thermal", paperIds: ["sample-lbe"] },
+    { id: "sample-ml", name: "機器學習", paperIds: ["sample-pinn", "sample-rom-review", "sample-uq"] },
+  ],
 };
 
 export const samplePapers: readonly LibraryPaper[] = libraryPapers(sampleLibrary);

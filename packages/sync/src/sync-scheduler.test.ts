@@ -120,6 +120,16 @@ describe("SyncScheduler", () => {
     expect(scheduler.status).toMatchObject({ failuresInARow: 0, lastFailure: undefined });
   });
 
+  it("keeps trying every 30 seconds at most while Drive cannot be reached at all", async () => {
+    const offline: SyncFailure = { ...failure(true), status: undefined, message: "Could not reach Google Drive: fetch failed" };
+    const { clock, scheduler, calls } = setup(Array.from({ length: 6 }, () => offline));
+    scheduler.start();
+    await clock.advance(200_000);
+    const gaps = calls.slice(1).map((at, index) => at - (calls[index] ?? 0));
+    expect(gaps.slice(0, 7)).toEqual([5_000, 10_000, 20_000, 30_000, 30_000, 30_000, 60_000]);
+    expect(scheduler.status.failuresInARow).toBe(0);
+  });
+
   it("waits the longest time after a failure that retrying will not fix", async () => {
     const { clock, scheduler, calls } = setup([failure(false, 400)]);
     scheduler.start();

@@ -1,0 +1,243 @@
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:z="http://www.zotero.org/namespaces/export#"
+ xmlns:dcterms="http://purl.org/dc/terms/"
+ xmlns:bib="http://purl.org/net/biblio#"
+ xmlns:foaf="http://xmlns.com/foaf/0.1/"
+ xmlns:link="http://purl.org/rss/1.0/modules/link/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:prism="http://prismstandard.org/namespaces/1.2/basic/"
+ xmlns:vcard="http://nwalsh.com/rdf/vCard#">
+    <bib:Article rdf:about="http://www.nature.com/articles/nature14539">
+        <z:itemType>journalArticle</z:itemType>
+        <dcterms:isPartOf rdf:resource="urn:issn:0028-0836"/>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>LeCun</foaf:surname>
+                        <foaf:givenName>Yann</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Bengio</foaf:surname>
+                        <foaf:givenName>Yoshua</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Hinton</foaf:surname>
+                        <foaf:givenName>Geoffrey</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <link:link rdf:resource="#item_7"/>
+        <dc:subject>
+            <z:AutomaticTag>
+                <rdf:value>Computer science</rdf:value>
+            </z:AutomaticTag>
+        </dc:subject>
+        <dc:title>Deep learning</dc:title>
+        <dcterms:abstract>Deep learning allows computational models that are composed of multiple processing layers to learn representations of data.</dcterms:abstract>
+        <dc:date>2015-05-28</dc:date>
+        <z:language>en</z:language>
+        <z:libraryCatalog>www.nature.com</z:libraryCatalog>
+        <dc:identifier>
+            <dcterms:URI>
+                <rdf:value>http://www.nature.com/articles/nature14539</rdf:value>
+            </dcterms:URI>
+        </dc:identifier>
+        <bib:pages>436-444</bib:pages>
+    </bib:Article>
+    <bib:Journal rdf:about="urn:issn:0028-0836">
+        <prism:volume>521</prism:volume>
+        <dc:title>Nature</dc:title>
+        <dc:identifier>DOI 10.1038/nature14539</dc:identifier>
+        <prism:number>7553</prism:number>
+        <dcterms:alternative>Nature</dcterms:alternative>
+        <dc:identifier>ISSN 0028-0836, 1476-4687</dc:identifier>
+    </bib:Journal>
+    <z:Attachment rdf:about="#item_7">
+        <z:itemType>attachment</z:itemType>
+        <dc:title>Full Text PDF</dc:title>
+        <z:path rdf:resource="files/7/LeCun et al. - 2015 - Deep learning.pdf"/>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <rdf:Description rdf:about="http://arxiv.org/abs/1706.03762">
+        <link:link rdf:resource="#item_20"/>
+        <link:link rdf:resource="#item_21"/>
+        <link:link rdf:resource="#item_22"/>
+        <z:itemType>preprint</z:itemType>
+        <dc:publisher>
+            <foaf:Organization>
+                <foaf:name>arXiv</foaf:name>
+            </foaf:Organization>
+        </dc:publisher>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Vaswani</foaf:surname>
+                        <foaf:givenName>Ashish</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Shazeer</foaf:surname>
+                        <foaf:givenName>Noam</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <dc:title>Attention Is All You Need</dc:title>
+        <dc:date>2017-06-12</dc:date>
+        <dc:identifier>DOI 10.48550/arXiv.1706.03762</dc:identifier>
+        <dc:identifier>
+            <dcterms:URI>
+                <rdf:value>http://arxiv.org/abs/1706.03762</rdf:value>
+            </dcterms:URI>
+        </dc:identifier>
+        <prism:number>arXiv:1706.03762</prism:number>
+    </rdf:Description>
+    <bib:Memo rdf:about="#item_9">
+        <rdf:value>&lt;p&gt;Read section 3 again.&lt;/p&gt;</rdf:value>
+    </bib:Memo>
+    <rdf:Description rdf:about="#item_11">
+        <link:link rdf:resource="#item_23"/>
+        <z:itemType>conferencePaper</z:itemType>
+        <dcterms:isPartOf>
+            <bib:Journal>
+                <dc:title>Proceedings of the 12th Nuclear Thermal-Hydraulics Meeting</dc:title>
+            </bib:Journal>
+        </dcterms:isPartOf>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Author6</foaf:surname>
+                        <foaf:givenName>Test</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Chen</foaf:surname>
+                        <foaf:givenName>Li</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <dc:title>Large eddy simulation of thermal striping in a sodium T-junction</dc:title>
+        <dc:date>2019</dc:date>
+        <dc:identifier>DOI 10.5555/kowhai.6</dc:identifier>
+        <bib:pages>101-110</bib:pages>
+    </rdf:Description>
+    <bib:BookSection rdf:about="#item_12">
+        <link:link rdf:resource="#item_24"/>
+        <z:itemType>bookSection</z:itemType>
+        <dcterms:isPartOf>
+            <bib:Book>
+                <dc:title>Natural Circulation in Liquid Metal Reactors</dc:title>
+            </bib:Book>
+        </dcterms:isPartOf>
+        <dc:publisher>
+            <foaf:Organization>
+                <vcard:adr>
+                    <vcard:Address>
+                       <vcard:locality>Cham</vcard:locality>
+                    </vcard:Address>
+                </vcard:adr>
+                <foaf:name>Springer</foaf:name>
+            </foaf:Organization>
+        </dc:publisher>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Author5</foaf:surname>
+                        <foaf:givenName>Test</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Müller</foaf:surname>
+                        <foaf:givenName>Jörg</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <bib:editors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Editor</foaf:surname>
+                        <foaf:givenName>Ada</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:editors>
+        <dc:title>Reduced-order modelling of natural circulation in a lead-cooled fast reactor</dc:title>
+        <dc:date>January 2018</dc:date>
+        <bib:pages>55-80</bib:pages>
+    </bib:BookSection>
+    <rdf:Description rdf:about="#item_13">
+        <z:itemType>webpage</z:itemType>
+        <dc:title>   </dc:title>
+    </rdf:Description>
+    <z:Attachment rdf:about="#item_20">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/20/Vaswani et al. - 2017 - Attention Is All You Need.pdf"/>
+        <dc:title>Full Text PDF</dc:title>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_21">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/21/1706.03762.html"/>
+        <dc:title>arXiv.org Snapshot</dc:title>
+        <link:type>text/html</link:type>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_22">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/22/Attention supplement.pdf"/>
+        <dc:title>Supplement</dc:title>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_23">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/23/Thermal striping.pdf"/>
+        <dc:title>Full Text</dc:title>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_24">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/24/Reduced order.pdf"/>
+        <dc:title>Chapter PDF</dc:title>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_25">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/25/Loose notes.pdf"/>
+        <dc:title>Loose notes.pdf</dc:title>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <z:Collection rdf:about="#collection_1">
+        <dc:title>Thermal hydraulics</dc:title>
+        <dcterms:hasPart rdf:resource="#collection_2"/>
+        <dcterms:hasPart rdf:resource="#item_12"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_2">
+        <dc:title>Thermal striping</dc:title>
+        <dcterms:hasPart rdf:resource="#item_11"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_3">
+        <dc:title>Machine learning</dc:title>
+        <dcterms:hasPart rdf:resource="http://www.nature.com/articles/nature14539"/>
+        <dcterms:hasPart rdf:resource="#item_7"/>
+        <dcterms:hasPart rdf:resource="http://arxiv.org/abs/1706.03762"/>
+        <dcterms:hasPart rdf:resource="#item_11"/>
+        <dcterms:hasPart rdf:resource="#item_13"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_4">
+        <dc:title>Empty for now</dc:title>
+    </z:Collection>
+</rdf:RDF>

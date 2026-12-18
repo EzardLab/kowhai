@@ -2,12 +2,30 @@ export { addAnnotation, getAnnotation, listAnnotations, removeAnnotation, replyT
 export type { AnnotationChange, NewAnnotation } from "./annotations";
 export { getPaperCandidate, isPendingCandidate, listPaperCandidates, proposePapers, rejectPaperCandidate, verifyPaperCandidate } from "./candidates";
 export type { AcceptedPaper, CandidateFilter, ProposedPaper } from "./candidates";
+export {
+  getCollectionSuggestion,
+  isPendingCollectionSuggestion,
+  listCollectionSuggestions,
+  proposeCollectionSuggestions,
+  rejectCollectionSuggestion,
+  verifyCollectionSuggestion,
+} from "./collection-suggestions";
+export type { AcceptedSuggestion, ProposedSuggestion, SkippedSuggestion, SuggestionFilter, SuggestionProposal, SuggestionSkipReason } from "./collection-suggestions";
 export { getClaim, isPendingClaim, listClaims, proposeClaims, rejectClaim, verifyClaim } from "./claims";
 export type { ClaimEdit, ClaimFilter, ClaimProposal, ProposedClaim } from "./claims";
 export { finishJob, getJob, listJobs, startJob } from "./jobs";
 export type { JobEnd, NewJob } from "./jobs";
 export { addMember, ensureMember, getMember, listMembers } from "./members";
 export type { KnownMember, NewMember } from "./members";
+export {
+  addToPaperCollection,
+  createPaperCollection,
+  getPaperCollection,
+  listPaperCollections,
+  removeFromPaperCollection,
+  removePaperCollection,
+  renamePaperCollection,
+} from "./paper-collections";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { restoreLibrary } from "./restore";

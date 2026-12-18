@@ -17,7 +17,7 @@ export function openLibrary(doc: Y.Doc, deps: LibraryDeps): Library {
   return Object.freeze({ doc, now: deps.now, newId: deps.newId });
 }
 
-export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates"] as const;
+export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions"] as const;
 export type Collection = (typeof collections)[number];
 
 export function collection(library: Library, name: Collection): Y.Map<unknown> {
@@ -26,6 +26,16 @@ export function collection(library: Library, name: Collection): Y.Map<unknown> {
 
 export function noteName(paperId: string): string {
   return `note:${paperId}`;
+}
+
+const collectedPaperPrefix = "paper:";
+
+export function collectedPaperKey(paperId: string): string {
+  return `${collectedPaperPrefix}${paperId}`;
+}
+
+export function collectedPaperIds(stored: Y.Map<unknown>): string[] {
+  return [...stored.keys()].filter((key) => key.startsWith(collectedPaperPrefix)).map((key) => key.slice(collectedPaperPrefix.length));
 }
 
 export function entry(library: Library, name: Collection, id: string): Y.Map<unknown> | undefined {

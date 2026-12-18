@@ -1,0 +1,79 @@
+import type { RailEntry, RailGroups } from "./rail";
+
+export interface RailState {
+  readonly tip?: string;
+  readonly dot?: string;
+}
+
+function RailIcon({ path }: { readonly path: string }) {
+  return (
+    <svg className="rail-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
+function RailButton({
+  entry,
+  active,
+  state,
+  onPress,
+}: {
+  readonly entry: RailEntry;
+  readonly active: boolean;
+  readonly state: RailState | undefined;
+  readonly onPress: (id: string) => void;
+}) {
+  const tip = state?.tip ?? entry.tip;
+  return (
+    <button
+      type="button"
+      className={active ? "rail-button rail-button-active" : "rail-button"}
+      aria-label={entry.label}
+      aria-current={active ? "page" : undefined}
+      aria-description={tip}
+      data-testid={`nav-${entry.id}`}
+      onClick={() => {
+        onPress(entry.id);
+      }}
+    >
+      <RailIcon path={entry.icon} />
+      {state?.dot === undefined ? null : <span className="rail-dot" data-state={state.dot} aria-hidden="true" />}
+      <span className="rail-tip" aria-hidden="true">
+        <span className="rail-tip-label">{entry.label}</span>
+        {tip === undefined ? null : <span className="rail-tip-detail">{tip}</span>}
+      </span>
+    </button>
+  );
+}
+
+export function AppRail({
+  groups,
+  activeId,
+  states,
+  hidden,
+  onPress,
+}: {
+  readonly groups: RailGroups;
+  readonly activeId: string;
+  readonly states: Readonly<Record<string, RailState>>;
+  readonly hidden: boolean;
+  readonly onPress: (id: string) => void;
+}) {
+  const buttons = (entries: readonly RailEntry[]) =>
+    entries.map((entry) => <RailButton key={entry.id} entry={entry} active={entry.id === activeId} state={states[entry.id]} onPress={onPress} />);
+  return (
+    <nav className="app-rail" aria-label="主要" data-testid="app-nav" hidden={hidden}>
+      {buttons(groups.main)}
+      {groups.paused.length === 0 ? null : (
+        <>
+          <span className="rail-divider" role="separator" />
+          <div className="rail-paused" data-testid="rail-paused">
+            {buttons(groups.paused)}
+          </div>
+        </>
+      )}
+      <div className="rail-end">{buttons(groups.end)}</div>
+    </nav>
+  );
+}

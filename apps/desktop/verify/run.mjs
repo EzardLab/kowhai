@@ -7,11 +7,28 @@ import { parseArgs } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
 import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
+import { selectedMarkText, zoteroMarks } from "./zotero-marks.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
+import { readerViewFeature } from "./features/reader-view.mjs";
+import { agentPanelFeature } from "./features/agent-panel.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
+import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
+import { readerResumeFeature } from "./features/reader-resume.mjs";
+import { readerLayoutFeature } from "./features/reader-layout.mjs";
+import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
+import { folderOrganizingFeature } from "./features/folder-organizing.mjs";
+import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
+import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
+import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
+import { syncProgressFeature } from "./features/sync-progress.mjs";
+import { agentSocketFeature } from "./features/agent-socket.mjs";
+import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
+import { libraryMcpFeature } from "./features/library-mcp.mjs";
+import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -82,12 +99,24 @@ const features = {
     const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
     await both("sync");
     await go("#/library?sample");
-    const rows = window.getByTestId("library-rows").locator(".k-paper-row");
+    const rows = window.getByTestId("library-rows").getByTestId("library-row");
     await rows.first().waitFor({ state: "visible", timeout: 5_000 });
     const rowCount = await rows.count();
-    await rows.nth(0).click();
+    const rowHeight = (await rows.first().boundingBox())?.height ?? 0;
+    const firstTitle = () => rows.first().getByTestId("library-row-title").textContent();
+    const addedFirst = await firstTitle();
+    await window.locator('[data-paper-id="sample-rom-review"]').click();
     const detail = await window.getByTestId("paper-detail").textContent();
     await both("library-sample");
+    await window.getByTestId("library-sort-year").click();
+    const newestYearFirst = await firstTitle();
+    await window.getByTestId("library-sort-title").click();
+    const titleFirst = await firstTitle();
+    const titleDirection = await window.getByTestId("library-sort-title").getAttribute("data-direction");
+    await both("library-sorted-title");
+    await window.getByTestId("library-sort-title").click();
+    await window.getByTestId("library-sort-title").click();
+    const backToAdded = await firstTitle();
     await window.getByTestId("library-search").fill("鉛");
     const filtered = await rows.count();
     await window.evaluate(() => {
@@ -100,9 +129,14 @@ const features = {
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
         { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
         { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
-        { name: "the sync screen opens from the side bar and hides the reader", pass: syncShown && readerHidden },
+        { name: "the sync screen opens from the rail and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
+        { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
+        { name: "the most recently added paper comes first", pass: addedFirst === "Uncertainty quantification for reduced-order reactor models", actual: addedFirst },
         { name: "selecting a paper shows it in the side panel", pass: detail?.includes("反應器數位分身") === true, actual: detail },
+        { name: "the year column sorts newest first", pass: newestYearFirst === "Coupled CFD and system codes for lead-cooled fast reactors", actual: newestYearFirst },
+        { name: "the title column sorts A to Z", pass: titleFirst === "Coupled CFD and system codes for lead-cooled fast reactors" && titleDirection === "asc", actual: `${titleFirst} (${titleDirection})` },
+        { name: "a third click on a column goes back to the added order", pass: backToAdded === addedFirst, actual: backToAdded },
         { name: "searching narrows the list", pass: filtered === 1, actual: filtered },
       ],
       screenshots: shots,
@@ -131,7 +165,7 @@ const features = {
     const eventText = gotEvent ? await events.first().textContent() : null;
     const eventType = gotEvent ? await events.first().getAttribute("data-type") : null;
     const eventPage = gotEvent ? await events.first().getAttribute("data-page") : null;
-    const sidebarItems = await reader.locator("#annotations .annotation").count();
+    const sidebarItems = (await waitFor(async () => (await zoteroMarks(window)).length > 0)) ? (await zoteroMarks(window)).length : 0;
     const drawn = await viewer.locator(".page canvas, .page svg").count();
     const errors = await window.getByTestId("reader-error").count();
     const highlightedShot = await evidence.screenshot(window, "read-pdf-highlighted.png");
@@ -145,7 +179,7 @@ const features = {
           pass: eventType === "highlight" && eventPage === "1" && eventText?.includes("People and agents read") === true,
           actual: { eventType, eventPage, eventText },
         },
-        { name: "zotero/reader lists the highlight in its own sidebar", pass: sidebarItems === 1, actual: sidebarItems },
+        { name: "zotero/reader holds the highlight", pass: sidebarItems === 1, actual: sidebarItems },
         { name: "the page is drawn", pass: drawn > 0, actual: drawn },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
@@ -167,11 +201,10 @@ const features = {
       await highlightLine(current.window, second);
       const twoCards = await waitFor(async () => (await events.count()) === 2);
       const quotes = twoCards ? await events.allTextContents() : [];
-      const selected = readerFrames(current.window).reader.locator("#annotations .annotation.selected");
       await events.nth(1).getByTestId("annotation-go").click();
-      const wentToSecond = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(second));
+      const wentToSecond = await waitFor(async () => (await selectedMarkText(current.window)).includes(second));
       await events.nth(0).getByTestId("annotation-go").click();
-      const wentToFirst = await waitFor(async () => ((await selected.textContent().catch(() => null)) ?? "").includes(first));
+      const wentToFirst = await waitFor(async () => (await selectedMarkText(current.window)).includes(first));
       const goShot = await evidence.screenshot(current.window, "annotate-pdf-go.png");
       const commentBox = events.nth(0).getByTestId("annotation-comment");
       await commentBox.fill(note);
@@ -179,13 +212,13 @@ const features = {
       const commented = await waitFor(
         async () =>
           (await commentBox.inputValue().catch(() => null)) === note &&
-          (await readerFrames(current.window).reader.locator("#annotations .annotation", { hasText: note }).count()) === 1,
+          (await zoteroMarks(current.window)).filter((mark) => mark.comment === note).length === 1,
       );
       await events.nth(0).locator(`[data-testid="annotation-color"][data-color="${green}"]`).click();
       const recoloured = await waitFor(async () => (await events.nth(0).getAttribute("data-color")) === green);
       await events.nth(1).getByTestId("annotation-delete").click();
       const deleted = await waitFor(async () => (await events.count()) === 1);
-      const readerItems = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1);
+      const readerItems = await waitFor(async () => (await zoteroMarks(current.window)).length === 1);
       const beforeShot = await evidence.screenshot(current.window, "annotate-pdf-edited.png");
       await current.app.close();
 
@@ -196,7 +229,7 @@ const features = {
       const keptColor = keptOne ? await kept.first().getAttribute("data-color") : null;
       const keptRelocate = keptOne ? await kept.first().getAttribute("data-relocate") : null;
       const keptComment = keptOne ? await kept.first().getByTestId("annotation-comment").inputValue() : null;
-      const redrawn = await waitFor(async () => (await readerFrames(current.window).reader.locator("#annotations .annotation").count()) === 1, 30_000);
+      const redrawn = await waitFor(async () => (await zoteroMarks(current.window)).length === 1, 30_000);
       const errors = await current.window.getByTestId("reader-error").count();
       const afterShot = await evidence.screenshot(current.window, "annotate-pdf-reopened.png");
       return {
@@ -222,6 +255,59 @@ const features = {
           { name: "no reader error is shown", pass: errors === 0, actual: errors },
         ],
         screenshots: [goShot, beforeShot, afterShot],
+      };
+    } finally {
+      await current?.app.close().catch(() => current.app.process().kill());
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+  },
+  "annotate-shapes": async ({ evidence }) => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-shapes-"));
+    const boxed = "Check the second figure";
+    let current;
+    try {
+      current = await launchReader(userDataDir);
+      const card = (type) => current.window.locator(`[data-testid="annotation-event"][data-type="${type}"]`);
+      await readerFrames(current.window).viewer.locator(".textLayer span").first().waitFor({ timeout: 30_000 });
+      const page = await pointerOnFirstPage(current.window);
+      await pickReaderTool(current.window, "ink");
+      await page.drag([0.2, 0.3], [0.5, 0.45]);
+      const inkCard = await waitFor(async () => (await card("ink").count()) === 1);
+      await pickReaderTool(current.window, "area");
+      await page.drag([0.55, 0.3], [0.85, 0.55]);
+      const imageCard = await waitFor(async () => (await card("image").count()) === 1);
+      await pickReaderTool(current.window, "text");
+      await page.click([0.3, 0.75]);
+      const textCard = await waitFor(async () => (await card("text").count()) === 1);
+      const words = card("text").getByTestId("annotation-comment");
+      await words.fill(boxed);
+      await words.blur();
+      const typed = await waitFor(async () => ((await card("text").textContent().catch(() => null)) ?? "").includes(boxed));
+      const unsupported = await current.window.getByTestId("annotation-unsupported").count();
+      const madeShot = await evidence.screenshot(current.window, "annotate-shapes-made.png");
+      await current.app.close();
+
+      current = await launchReader(userDataDir);
+      const kept = current.window.getByTestId("annotation-event");
+      const keptThree = await waitFor(async () => (await kept.count()) === 3, 30_000);
+      const keptTypes = keptThree ? await kept.evaluateAll((cards) => cards.map((each) => each.getAttribute("data-type")).sort()) : [];
+      const keptWords = keptThree ? await card("text").textContent() : null;
+      const redrawn = await waitFor(async () => (await zoteroMarks(current.window)).length === 3, 30_000);
+      const errors = await current.window.getByTestId("reader-error").count();
+      const reopenedShot = await evidence.screenshot(current.window, "annotate-shapes-reopened.png");
+      return {
+        checks: [
+          { name: "an ink stroke becomes a card", pass: inkCard },
+          { name: "an image area becomes a card", pass: imageCard },
+          { name: "a text box becomes a card", pass: textCard },
+          { name: "words typed for the text box show on its card", pass: typed },
+          { name: "nothing is reported as unsaveable", pass: unsupported === 0, actual: unsupported },
+          { name: "after a restart all three are still there", pass: keptThree && JSON.stringify(keptTypes) === JSON.stringify(["image", "ink", "text"]), actual: keptTypes },
+          { name: "after a restart the text box keeps its words", pass: keptWords?.includes(boxed) === true, actual: keptWords },
+          { name: "zotero/reader draws all three again", pass: redrawn },
+          { name: "no reader error is shown", pass: errors === 0, actual: errors },
+        ],
+        screenshots: [madeShot, reopenedShot],
       };
     } finally {
       await current?.app.close().catch(() => current.app.process().kill());
@@ -281,7 +367,7 @@ const features = {
           { name: "A's offline edit survives a restart", pass: aKept === "A: shared note", actual: aKept },
           { name: "B ends with both offline edits", pass: bMerged === "A: shared note :B", actual: bMerged },
           { name: "A ends with both offline edits", pass: aMerged === "A: shared note :B", actual: aMerged },
-          { name: "the status line says it synced", pass: statusText?.startsWith("Synced.") === true, actual: statusText },
+          { name: "the status line says it synced", pass: statusText?.startsWith("已同步") === true, actual: statusText },
           { name: "B gets A's next edit without pressing sync", pass: bAuto },
           { name: "the screen says when it last synced", pass: scheduleText?.includes("上次同步") === true, actual: scheduleText },
           { name: "automatic sync can be turned off", pass: autoOff },
@@ -309,6 +395,7 @@ const features = {
         env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_EXPORT_FOLDER: exportParent },
       });
       const window = await opened.firstWindow();
+      await wideWindow(opened, window);
       const syncNow = async () => {
         await window.getByTestId("nav-sync").click();
         await window.getByTestId("sync-now").click();
@@ -351,7 +438,7 @@ const features = {
       return {
         checks: [
           { name: "the seeded paper arrives through the sync folder", pass: firstSync && secondSync },
-          { name: "the versions screen opens from the side bar", pass: screenShown },
+          { name: "the versions screen opens from the rail", pass: screenShown },
           { name: "an automatic version is saved at start", pass: autoAtStart },
           { name: "a named version appears in the list", pass: savedShown },
           { name: "export writes kowhai-library with its manifest", pass: manifest },
@@ -443,7 +530,14 @@ const features = {
   "quote-jump": quoteJumpFeature,
   "claim-quote": claimQuoteFeature,
   "relocate-annotation": relocateAnnotationFeature,
+  "reader-view": readerViewFeature,
+  "agent-panel": agentPanelFeature,
   "find-papers": findPapersFeature,
+  "open-synced-pdf": openSyncedPdfFeature,
+  "reader-resume": readerResumeFeature,
+  "reader-layout": readerLayoutFeature,
+  "reader-reading-mode": readerReadingModeFeature,
+  "folder-organizing": folderOrganizingFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -516,7 +610,7 @@ const features = {
     const errors = await window.getByTestId("import-error").count();
     return {
       checks: [
-        { name: "匯入 opens from the side bar", pass: shown },
+        { name: "匯入 opens from the rail", pass: shown },
         { name: "the 20-paper Zotero export adds 20 papers", pass: firstDone && added === 20, actual: added },
         { name: "importing the same file again adds nothing and lists 20 repeats", pass: secondDone && secondText === "新增 0 篇，20 篇已在書庫", actual: secondText },
         { name: "text with no DOI or arXiv id says so", pass: problemText?.includes("找不到 DOI 或 arXiv 編號") === true, actual: problemText },
@@ -526,6 +620,58 @@ const features = {
       screenshots: [firstShot, problemShot, pdfShot],
     };
   },
+  "zotero-folders": async ({ window, evidence }) => {
+    const rdfFile = join(repoRoot, "packages/importer/test/fixtures/zotero/library.rdf");
+    const folder = (name) => window.getByTestId("nav-collection").filter({ hasText: name });
+    const title = window.getByTestId("library-title");
+    const rows = window.getByTestId("library-rows").locator(":scope > *");
+    await window.getByTestId("nav-import").click();
+    await window.getByTestId("import-file").setInputFiles(rdfFile);
+    const summary = window.getByTestId("import-summary");
+    const imported = await summary.filter({ hasText: "放進 4 個資料夾" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const summaryText = await summary.textContent();
+    const folderLines = await window.getByTestId("import-folders").locator("li").allTextContents();
+    const importShot = await evidence.screenshot(window, "zotero-folders-import.png");
+    await openLibrary(window);
+    const topLevel = await window.getByTestId("nav-collection").locator(".nav-item-label").allTextContents();
+    await folder("Machine learning").click();
+    const mlTitle = await title.textContent();
+    const mlRows = await rows.count();
+    await window.getByTestId("nav-collection-toggle").first().click();
+    const opened = await folder("Thermal striping").waitFor({ timeout: 5_000 }).then(() => true, () => false);
+    await folder("Thermal striping").click();
+    const childTitle = await title.textContent();
+    const childRows = await rows.count();
+    const treeShot = await evidence.screenshot(window, "zotero-folders-tree.png");
+    await showAllPapers(window);
+    const allTitle = await title.textContent();
+    return {
+      checks: [
+        { name: "a Zotero RDF export files papers into 4 folders", pass: imported, actual: summaryText },
+        {
+          name: "the report lists each folder with its paper count",
+          pass: folderLines.join("|") === "Thermal hydraulics（1 篇）|Machine learning（3 篇）|Empty for now（0 篇）|Thermal hydraulics / Thermal striping（1 篇）",
+          actual: folderLines,
+        },
+        { name: "the folders column lists the top folders by name", pass: topLevel.join("|") === "Empty for now|Machine learning|Thermal hydraulics", actual: topLevel },
+        { name: "a folder shows only its papers", pass: mlTitle === "Machine learning" && mlRows === 3, actual: `${mlTitle} ${mlRows}` },
+        {
+          name: "a subfolder opens under its parent and shows its paper",
+          pass: opened && childTitle === "Thermal hydraulics / Thermal striping" && childRows === 1,
+          actual: `${childTitle} ${childRows}`,
+        },
+        { name: "全部論文 shows the whole library again", pass: allTitle === "全部論文", actual: allTitle },
+      ],
+      screenshots: [importShot, treeShot],
+    };
+  },
+  "zotero-pdfs": zoteroPdfsFeature,
+  "two-column-nav": twoColumnNavFeature,
+  "sync-progress": syncProgressFeature,
+  "agent-socket": agentSocketFeature,
+  "folder-suggestions": folderSuggestionsFeature,
+  "library-mcp": libraryMcpFeature,
+  "icon-buttons": iconButtonsFeature,
 };
 
 async function loadSeed() {
@@ -547,6 +693,7 @@ async function loadSeed() {
 async function launchReader(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
   await readerFrames(window).viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
@@ -577,6 +724,34 @@ async function highlightLine(window, text) {
   await window.mouse.up();
 }
 
+async function pickReaderTool(window, name) {
+  const tool = readerFrames(window).reader.locator(`.toolbar-button.${name}`);
+  if (!((await tool.getAttribute("class")) ?? "").split(" ").includes("active")) {
+    await tool.click();
+  }
+}
+
+async function pointerOnFirstPage(window) {
+  const page = readerFrames(window).viewer.locator('.page[data-page-number="1"]');
+  const box = await page.boundingBox();
+  if (box === null) {
+    throw new Error("The first page has no position on screen");
+  }
+  const position = ([fx, fy]) => ({ x: box.width * fx, y: box.height * fy });
+  return {
+    async drag(from, to) {
+      await page.hover({ position: position(from), force: true });
+      await window.mouse.down();
+      for (let step = 1; step <= 10; step += 1) {
+        const t = step / 10;
+        await page.hover({ position: position([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]), force: true });
+      }
+      await window.mouse.up();
+    },
+    click: (spot) => page.click({ position: position(spot), force: true }),
+  };
+}
+
 async function launchProfile(userDataDir, syncFolder) {
   const app = await electron.launch({
     args: [appDir, `--user-data-dir=${userDataDir}`],
@@ -584,6 +759,7 @@ async function launchProfile(userDataDir, syncFolder) {
     env: { ...process.env, KOWHAI_SYNC_FOLDER: syncFolder, KOWHAI_SYNC_INTERVAL_MS: "1000" },
   });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("nav-sync").click();
   await window.getByTestId("test-note").waitFor({ state: "visible", timeout: 15_000 });
   await waitFor(() => window.getByTestId("test-note").isEnabled());
@@ -693,6 +869,7 @@ async function main() {
   try {
     app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
     const window = await app.firstWindow();
+    await wideWindow(app, window);
     report.doctor = {
       pid: app.process().pid,
       electron: await app.evaluate(() => process.versions.electron),

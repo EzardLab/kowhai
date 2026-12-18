@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
 import {
   ipcChannels,
   isAgentSelfTestResult,
@@ -26,9 +26,12 @@ import {
   type VersionSummary,
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
+import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
+import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
+import { agentTerminal } from "./agent-terminal";
 import { findPapers } from "./find-papers";
-import { parseAnnotationId, parsePaper, parseRecord, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
+import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
 
@@ -60,6 +63,14 @@ async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isGoogleAccountStatus(value)) {
     throw new Error("Main returned an unexpected Google sign-in status");
+  }
+  return value;
+}
+
+async function invokeClassifyOutcome(channel: string, input: unknown): Promise<ClassifyOutcome> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isClassifyOutcome(value)) {
+    throw new Error("Main returned an unexpected classify outcome");
   }
   return value;
 }
@@ -96,6 +107,17 @@ const reader: ReaderBridge = {
     }
     return paper;
   },
+  openStoredPaper: async (paperId) => {
+    const checked = parsePaperId(paperId);
+    if (checked === undefined) {
+      throw new TypeError("A paper id must be a non-empty string");
+    }
+    const result = parseStoredPaperResult(await ipcRenderer.invoke(readerChannels.openStoredPaper, checked));
+    if (result === undefined) {
+      throw new Error("Main returned an unexpected stored paper");
+    }
+    return result;
+  },
   addAnnotation: (request) => invokeRecord(readerChannels.addAnnotation, request),
   updateAnnotation: (request) => invokeRecord(readerChannels.updateAnnotation, request),
   removeAnnotation: async (id) => {
@@ -120,11 +142,19 @@ const bridge: KowhaiBridge = {
       return value;
     },
   },
+  agentTerminal,
   library: {
     listPapers: async (): Promise<LibraryPapersSnapshot> => {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);
       if (!isLibraryPapersSnapshot(value)) {
         throw new Error("Main returned an unexpected list of papers");
+      }
+      return value;
+    },
+    changeCollection: async (action: CollectionAction): Promise<CollectionOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(collectionChannel, action);
+      if (!isCollectionOutcome(value)) {
+        throw new Error("Main returned an unexpected folder outcome");
       }
       return value;
     },
@@ -248,8 +278,20 @@ const bridge: KowhaiBridge = {
     confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
     reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
   },
+  classify: {
+    pending: async () => {
+      const value: unknown = await ipcRenderer.invoke(classifyChannels.pending);
+      if (!isClassifySuggestions(value)) {
+        throw new Error("Main returned an unexpected list of folder suggestions");
+      }
+      return value;
+    },
+    accept: (suggestionId: string) => invokeClassifyOutcome(classifyChannels.accept, suggestionId),
+    reject: (suggestionId: string, reason: string) => invokeClassifyOutcome(classifyChannels.reject, { suggestionId, reason }),
+  },
   findPapers,
   importer: {
+    pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
     pdf: (input) => invokeImport(importChannels.pdf, input),

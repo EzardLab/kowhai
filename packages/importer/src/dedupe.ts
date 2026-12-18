@@ -99,3 +99,15 @@ export function matchingPaper<T extends KnownPaper>(existing: readonly T[], inco
     return keys.some((candidate) => known.includes(candidate));
   });
 }
+
+export function paperFinder<T extends KnownPaper>(existing: readonly T[]): (incoming: KnownPaper) => T | undefined {
+  const byKey = new Map<string, T>();
+  for (const paper of existing) {
+    for (const key of allKeys(paper)) {
+      if (!byKey.has(key)) {
+        byKey.set(key, paper);
+      }
+    }
+  }
+  return (incoming) => paperKeys(incoming).map((key) => byKey.get(key)).find((found) => found !== undefined);
+}

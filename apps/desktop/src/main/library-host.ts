@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
-import { ensureMember, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
+import { ensureMember, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
   LibrarySync,
   LocalPaperFiles,
@@ -13,15 +13,21 @@ import {
   paperFileHashes,
   sha256Of,
   syncOrigin,
+  syncProblemOf,
+  type ArrangeReport,
+  type PaperPlace,
   type PaperFileSyncResult,
   type RemotePaperFiles,
   type RemoteStore,
   type SchedulerTimers,
+  type SyncReport,
   type SyncResult,
   type SyncSchedulerStatus,
 } from "@kowhai/sync";
+import { citationKeys } from "@kowhai/versions";
 import * as Y from "yjs";
-import type { LibraryChange, SyncMode, SyncOverview, SyncStatus } from "../shared/bridge";
+import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncProgress, SyncStatus } from "../shared/bridge";
+import { writeAtomically } from "./write-atomically";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
@@ -56,26 +62,60 @@ const stoppedSchedule: SyncSchedulerStatus = {
   nextSyncAt: undefined,
 };
 
-function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefined): string {
-  if (!result.ok) {
-    return result.message;
+function paperPlaces(library: Library): PaperPlace[] {
+  const papers = listPapers(library);
+  const keys = citationKeys(papers);
+  return papers.flatMap((paper) => {
+    const name = keys.get(paper.id);
+    return paper.sha256 === undefined || name === undefined ? [] : [{ paperId: paper.id, sha256: paper.sha256, name }];
+  });
+}
+
+function describeArranged(report: ArrangeReport | undefined): string {
+  if (report === undefined || (report.changed === 0 && report.waiting === 0 && report.problem === undefined)) {
+    return "";
   }
+  const problem = report.problem === undefined ? "" : ` ${report.problem}`;
+  return ` Drive folders: ${String(report.changed)} file(s) put in place, ${String(report.waiting)} waiting.${problem}`;
+}
+
+function describeResult(result: SyncResult, papers: PaperFileSyncResult | undefined, arranged: ArrangeReport | undefined): string {
+  return result.ok ? `${describeSynced(result, papers)}${describeArranged(arranged)}` : result.message;
+}
+
+function describeSynced(result: SyncReport, papers: PaperFileSyncResult | undefined): string {
   const library = `Synced. Read ${String(result.downloaded.length)} device file(s), ${result.uploaded ? "uploaded" : "nothing to upload"}, ${String(result.storeCalls)} store call(s).`;
-  if (papers === undefined || !papers.ok) {
+  if (papers === undefined) {
     return library;
+  }
+  if (!papers.ok) {
+    return `${library} Paper files: ${papers.message}`;
   }
   const problems = papers.missing.length + papers.damaged.length;
   return `${library} Paper files: ${String(papers.uploaded.length)} uploaded, ${String(papers.downloaded.length)} downloaded${problems === 0 ? "" : `, ${String(problems)} not available`}.`;
 }
 
-function asSyncFailure(library: SyncResult, papers: PaperFileSyncResult & { readonly ok: false }): SyncResult {
+function summarizePapers(papers: PaperFileSyncResult | undefined, remote: "drive" | "folder"): PaperSyncSummary | null {
+  if (papers === undefined) {
+    return null;
+  }
+  if (!papers.ok) {
+    return {
+      uploaded: papers.uploaded.length,
+      downloaded: papers.downloaded.length,
+      notUploadedYet: 0,
+      damaged: 0,
+      failed: papers.failedFiles.length,
+      problem: syncProblemOf(papers, remote),
+    };
+  }
   return {
-    ok: false,
-    storeCalls: library.storeCalls + papers.storeCalls,
-    downloaded: library.downloaded,
-    message: `Paper files: ${papers.message}`,
-    status: papers.status,
-    retryable: papers.retryable,
+    uploaded: papers.uploaded.length,
+    downloaded: papers.downloaded.length,
+    notUploadedYet: papers.missing.length,
+    damaged: papers.damaged.length,
+    failed: 0,
+    problem: null,
   };
 }
 
@@ -92,12 +132,6 @@ async function readOptional(path: string): Promise<Buffer | undefined> {
     }
     throw error;
   }
-}
-
-async function writeAtomically(path: string, bytes: Uint8Array | string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  await writeFile(temporary, bytes);
-  await rename(temporary, path);
 }
 
 async function loadDeviceId(dataDir: string): Promise<string> {
@@ -145,6 +179,8 @@ export class LibraryHost {
   #schedule: SyncSchedulerStatus = stoppedSchedule;
   #lastResult: SyncResult | undefined;
   #lastPaperResult: PaperFileSyncResult | undefined;
+  #lastArranged: ArrangeReport | undefined;
+  #uploading: SyncProgress | null = null;
   #autoSync: boolean;
   readonly #timers: SchedulerTimers | undefined;
   readonly #scheduleOptions: SyncSchedule;
@@ -168,7 +204,7 @@ export class LibraryHost {
     this.#autoSync = options.autoSync ?? false;
     this.#timers = options.timers;
     this.#scheduleOptions = options.schedule ?? {};
-    this.#status = { mode: "off", state: "never", message: "", deviceId };
+    this.#status = { mode: "off", state: "never", message: "", deviceId, problem: null, papers: null, uploading: null, foldersWaiting: 0 };
     doc.on("update", this.#onUpdate);
     doc.on("afterTransaction", this.#afterTransaction);
     this.useStore(options.mode, options.store, options.paperStore);
@@ -254,19 +290,31 @@ export class LibraryHost {
       const papers =
         paperStore === undefined
           ? undefined
-          : new PaperFileSync({ local: this.paperFiles, remote: paperStore, wanted: () => paperFileHashes(this.library) });
+          : new PaperFileSync({
+              local: this.paperFiles,
+              remote: paperStore,
+              wanted: () => paperFileHashes(this.library),
+              onUploadProgress: (progress) => {
+                if (this.#sync === sync) {
+                  this.#uploading = progress;
+                  this.#refreshStatus();
+                }
+              },
+            });
       const scheduler = new SyncScheduler({
         ...this.#scheduleOptions,
         ...(this.#timers === undefined ? {} : { timers: this.#timers }),
         sync: async () => {
           const result = await sync.sync();
           const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
-          const combined = paperResult !== undefined && !paperResult.ok ? asSyncFailure(result, paperResult) : result;
+          this.#uploading = null;
+          const arranged = result.ok ? await paperStore?.arrange?.(paperPlaces(this.library)) : undefined;
           if (this.#sync === sync) {
-            this.#lastResult = combined;
+            this.#lastResult = result;
             this.#lastPaperResult = paperResult;
+            this.#lastArranged = arranged;
           }
-          return combined;
+          return result;
         },
       });
       this.#sync = sync;
@@ -320,16 +368,38 @@ export class LibraryHost {
     await this.#saving;
   }
 
-  async close(): Promise<void> {
+  async close(options: { readonly sendUnsyncedEditForMs?: number } = {}): Promise<void> {
     if (this.#closed) {
       return;
     }
     await this.flush();
+    await this.#sendUnsyncedEdit(options.sendUnsyncedEditForMs ?? 0);
     this.#closed = true;
     this.#doc.off("update", this.#onUpdate);
     this.#doc.off("afterTransaction", this.#afterTransaction);
     this.#stopSync();
     this.#refreshStatus();
+  }
+
+  async #sendUnsyncedEdit(waitMs: number): Promise<void> {
+    const sync = this.#sync;
+    if (sync === undefined || waitMs <= 0 || !this.#autoSync || !sync.hasLocalChanges) {
+      return;
+    }
+    this.#scheduler?.stop();
+    let stopWaiting: () => void = () => undefined;
+    const gaveUp = new Promise<void>((resolve) => {
+      const handle = setTimeout(resolve, waitMs);
+      stopWaiting = () => {
+        clearTimeout(handle);
+      };
+    });
+    const sent = sync.sync().then(
+      () => undefined,
+      () => undefined,
+    );
+    await Promise.race([sent, gaveUp]);
+    stopWaiting();
   }
 
   #switchedOffDuring(scheduler: SyncScheduler): boolean {
@@ -346,16 +416,24 @@ export class LibraryHost {
     this.#schedule = stoppedSchedule;
     this.#lastResult = undefined;
     this.#lastPaperResult = undefined;
+    this.#lastArranged = undefined;
+    this.#uploading = null;
   }
 
   #refreshStatus(): void {
     const result = this.#lastResult;
     const state = this.#schedule.syncing ? "syncing" : result === undefined ? "never" : result.ok ? "ok" : "failed";
+    const remote = this.#mode === "drive" ? "drive" : "folder";
+    const settled = state !== "syncing" && result !== undefined;
     this.#status = {
       mode: this.#mode,
       state,
-      message: state === "syncing" || result === undefined ? "" : describeResult(result, this.#lastPaperResult),
+      message: settled ? describeResult(result, this.#lastPaperResult, this.#lastArranged) : "",
       deviceId: this.deviceId,
+      problem: settled && !result.ok ? syncProblemOf(result, remote) : null,
+      papers: settled && result.ok ? summarizePapers(this.#lastPaperResult, remote) : null,
+      uploading: state === "syncing" ? this.#uploading : null,
+      foldersWaiting: this.#lastArranged?.waiting ?? 0,
     };
     this.#emitSync();
   }
