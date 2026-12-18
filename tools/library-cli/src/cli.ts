@@ -10,6 +10,7 @@ export const usage = [
   "       library-cli folders list",
   "       library-cli classify pending",
   "       library-cli classify propose <suggestions.json> [--allow-new-folders]",
+  "       library-cli mcp [--data-dir <folder>]   (MCP server on stdio for Claude Code)",
   "Suggestions stay pending until a member accepts or rejects them in Kowhai.",
 ].join("\n");
 

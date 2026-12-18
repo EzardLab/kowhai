@@ -24,6 +24,7 @@ import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
+import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -664,6 +665,7 @@ const features = {
   "sync-progress": syncProgressFeature,
   "agent-socket": agentSocketFeature,
   "folder-suggestions": folderSuggestionsFeature,
+  "library-mcp": libraryMcpFeature,
 };
 
 async function loadSeed() {
