@@ -229,6 +229,106 @@ describe("collection suggestions", () => {
   });
 });
 
+describe("moving papers and making folders by suggestion", () => {
+  const several = { severalPerPaper: true };
+
+  it("a verified move puts the paper in the new folder and takes it out of the old one only", () => {
+    const { library, ezard, first, second, reactors, jobId } = seeded();
+    const twins = value(createPaperCollection(library, ezard.id, "Twins")).id;
+    const other = value(createPaperCollection(library, ezard.id, "Other")).id;
+    value(addToPaperCollection(library, reactors, [first, second]));
+    value(addToPaperCollection(library, other, [first]));
+    const pending = at(
+      value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, fromCollectionId: reactors, target: { kind: "existing", collectionId: twins }, reason: "r" }], several)).proposed,
+      0,
+    );
+    expect(pending.fromCollectionId).toBe(reactors);
+    expect(getPaperCollection(library, reactors)?.paperIds).toEqual([first, second].sort());
+    value(verifyCollectionSuggestion(library, pending, ezard));
+    expect(getPaperCollection(library, reactors)?.paperIds).toEqual([second]);
+    expect(getPaperCollection(library, twins)?.paperIds).toEqual([first]);
+    expect(getPaperCollection(library, other)?.paperIds).toEqual([first]);
+  });
+
+  it("a move to a folder that already holds the paper still takes it out of the old one", () => {
+    const { library, ezard, first, reactors, jobId } = seeded();
+    const twins = value(createPaperCollection(library, ezard.id, "Twins")).id;
+    value(addToPaperCollection(library, reactors, [first]));
+    value(addToPaperCollection(library, twins, [first]));
+    const target = { kind: "new", name: "twins" } as const;
+    const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, fromCollectionId: reactors, target, reason: "r" }], several)).proposed, 0);
+    value(verifyCollectionSuggestion(library, pending, ezard));
+    expect(getPaperCollection(library, reactors)?.paperIds).toEqual([]);
+    expect(getPaperCollection(library, twins)?.paperIds).toEqual([first]);
+  });
+
+  it("a move whose old folder has gone since still files the paper", () => {
+    const { library, ezard, first, reactors, jobId } = seeded();
+    const twins = value(createPaperCollection(library, ezard.id, "Twins")).id;
+    value(addToPaperCollection(library, reactors, [first]));
+    const target = { kind: "existing", collectionId: twins } as const;
+    const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ paperId: first, fromCollectionId: reactors, target, reason: "r" }], several)).proposed, 0);
+    value(removePaperCollection(library, reactors));
+    expect(value(verifyCollectionSuggestion(library, pending, ezard)).collection.paperIds).toEqual([first]);
+  });
+
+  it("a suggestion without a paper makes an empty folder when a member verifies it, and nothing before", () => {
+    const { library, ezard, reactors, jobId } = seeded();
+    const target = { kind: "new", name: "Thermal", parentId: reactors } as const;
+    const pending = at(value(proposeCollectionSuggestions(library, jobId, [{ target, reason: "r" }], several)).proposed, 0);
+    expect(listPaperCollections(library).map((found) => found.name)).toEqual(["Reactors"]);
+    expect(value(verifyCollectionSuggestion(library, pending, ezard)).collection).toMatchObject({ name: "Thermal", parentId: reactors, paperIds: [] });
+  });
+
+  it("refuses a suggestion without a paper that does not make a folder", () => {
+    const { library, reactors, jobId } = seeded();
+    const bad = [
+      { target: { kind: "existing", collectionId: reactors }, reason: "r" },
+      { fromCollectionId: reactors, target: { kind: "new", name: "Thermal" }, reason: "r" },
+    ] as const;
+    for (const suggestion of bad) {
+      expectNoWrite(library, () => { expect(proposeCollectionSuggestions(library, jobId, [suggestion], several)).toMatchObject({ ok: false, error: "invalid-input" }); });
+    }
+  });
+
+  it("lets one paper be suggested for several folders, but not twice for the same folder or moved twice out of the same one", () => {
+    const { library, ezard, first, second, reactors, jobId } = seeded();
+    const twins = value(createPaperCollection(library, ezard.id, "Twins")).id;
+    value(addToPaperCollection(library, reactors, [first]));
+    const toTwins = { paperId: first, target: { kind: "existing", collectionId: twins }, reason: "r" } as const;
+    const proposal = value(
+      proposeCollectionSuggestions(
+        library,
+        jobId,
+        [
+          { ...toTwins, fromCollectionId: reactors },
+          { paperId: first, target: { kind: "new", name: "Cores" }, reason: "r" },
+          { target: { kind: "new", name: "Cores" }, reason: "r" },
+          toTwins,
+          { paperId: first, fromCollectionId: reactors, target: { kind: "new", name: "Other" }, reason: "r" },
+          { target: { kind: "new", name: "cores " }, reason: "r" },
+          { target: { kind: "new", name: "reactors" }, reason: "r" },
+          { paperId: second, fromCollectionId: reactors, target: { kind: "existing", collectionId: twins }, reason: "r" },
+          { paperId: first, fromCollectionId: reactors, target: { kind: "existing", collectionId: reactors }, reason: "r" },
+          { paperId: first, fromCollectionId: "missing", target: { kind: "existing", collectionId: twins }, reason: "r" },
+        ],
+        several,
+      ),
+    );
+    expect(proposal.proposed).toHaveLength(3);
+    expect(proposal.skipped.map((skip) => skip.reason)).toEqual([
+      "duplicate",
+      "duplicate",
+      "duplicate",
+      "collection-exists",
+      "not-in-collection",
+      "already-in-collection",
+      "collection-not-found",
+    ]);
+    expect(value(proposeCollectionSuggestions(library, jobId, [toTwins], several)).skipped.map((skip) => skip.reason)).toEqual(["already-pending"]);
+  });
+});
+
 const stepArbitrary = fc.oneof(
   fc.record({ kind: fc.constant("propose" as const), paper: fc.nat({ max: 3 }), folder: fc.nat({ max: 3 }), fresh: fc.boolean() }),
   fc.record({ kind: fc.constant("verify" as const), pick: fc.nat({ max: 20 }) }),
@@ -268,7 +368,7 @@ describe("collection suggestion review", () => {
             continue;
           }
           const placed = value(verifyCollectionSuggestion(library, picked, ezard)).collection;
-          expected.add(`${placed.parentId ?? ""}/${placed.name}:${picked.paperId}`);
+          expected.add(`${placed.parentId ?? ""}/${placed.name}:${picked.paperId ?? ""}`);
           if (picked.target.kind === "new") {
             expect(placed.name).toBe(picked.target.name);
           } else {
@@ -276,7 +376,7 @@ describe("collection suggestion review", () => {
           }
         }
         expect(memberships(library)).toEqual([...expected].sort());
-        expect(listCollectionSuggestions(library).every((found) => papers.includes(found.paperId) && found.paperId !== "missing")).toBe(true);
+        expect(listCollectionSuggestions(library).every((found) => found.paperId !== undefined && papers.includes(found.paperId) && found.paperId !== "missing")).toBe(true);
       }),
     );
   });

@@ -262,14 +262,17 @@ export async function runClassifyJob(library: Library, input: ClassifyJobInput):
       return finish({ outcome: "failed", summary: proposed.message.slice(0, 500) }, error);
     }
     for (const suggestion of proposed.value.proposed) {
-      reports.set(suggestion.paperId, { paperId: suggestion.paperId, outcome: { kind: "proposed", suggestion } });
+      if (suggestion.paperId !== undefined) {
+        reports.set(suggestion.paperId, { paperId: suggestion.paperId, outcome: { kind: "proposed", suggestion } });
+      }
       if (suggestion.target.kind === "new" && !newFolderNames.includes(suggestion.target.name)) {
         newFolderNames.push(suggestion.target.name);
       }
     }
     for (const skipped of proposed.value.skipped) {
-      if (!reports.has(skipped.suggestion.paperId)) {
-        reports.set(skipped.suggestion.paperId, { paperId: skipped.suggestion.paperId, outcome: { kind: "skipped", reason: skipped.reason } });
+      const { paperId } = skipped.suggestion;
+      if (paperId !== undefined && !reports.has(paperId)) {
+        reports.set(paperId, { paperId, outcome: { kind: "skipped", reason: skipped.reason } });
       }
     }
   }
