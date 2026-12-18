@@ -28,7 +28,7 @@ export interface ClassifyProposeInput {
   readonly allowNewFolders: boolean;
 }
 
-export type ClassifySkip = "paper-not-found" | "collection-not-found" | "already-in-collection" | "already-pending" | "duplicate" | "new-folder-not-allowed" | "no-folder";
+export type ClassifySkip = "paper-not-found" | "collection-not-found" | "already-in-collection" | "not-in-collection" | "collection-exists" | "already-pending" | "duplicate" | "new-folder-not-allowed" | "no-folder";
 
 export type ClassifyProposeOutcome =
   | {

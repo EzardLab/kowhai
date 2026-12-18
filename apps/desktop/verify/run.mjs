@@ -14,6 +14,7 @@ import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
+import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
@@ -533,6 +534,7 @@ const features = {
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
   "find-papers": findPapersFeature,
+  "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
   "reader-layout": readerLayoutFeature,

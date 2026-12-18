@@ -19,6 +19,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |
+| Ask the AI for a paper's claims | `extract-claims` | [extract-claims.md](extract-claims.md) |
 | Import papers | `import` | [import.md](import.md) |
 | Zotero folders (資料夾) | `zotero-folders` | [zotero-folders.md](zotero-folders.md) |
 | PDFs from a Zotero export with files | `zotero-pdfs` | [zotero-pdfs.md](zotero-pdfs.md) |
