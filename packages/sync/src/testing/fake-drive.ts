@@ -39,7 +39,7 @@ export const fakeDriveSimpleUploadLimit = 5 * 1024 * 1024;
 const appPropertiesSchema = z
   .record(z.string(), z.string())
   .refine((properties) => Object.entries(properties).every(([key, value]) => new TextEncoder().encode(key + value).length <= largestProperty), {
-    message: "An app property is limited to 124 bytes, key and value together",
+    error: "An app property is limited to 124 bytes, key and value together",
   });
 const metadataSchema = z.object({
   name: z.string(),
