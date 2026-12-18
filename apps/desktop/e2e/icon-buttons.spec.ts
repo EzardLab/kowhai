@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
+import { wideWindow } from "./wide-window";
 
 const fixture = (name: string) => join(test.info().project.testDir, "fixtures", name);
 
@@ -10,6 +11,7 @@ test("tool buttons are named icons with a tooltip on hover and keyboard focus", 
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   try {
     const window = await app.firstWindow();
+    await wideWindow(app, window);
     await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
