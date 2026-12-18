@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useDismiss } from "../hooks/use-dismiss";
 import { useNarrowWindow } from "../hooks/use-narrow-window";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { Button, IconButton, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { PaperTable } from "./PaperTable";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
@@ -178,18 +178,15 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
           <div className="panel-head">
             <span className="text-label">選中的論文</span>
             {overlay ? (
-              <button
-                type="button"
+              <IconButton
+                icon="close"
+                label="關閉論文資訊"
                 className="library-detail-close"
-                aria-label="關閉論文資訊"
-                title="關閉論文資訊"
                 data-testid="library-detail-close"
                 onClick={() => {
                   setDetailOpen(false);
                 }}
-              >
-                ×
-              </button>
+              />
             ) : null}
           </div>
           <div className="panel-body">

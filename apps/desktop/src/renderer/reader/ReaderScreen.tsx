@@ -19,7 +19,7 @@ import { useReadingMode } from "../hooks/use-reading-mode";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
-import { AnnotationItem, Button, Tag } from "../ui";
+import { AnnotationItem, Button, IconButton, Tag, type IconName } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
 import { ReaderShelf } from "./ReaderShelf";
@@ -99,9 +99,9 @@ function JumpBar({ jump, otherPaperOpen }: JumpBarProps) {
   );
 }
 
-const spreadChoices: readonly { readonly mode: SpreadMode; readonly label: string; readonly testId: string }[] = [
-  { mode: spreadModes.single, label: "單頁", testId: "reader-spread-single" },
-  { mode: spreadModes.double, label: "雙頁", testId: "reader-spread-double" },
+const spreadChoices: readonly { readonly mode: SpreadMode; readonly label: string; readonly icon: IconName; readonly testId: string }[] = [
+  { mode: spreadModes.single, label: "單頁", icon: "pageSingle", testId: "reader-spread-single" },
+  { mode: spreadModes.double, label: "雙頁", icon: "pageDouble", testId: "reader-spread-double" },
 ];
 
 interface ViewControlsProps {
@@ -117,24 +117,20 @@ function ViewControls({ mode, onSpread, onMore }: ViewControlsProps) {
       {spreadChoices.map((choice) => {
         const on = mode?.spread === choice.mode;
         return (
-          <Button
+          <IconButton
             key={choice.mode}
-            size="sm"
-            variant={on ? "primary" : "quiet"}
+            icon={choice.icon}
+            label={choice.label}
             aria-pressed={on}
             disabled={!spreads}
             data-testid={choice.testId}
             onClick={() => {
               onSpread(choice.mode);
             }}
-          >
-            {choice.label}
-          </Button>
+          />
         );
       })}
-      <Button size="sm" variant="quiet" disabled={mode === null} data-testid="reader-view-more" title="捲動方式、縮放、分割畫面和主題，在論文上按右鍵也可以" onClick={onMore}>
-        更多檢視
-      </Button>
+      <IconButton icon="viewOptions" label="更多檢視" hint="捲動、縮放、分割畫面和主題" disabled={mode === null} data-testid="reader-view-more" onClick={onMore} />
     </div>
   );
 }
@@ -168,17 +164,14 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
               {...(lost ? { status: <Tag tone="danger">{missing ? "找不到這段文字" : "需重新定位"}</Tag> } : {})}
             />
             <div className="annotation-actions">
-              <Button
-                variant="quiet"
-                size="sm"
+              <IconButton
+                icon="goTo"
+                label={`前往${view.page}的這個標註`}
                 data-testid="annotation-go"
-                aria-label={`前往${view.page}的這個標註`}
                 onClick={() => {
                   onShow(annotation.id);
                 }}
-              >
-                前往
-              </Button>
+              />
               {lost && !missing ? (
                 <Button
                   variant="secondary"
@@ -207,16 +200,16 @@ function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, 
                   }}
                 />
               ))}
-              <Button
-                variant="quiet"
-                size="sm"
+              <IconButton
+                icon="trash"
+                tone="danger"
+                label="刪除這個標註"
+                className="annotation-delete"
                 data-testid="annotation-delete"
                 onClick={() => {
                   onRemove(annotation.id);
                 }}
-              >
-                刪除
-              </Button>
+              />
             </div>
             <label className="annotation-comment">
               <span className="visually-hidden">註解</span>
@@ -473,37 +466,33 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
           </span>
         )}
         {pdf === null ? null : (
-          <div className="reader-bar-frame" role="group" aria-label="版面">
-            <Button
-              variant={reading ? "primary" : "quiet"}
-              size="sm"
-              data-testid="reader-reading-mode"
-              aria-pressed={reading}
-              aria-keyshortcuts={platform === "darwin" ? "Meta+Shift+F" : "Control+Shift+F"}
-              title={`收起左邊的選單，讓論文佔滿視窗（${readingShortcut}）`}
-              onClick={toggleReading}
-            >
-              閱讀模式
-            </Button>
-            <Button
-              variant="quiet"
-              size="sm"
-              className="reader-panel-toggle"
-              data-testid="reader-panel-toggle"
-              aria-pressed={frame.panelShown}
-              aria-controls="reader-annotation-panel"
-              onClick={togglePanel}
-            >
-              {frame.panelShown ? "收起標註欄" : `顯示標註欄 · ${String(list.length)}`}
-            </Button>
-          </div>
-        )}
-        {pdf === null ? null : (
           <ViewControls
             mode={viewMode}
             onSpread={(mode) => reader.current?.handle.setSpreadMode(mode)}
             onMore={() => reader.current?.handle.openViewOptions()}
           />
+        )}
+        {pdf === null ? null : (
+          <div className="reader-bar-frame" role="group" aria-label="版面">
+            <IconButton
+              icon="readingMode"
+              label="閱讀模式"
+              hint={readingShortcut}
+              data-testid="reader-reading-mode"
+              aria-pressed={reading}
+              aria-keyshortcuts={platform === "darwin" ? "Meta+Shift+F" : "Control+Shift+F"}
+              onClick={toggleReading}
+            />
+            <IconButton
+              icon="panelRight"
+              label={frame.panelShown ? "收起標註欄" : `顯示標註欄（${String(list.length)} 個標註）`}
+              {...(frame.panelShown || list.length === 0 ? {} : { badge: list.length > 99 ? "99+" : String(list.length) })}
+              data-testid="reader-panel-toggle"
+              aria-pressed={frame.panelShown}
+              aria-controls="reader-annotation-panel"
+              onClick={togglePanel}
+            />
+          </div>
         )}
       </div>
       {jump === null || jumpFits(jump, pdf?.paper.paperId) ? null : <JumpBar jump={jump} otherPaperOpen={pdf !== null} />}
