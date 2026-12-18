@@ -19,6 +19,7 @@ import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
+import { Icon } from "./ui";
 
 const viewIds = registeredViews.map((view) => view.id);
 const rail = railGroups(registeredViews);
@@ -36,14 +37,6 @@ function crumb(screen: Screen, pdfName: string | null, folder: string): string {
     default:
       return registeredViews.find((view) => view.id === screen)?.label ?? "書庫";
   }
-}
-
-function FolderIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
-  );
 }
 
 export function App() {
@@ -189,7 +182,7 @@ export function App() {
                       setPopoverOpen(!popoverOpen);
                     }}
                   >
-                    <FolderIcon />
+                    <Icon name="folder" size={14} />
                     資料夾
                     <span className="folder-peek-current">{folderName}</span>
                   </button>
