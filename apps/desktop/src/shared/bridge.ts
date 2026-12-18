@@ -4,6 +4,7 @@ import type { ClassifyBridge } from "./classify";
 import type { CollectionAction, CollectionOutcome } from "./collections-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
+import type { ClaimsBridge } from "./claims";
 import type { FindPapersBridge } from "./find-papers";
 import type { AgentTerminalBridge } from "./agent-terminal";
 
@@ -139,6 +140,7 @@ export interface KowhaiBridge {
   readonly review: ReviewBridge;
   readonly classify: ClassifyBridge;
   readonly findPapers: FindPapersBridge;
+  readonly claims: ClaimsBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
 }

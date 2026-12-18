@@ -3,6 +3,7 @@ import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useDismiss } from "./hooks/use-dismiss";
+import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
@@ -44,6 +45,7 @@ export function App() {
   const [route, navigate] = useRoute(viewIds);
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
+  const claims = useExtractClaims();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const [pdfName, setPdfName] = useState<string | null>(null);
@@ -130,6 +132,7 @@ export function App() {
         }
         go("reader");
       }}
+      {...(sampleLibrary ? {} : { claims, onOpenReview: () => go("review") })}
     />
   );
   const activeView = registeredViews.find((view) => view.id === route.screen);
