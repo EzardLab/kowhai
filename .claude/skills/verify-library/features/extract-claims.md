@@ -1,6 +1,6 @@
 # Ask the AI for a paper's claims (請 AI 擷取論點)
 
-The library screen's detail panel, under "AI 論點". For a paper with a PDF, "請 AI 擷取論點" sends the PDF's text, one file per page, to `claude -p` (Read, Grep and Glob only). Each claim comes back with its page and a quote; main checks each quote against the page text and stores the claims as pending through core. Nothing is used until a person confirms it in 待確認.
+The library screen, in the details below a picked paper's line, under "AI 論點". For a paper with a PDF, "請 AI 擷取論點" sends the PDF's text, one file per page, to `claude -p` (Read, Grep and Glob only). Each claim comes back with its page and a quote; main checks each quote against the page text and stores the claims as pending through core. Nothing is used until a person confirms it in 待確認.
 
 ## Sub-features
 

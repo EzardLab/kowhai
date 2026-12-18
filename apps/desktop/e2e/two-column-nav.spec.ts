@@ -97,22 +97,13 @@ test("a narrow window keeps the folders in a list over the library", async () =>
   await window.getByTestId("library-screen").click({ position: { x: 400, y: 400 } });
   await expect(popover).toHaveCount(0);
 
-  const detail = window.getByTestId("library-detail");
-  await expect(detail).toHaveCount(0);
-  const listWidth = (await window.getByTestId("library-rows").boundingBox())?.width ?? 0;
+  const rows = window.getByTestId("library-rows");
+  const listWidth = (await rows.boundingBox())?.width ?? 0;
   expect(listWidth).toBeGreaterThan(700);
   await window.locator('[data-paper-id="sample-rom-review"]').click();
-  await expect(detail).toBeVisible();
-  await expect(detail).toHaveAttribute("data-overlay", "true");
-  await expect(window.getByTestId("paper-detail")).toContainText("反應器數位分身");
+  await expect(rows.getByTestId("paper-detail")).toContainText("反應器數位分身");
+  expect((await rows.boundingBox())?.width ?? 0).toBeGreaterThan(700);
   await window.screenshot({ path: test.info().outputPath("nav-narrow-detail.png") });
-  await window.keyboard.press("Escape");
-  await expect(detail).toHaveCount(0);
-  await window.locator('[data-paper-id="sample-rom-review"]').click();
-  await expect(detail).toBeVisible();
-  await window.getByTestId("library-detail-close").click();
-  await expect(detail).toHaveCount(0);
-  await expect(window.locator('[data-paper-id="sample-rom-review"]')).toHaveAttribute("aria-pressed", "true");
 
   await peek.click();
   await popover.getByTestId("nav-collection").filter({ hasText: "熱流" }).click();
@@ -122,9 +113,6 @@ test("a narrow window keeps the folders in a list over the library", async () =>
   await resize(app, 1280, 800);
   await expect(window.getByTestId("folder-column")).toBeVisible();
   await expect(peek).toHaveCount(0);
-  await expect(detail).toBeVisible();
-  await expect(detail).toHaveAttribute("data-overlay", "false");
-  await expect(window.getByTestId("library-detail-close")).toHaveCount(0);
 
   await app.close();
 });
