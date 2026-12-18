@@ -6,6 +6,10 @@ import { ipcChannels } from "../shared/bridge";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
+import { prepareAgentFolder } from "./agent-folder";
+import { AgentTerminals } from "./agent-terminal";
+import { serveAgentTerminals } from "./agent-terminal-ipc";
+import { agentTerminalStarter } from "./start-agent-terminal";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
@@ -60,6 +64,7 @@ function createWindow(): void {
 }
 
 const sendUnsyncedEditOnQuitMs = 5_000;
+const waitForAgentsOnQuitMs = 5_000;
 
 const systemCipher: SecretCipher = {
   available: async () =>
@@ -230,6 +235,38 @@ function serveLibraryDoc(host: LibraryHost): void {
   });
 }
 
+function serveTerminals(): void {
+  const terminals = new AgentTerminals(
+    agentTerminalStarter({
+      prepareFolder: () =>
+        prepareAgentFolder({
+          dataFolder: app.getPath("userData"),
+          runtime: process.execPath,
+          script: join(__dirname, "library-command.js"),
+          env: process.env,
+        }),
+      packagedPty: app.isPackaged ? join(process.resourcesPath, "node-pty") : undefined,
+      env: process.env,
+    }),
+  );
+  serveAgentTerminals(ipcMain, terminals);
+  let waited = false;
+  app.on("will-quit", (event) => {
+    if (waited || !terminals.anyRunning) {
+      return;
+    }
+    event.preventDefault();
+    waited = true;
+    void terminals.closeAll(waitForAgentsOnQuitMs).then(() => {
+      if (terminals.anyRunning) {
+        app.exit(0);
+      } else {
+        app.quit();
+      }
+    });
+  });
+}
+
 ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
 const firstInstance = app.requestSingleInstanceLock();
@@ -261,6 +298,7 @@ app
     const agents = await startAgentSocket(host);
     serveLibrary({ host, account, lock, agents });
     serveVersions(host);
+    serveTerminals();
     createWindow();
   })
   .catch((error: unknown) => {

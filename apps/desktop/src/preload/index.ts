@@ -29,6 +29,7 @@ import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } f
 import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
+import { agentTerminal } from "./agent-terminal";
 import { findPapers } from "./find-papers";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -141,6 +142,7 @@ const bridge: KowhaiBridge = {
       return value;
     },
   },
+  agentTerminal,
   library: {
     listPapers: async (): Promise<LibraryPapersSnapshot> => {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);

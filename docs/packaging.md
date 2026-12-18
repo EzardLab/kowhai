@@ -10,10 +10,10 @@
 
 ## How it is put together
 
-1. `electron-vite build` bundles main, preload and renderer into `apps/desktop/out`. Main bundles every dependency (`externalizeDeps: false`), so the packaged app needs no `node_modules`.
-2. `apps/desktop/scripts/stage-app.mjs` copies `out/`, `build/icon.png` and a small `package.json` with no dependencies into `apps/desktop/dist/stage`.
+1. `electron-vite build` bundles main, preload and renderer into `apps/desktop/out`. Main bundles every dependency (`externalizeDeps: false`), so the packaged app needs no `node_modules`. The one exception is `node-pty`, the native terminal module (decision 0021).
+2. `apps/desktop/scripts/stage-app.mjs` copies `out/`, `build/icon.png` and a small `package.json` with no dependencies into `apps/desktop/dist/stage`, and `node-pty` for this system into `apps/desktop/dist/node-pty`, which ends up in the app's `resources/node-pty`.
 3. `electron-builder` (config `apps/desktop/electron-builder.yml`) packs the staged folder into `app.asar` and makes the installers in `apps/desktop/dist/installers`. Icons come from `apps/desktop/build`.
-4. `apps/desktop/scripts/smoke-packaged.mjs` launches the unpacked app with Playwright and checks the window opens, the app reports itself packaged, the icon is inside the package and the version shows. When the Google OAuth secrets are readable it also checks that the build offers Google sign-in. It saves a screenshot in `apps/desktop/dist/smoke`.
+4. `apps/desktop/scripts/smoke-packaged.mjs` launches the unpacked app with Playwright and checks the window opens, the app reports itself packaged, the icon is inside the package, the version shows and an agent terminal runs a stand-in CLI that can run `kowhai-library`. It uses a temporary profile, never the person's own library. When the Google OAuth secrets are readable it also checks that the build offers Google sign-in. It saves a screenshot in `apps/desktop/dist/smoke`.
 
 ## Google sign-in values
 
@@ -21,7 +21,7 @@ The build reads `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` from t
 
 ## Building on your own computer
 
-Run `pnpm install`, then `pnpm package`. It makes the installer for the system you are on, in `apps/desktop/dist/installers`. To include Google sign-in, set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in the shell first; never write them into a file in the repository. `pnpm --filter @kowhai/desktop run smoke:packaged` then launches the packaged app and checks it (on Linux, run it under `xvfb-run -a` when there is no screen).
+Run `pnpm install`, then `pnpm package`. On Linux `pnpm install` builds `node-pty`, which needs python3, make and g++. It makes the installer for the system you are on, in `apps/desktop/dist/installers`. To include Google sign-in, set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in the shell first; never write them into a file in the repository. `pnpm --filter @kowhai/desktop run smoke:packaged` then launches the packaged app and checks it (on Linux, run it under `xvfb-run -a` when there is no screen).
 
 ## Downloading a build
 

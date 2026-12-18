@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
 import { useDismiss } from "./hooks/use-dismiss";
@@ -44,6 +45,7 @@ export function App() {
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
   const narrow = useNarrowWindow();
+  const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const [pdfName, setPdfName] = useState<string | null>(null);
   const [readerReading, setReaderReading] = useState(false);
   const onReadingChange = useCallback((reading: boolean) => {
@@ -144,6 +146,17 @@ export function App() {
           <button
             type="button"
             className="app-bar-sync"
+            data-testid="agent-panel-toggle"
+            aria-expanded={agentPanel === "shown"}
+            onClick={() => {
+              setAgentPanel(agentPanel === "shown" ? "hidden" : "shown");
+            }}
+          >
+            AI 對話
+          </button>
+          <button
+            type="button"
+            className="app-bar-sync"
             data-testid="app-sync-status"
             data-state={library.status?.state ?? "loading"}
             onClick={() => {
@@ -220,6 +233,14 @@ export function App() {
           )}
           <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} onReadingChange={onReadingChange} />
         </main>
+        {agentPanel === "unopened" ? null : (
+          <AgentPanel
+            hidden={agentPanel === "hidden"}
+            onHide={() => {
+              setAgentPanel("hidden");
+            }}
+          />
+        )}
       </div>
     </div>
   );

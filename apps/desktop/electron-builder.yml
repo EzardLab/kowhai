@@ -10,6 +10,9 @@ files:
   - build/icon.png
   - package.json
   - "!node_modules{,/**}"
+extraResources:
+  - from: dist/node-pty
+    to: node-pty
 npmRebuild: false
 publish: null
 artifactName: kowhai-${version}-${os}-${arch}.${ext}
@@ -18,6 +21,7 @@ mac:
   category: public.app-category.productivity
   identity: "-"
   hardenedRuntime: false
+  x64ArchFiles: "Contents/Resources/node-pty/prebuilds/**"
   target:
     - target: dmg
       arch: [universal]

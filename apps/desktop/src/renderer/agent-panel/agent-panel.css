@@ -1,0 +1,121 @@
+.agent-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: clamp(360px, 38vw, 640px);
+  box-sizing: border-box;
+  background: var(--surface-raised);
+  border-left: 1px solid var(--line);
+}
+
+.agent-panel-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+}
+
+.agent-panel-head h2 {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.agent-panel-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.agent-panel-empty {
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-muted);
+}
+
+.agent-panel-empty p {
+  margin: 0 0 var(--space-3);
+}
+
+.agent-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.agent-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+}
+
+.agent-tab:hover {
+  background: var(--surface-hover);
+}
+
+.agent-tab[data-active="true"] {
+  background: var(--surface-selected);
+  color: var(--ink);
+}
+
+.agent-tab-name,
+.agent-tab-close {
+  height: var(--control-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-tab-name {
+  padding: 0 var(--space-1) 0 var(--space-3);
+}
+
+.agent-tab-close {
+  width: 24px;
+  padding: 0;
+}
+
+.agent-tab-close:hover {
+  color: var(--danger-ink);
+}
+
+.agent-tab-name:focus-visible,
+.agent-tab-close:focus-visible {
+  outline-offset: -2px;
+}
+
+.agent-terminal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.agent-terminal-screen {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-2) 0 var(--space-2) var(--space-2);
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.agent-terminal-over {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--line);
+}
