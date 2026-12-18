@@ -48,7 +48,7 @@ const header = `<rdf:RDF
 function attachment(id: string, path: string, type: string): string {
   return `    <z:Attachment rdf:about="#${id}">
         <z:itemType>attachment</z:itemType>
-        <rdf:resource rdf:resource="${path}"/>
+        <z:path rdf:resource="${path}"/>
         <dc:title>${type === "application/pdf" ? "Full Text PDF" : "Snapshot"}</dc:title>
         <link:type>${type}</link:type>
     </z:Attachment>

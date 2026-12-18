@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { parseJson } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { runClaude, type ClaudeEvent, type RunClaudeOptions } from "./run-claude";
+import { claudeArgs, runClaude, type ClaudeEvent, type RunClaudeOptions } from "./run-claude";
 import { fakeClaudeScript, fakeEnv, isWindows, tempDir } from "./testing/fake-claude";
 
 const fixture = fakeClaudeScript;
@@ -88,6 +88,13 @@ describe("runClaude with a fake claude on PATH", { timeout: 30_000 }, () => {
     expect(args).toContain("--max-turns");
     expect(args[args.indexOf("--max-turns") + 1]).toBe("3");
     expect(args[args.indexOf("--allowedTools") + 1]).toBe("Read,Bash(git log:*)");
+  });
+
+  it("turns off every built-in tool when given an empty tool list", () => {
+    const args = claudeArgs({ tools: [] });
+    expect(args[args.indexOf("--tools") + 1]).toBe("");
+    expect(claudeArgs({})).not.toContain("--tools");
+    expect(() => claudeArgs({ tools: ["Read && calc"] })).toThrow(RangeError);
   });
 
   it("does not pass ANTHROPIC_API_KEY so claude uses the person's own login", async () => {

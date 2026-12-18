@@ -38,7 +38,7 @@ test("lists, selects and searches the sample library", async () => {
 
   const rows = window.getByTestId("library-rows").getByTestId("library-row");
   await expect(rows).toHaveCount(5);
-  await expect(window.getByTestId("library-summary")).toHaveText("5 篇，7 筆 AI 擷取待確認");
+  await expect(window.getByTestId("library-summary")).toHaveText("5 篇，4 篇有 PDF，7 筆 AI 擷取待確認");
   await expect(window.getByTestId("nav-all-papers")).toContainText("5");
 
   await rows.nth(2).click();

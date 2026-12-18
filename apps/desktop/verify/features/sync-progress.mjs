@@ -48,6 +48,8 @@ export async function syncProgressFeature({ evidence }) {
     const window = await app.firstWindow();
     await wideWindow(app, window);
     await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
+    await window.evaluate(() => globalThis.kowhai.sync.setAutoSync(false));
+    const idle = await waitFor(async () => (await window.evaluate(() => globalThis.kowhai.sync.overview())).status.state !== "syncing", 30_000);
     await window.getByTestId("nav-reader").click();
     for (const file of paperFiles) {
       await window.getByTestId("open-pdf").setInputFiles(file);
@@ -85,7 +87,7 @@ export async function syncProgressFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "two PDFs opened in the reader are kept on this computer", pass: kept, actual: kept },
+        { name: "with automatic sync off and no sync running, two PDFs opened in the reader are kept on this computer", pass: idle && kept, actual: { idle, kept } },
         { name: "during the sync, main reports each upload as it finishes: 0/2, 1/2, 2/2", pass: synced && counted, actual: { synced, seen } },
         { name: "the sync page shows 同步中，上傳 x／共 2 個 PDF while the PDFs go up", pass: onScreen, actual: shown },
         { name: "after the sync, the page says 已同步，上傳 2 個 PDF and both PDFs are in the sync folder", pass: settled && uploaded, actual: { after, uploaded } },

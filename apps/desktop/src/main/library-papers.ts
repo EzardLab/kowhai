@@ -10,6 +10,7 @@ export function libraryPapersSnapshot(host: LibraryHost): LibraryPapersSnapshot 
     papers: papers.map((paper) => ({
       id: paper.id,
       csl: paper.csl,
+      hasPdf: paper.sha256 !== undefined,
       ...(paper.doi === undefined ? {} : { doi: paper.doi }),
       ...(paper.arxivId === undefined ? {} : { arxivId: paper.arxivId }),
     })),

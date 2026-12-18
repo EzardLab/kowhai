@@ -6,6 +6,7 @@ export interface LibraryPaper {
   readonly venue?: string;
   readonly year?: number;
   readonly doi?: string;
+  readonly hasPdf: boolean;
   readonly tags: readonly string[];
   readonly personCount: number;
   readonly agentCount: number;
@@ -17,7 +18,8 @@ export function summarizeLibrary(papers: readonly LibraryPaper[]): string {
     return "還沒有論文";
   }
   const pending = papers.reduce((sum, each) => sum + each.pendingCount, 0);
-  return pending === 0 ? `${papers.length} 篇` : `${papers.length} 篇，${pending} 筆 AI 擷取待確認`;
+  const counts = `${papers.length} 篇，${papers.filter((each) => each.hasPdf).length} 篇有 PDF`;
+  return pending === 0 ? counts : `${counts}，${pending} 筆 AI 擷取待確認`;
 }
 
 function searchableText(paper: LibraryPaper): string {
@@ -36,7 +38,7 @@ export function matchPapers(papers: readonly LibraryPaper[], query: string): rea
 }
 
 
-export type SortKey = "added" | "title" | "author" | "year" | "venue";
+export type SortKey = "added" | "title" | "pdf" | "author" | "year" | "venue";
 export type SortDirection = "asc" | "desc";
 
 export interface PaperSort {
@@ -46,7 +48,7 @@ export interface PaperSort {
 
 export const defaultSort: PaperSort = { key: "added", direction: "desc" };
 
-const sortKeys: readonly SortKey[] = ["added", "title", "author", "year", "venue"];
+const sortKeys: readonly SortKey[] = ["added", "title", "pdf", "author", "year", "venue"];
 const sortDirections: readonly SortDirection[] = ["asc", "desc"];
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -54,6 +56,8 @@ function sortValue(paper: LibraryPaper, key: Exclude<SortKey, "added">): string 
   switch (key) {
     case "title":
       return paper.title;
+    case "pdf":
+      return Number(paper.hasPdf);
     case "author":
       return paper.shortAuthors;
     case "year":

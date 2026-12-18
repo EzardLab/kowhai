@@ -52,6 +52,9 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | un
           ))}
         </div>
       )}
+      <p className="paper-detail-source" data-testid="paper-pdf" data-pdf={paper.hasPdf}>
+        {paper.hasPdf ? "有 PDF" : "僅書目，沒有 PDF"}
+      </p>
       <div className="paper-detail-row">
         <Button
           variant="primary"
