@@ -1,4 +1,5 @@
-import { open, readFile, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const libraryLockFile = "library.lock";
@@ -40,19 +41,18 @@ async function holder(path: string): Promise<number | undefined> {
 }
 
 async function create(path: string, pid: number): Promise<boolean> {
+  const draft = `${path}.${randomUUID()}.tmp`;
+  await writeFile(draft, `${pid}\n`, { mode: 0o600 });
   try {
-    const file = await open(path, "wx", 0o600);
-    try {
-      await file.writeFile(`${pid}\n`);
-    } finally {
-      await file.close();
-    }
+    await link(draft, path);
     return true;
   } catch (error) {
     if (errorCode(error) === "EEXIST") {
       return false;
     }
     throw error;
+  } finally {
+    await rm(draft, { force: true });
   }
 }
 

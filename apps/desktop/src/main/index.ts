@@ -16,6 +16,7 @@ import { listPapersCall } from "./library-papers";
 import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
+import { runQuitSteps } from "./quit-steps";
 import { readPdfPages } from "./pdf-page-reader";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
@@ -149,15 +150,20 @@ interface OpenLibrary {
   readonly host: LibraryHost;
   readonly account: GoogleAccount;
   readonly lock: LibraryLock;
-  readonly agents: AgentSocketServer;
+  readonly agents: AgentSocketServer | undefined;
 }
 
-function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer> {
-  return AgentSocketServer.start({
-    dataDir: app.getPath("userData"),
-    pid: process.pid,
-    calls: new Map([libraryAgentCall(host, listPapersCall)]),
-  });
+async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | undefined> {
+  try {
+    return await AgentSocketServer.start({
+      dataDir: app.getPath("userData"),
+      pid: process.pid,
+      calls: new Map([libraryAgentCall(host, listPapersCall)]),
+    });
+  } catch (error) {
+    console.error("Agents cannot reach the library this session", error);
+    return undefined;
+  }
 }
 
 function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
@@ -195,16 +201,18 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
     }
     closing = true;
     event.preventDefault();
-    agents
-      .close()
-      .then(() => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }))
-      .then(() => lock.release())
-      .catch((error: unknown) => {
-        console.error("Failed to save the library on quit", error);
-      })
-      .finally(() => {
-        app.quit();
-      });
+    void runQuitSteps(
+      [
+        { name: "agent socket", run: () => agents?.close() ?? Promise.resolve() },
+        { name: "library", run: () => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }) },
+        { name: "library lock", run: () => lock.release() },
+      ],
+      (name, error) => {
+        console.error(`Failed to close the ${name} on quit`, error);
+      },
+    ).finally(() => {
+      app.quit();
+    });
   });
 }
 

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,14 @@ async function tempDir(): Promise<string> {
 const alive = (pids: readonly number[]) => (pid: number) => pids.includes(pid);
 
 describe("library lock", () => {
+  it("lets exactly one of many processes starting together take it, and leaves no stray files", async () => {
+    const dataDir = await tempDir();
+    const pids = Array.from({ length: 12 }, (_, index) => 100 + index);
+    const results = await Promise.all(pids.map((pid) => acquireLibraryLock(dataDir, { pid, isAlive: alive(pids) })));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(await readdir(dataDir)).toEqual([libraryLockFile]);
+  });
+
   it("is taken by the first process and refused to a second while the first runs", async () => {
     const dataDir = await tempDir();
     const first = await acquireLibraryLock(dataDir, { pid: 100, isAlive: alive([100]) });
