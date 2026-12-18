@@ -1,6 +1,8 @@
 import { useState } from "react";
+import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { extractButton, extractionLine } from "./claims-extraction";
 import { PaperTable } from "./PaperTable";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
@@ -29,9 +31,84 @@ export interface LibraryScreenProps {
   readonly loadError?: string | null;
   readonly onOpenReader: () => void;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
+  readonly claims?: ExtractClaimsState;
+  readonly onOpenReview?: () => void;
 }
 
-function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper; readonly onOpenPaper: (paper: LibraryPaper) => void }) {
+function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: LibraryPaper; readonly claims: ExtractClaimsState; readonly onOpenReview: (() => void) | undefined }) {
+  const button = extractButton({ hasPdf: paper.hasPdf, running: claims.running, paperId: paper.id });
+  const report = claims.report?.paperId === paper.id ? claims.report : null;
+  return (
+    <>
+      <p className="text-label">AI 論點</p>
+      <div className="paper-detail-row">
+        {button.kind === "running-here" ? (
+          <>
+            <span className="paper-detail-source" role="status" data-testid="paper-claims-running">
+              AI 正在讀這篇論文…
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="paper-claims-cancel"
+              onClick={() => {
+                void claims.cancel();
+              }}
+            >
+              停止
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="paper-extract-claims"
+            disabled={button.kind === "disabled"}
+            onClick={() => {
+              void claims.extract(paper.id);
+            }}
+          >
+            請 AI 擷取論點
+          </Button>
+        )}
+      </div>
+      {button.kind === "disabled" ? (
+        <p className="paper-detail-source" data-testid="paper-claims-why">
+          {button.why}
+        </p>
+      ) : null}
+      {report === null ? null : (
+        <p className="paper-detail-source" role="status" data-testid="paper-claims-report" data-ok={report.ok}>
+          {extractionLine(report)}
+        </p>
+      )}
+      {report?.ok === true && report.proposed > 0 && onOpenReview !== undefined ? (
+        <div className="paper-detail-row">
+          <Button variant="primary" size="sm" data-testid="paper-claims-review" onClick={onOpenReview}>
+            到「待確認」
+          </Button>
+        </div>
+      ) : null}
+      {claims.error === null ? null : (
+        <p className="paper-detail-source" role="alert" data-testid="paper-claims-error">
+          {claims.error}
+        </p>
+      )}
+    </>
+  );
+}
+
+function PaperDetail({
+  paper,
+  onOpenPaper,
+  claims,
+  onOpenReview,
+}: {
+  readonly paper: LibraryPaper;
+  readonly onOpenPaper: (paper: LibraryPaper) => void;
+  readonly claims: ExtractClaimsState | undefined;
+  readonly onOpenReview: (() => void) | undefined;
+}) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)
     .join(" · ");
@@ -62,6 +139,7 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper; rea
           開始閱讀
         </Button>
       </div>
+      {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
       <p className="text-label">標註</p>
       <div className="paper-detail-row">
         <ReaderMark reader="person" label={`我 ${paper.personCount} 個`} />
@@ -76,7 +154,7 @@ function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper; rea
   );
 }
 
-export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onOpenReader, onOpenPaper }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onOpenReader, onOpenPaper, claims, onOpenReview }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState(savedSort);
@@ -149,7 +227,7 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
             papers={shown}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} />}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);

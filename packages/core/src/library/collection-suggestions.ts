@@ -1,6 +1,6 @@
 import { rejectedReview, verified } from "./boundaries/reviewed";
 import { requireJob } from "./jobs";
-import { addToPaperCollection, createPaperCollection, findPaperCollectionByName, getPaperCollection } from "./paper-collections";
+import { addToPaperCollection, createPaperCollection, findPaperCollectionByName, getPaperCollection, removeFromPaperCollection } from "./paper-collections";
 import { getPaper, requirePaper } from "./papers";
 import { pendingEntry, readAllReviewed, readOneReviewed, rejection, type ReviewTarget } from "./review";
 import { suggestionFieldsSchema } from "./schemas";
@@ -10,12 +10,13 @@ import type { AnyCollectionSuggestion, CollectionSuggestion, Member, PaperCollec
 const target: ReviewTarget = { name: "collectionSuggestions", missing: "suggestion-not-found" };
 
 export interface ProposedSuggestion {
-  readonly paperId: string;
+  readonly paperId?: string | undefined;
+  readonly fromCollectionId?: string | undefined;
   readonly target: SuggestionTarget;
   readonly reason: string;
 }
 
-export type SuggestionSkipReason = "paper-not-found" | "collection-not-found" | "already-in-collection" | "already-pending" | "duplicate";
+export type SuggestionSkipReason = "paper-not-found" | "collection-not-found" | "already-in-collection" | "not-in-collection" | "collection-exists" | "already-pending" | "duplicate";
 
 export interface SkippedSuggestion {
   readonly suggestion: ProposedSuggestion;
@@ -29,25 +30,64 @@ export interface SuggestionProposal {
 
 type Placement = { readonly ok: true; readonly target: SuggestionTarget } | { readonly ok: false; readonly reason: SuggestionSkipReason };
 
-function placement(library: Library, paperId: string, wanted: SuggestionTarget): Placement {
-  if (getPaper(library, paperId) === undefined) {
+export interface ProposeOptions {
+  readonly severalPerPaper?: boolean;
+}
+
+type Change = Pick<ProposedSuggestion, "paperId" | "fromCollectionId" | "target">;
+
+function placement(library: Library, change: Change): Placement {
+  const { paperId, fromCollectionId, target: wanted } = change;
+  if (paperId !== undefined && getPaper(library, paperId) === undefined) {
     return { ok: false, reason: "paper-not-found" };
+  }
+  if (fromCollectionId !== undefined) {
+    const source = getPaperCollection(library, fromCollectionId);
+    if (source === undefined) {
+      return { ok: false, reason: "collection-not-found" };
+    }
+    if (paperId === undefined || !source.paperIds.includes(paperId)) {
+      return { ok: false, reason: "not-in-collection" };
+    }
   }
   if (wanted.kind === "new") {
     if (wanted.parentId !== undefined && getPaperCollection(library, wanted.parentId) === undefined) {
       return { ok: false, reason: "collection-not-found" };
     }
     const same = findPaperCollectionByName(library, wanted.name, wanted.parentId);
-    return same === undefined ? { ok: true, target: wanted } : placement(library, paperId, { kind: "existing", collectionId: same.id });
+    if (same === undefined) {
+      return { ok: true, target: wanted };
+    }
+    return paperId === undefined
+      ? { ok: false, reason: "collection-exists" }
+      : placement(library, { ...change, target: { kind: "existing", collectionId: same.id } });
   }
   const existing = getPaperCollection(library, wanted.collectionId);
   if (existing === undefined) {
     return { ok: false, reason: "collection-not-found" };
   }
-  return existing.paperIds.includes(paperId) ? { ok: false, reason: "already-in-collection" } : { ok: true, target: wanted };
+  const alreadyThere = paperId !== undefined && existing.paperIds.includes(paperId);
+  const leavesAnother = fromCollectionId !== undefined && fromCollectionId !== existing.id;
+  return alreadyThere && !leavesAnother ? { ok: false, reason: "already-in-collection" } : { ok: true, target: wanted };
 }
 
-export function proposeCollectionSuggestions(library: Library, jobId: string, suggestions: readonly ProposedSuggestion[]): Result<SuggestionProposal> {
+function clashKeys({ paperId, fromCollectionId, target: wanted }: Change, severalPerPaper: boolean): string[] {
+  if (!severalPerPaper && paperId !== undefined) {
+    return [JSON.stringify(["paper", paperId])];
+  }
+  const place = wanted.kind === "existing" ? ["existing", wanted.collectionId] : ["new", wanted.parentId ?? null, wanted.name.trim().toLowerCase()];
+  return [
+    JSON.stringify(["to", paperId ?? null, ...place]),
+    ...(fromCollectionId === undefined ? [] : [JSON.stringify(["from", paperId ?? null, fromCollectionId])]),
+  ];
+}
+
+export function proposeCollectionSuggestions(
+  library: Library,
+  jobId: string,
+  suggestions: readonly ProposedSuggestion[],
+  { severalPerPaper = false }: ProposeOptions = {},
+): Result<SuggestionProposal> {
   const job = requireJob(library, jobId);
   if (!job.ok) {
     return job;
@@ -58,7 +98,7 @@ export function proposeCollectionSuggestions(library: Library, jobId: string, su
   if (job.value.finishedAt !== undefined) {
     return fail("job-finished", `Job ${jobId} already finished`);
   }
-  const waiting = new Set(listCollectionSuggestions(library, { state: "pending" }).map((suggestion) => suggestion.paperId));
+  const waiting = new Set(listCollectionSuggestions(library, { state: "pending" }).flatMap((suggestion) => clashKeys(suggestion, severalPerPaper)));
   const seen = new Set<string>();
   const at = library.now();
   const proposed: CollectionSuggestion<"pending">[] = [];
@@ -68,17 +108,20 @@ export function proposeCollectionSuggestions(library: Library, jobId: string, su
     if (!checked.ok) {
       return checked;
     }
-    const placed = placement(library, checked.value.paperId, checked.value.target);
+    const placed = placement(library, checked.value);
     if (!placed.ok) {
       skipped.push({ suggestion, reason: placed.reason });
       continue;
     }
-    const repeat = waiting.has(checked.value.paperId) ? "already-pending" : seen.has(checked.value.paperId) ? "duplicate" : undefined;
+    const keys = clashKeys({ ...checked.value, target: placed.target }, severalPerPaper);
+    const repeat = keys.some((key) => waiting.has(key)) ? "already-pending" : keys.some((key) => seen.has(key)) ? "duplicate" : undefined;
     if (repeat !== undefined) {
       skipped.push({ suggestion, reason: repeat });
       continue;
     }
-    seen.add(checked.value.paperId);
+    for (const key of keys) {
+      seen.add(key);
+    }
     proposed.push({ ...checked.value, target: placed.target, state: "pending" });
   }
   transact(library, () => {
@@ -115,9 +158,12 @@ export function verifyCollectionSuggestion(library: Library, suggestion: Collect
     return pending;
   }
   const { stored, fields } = pending.value;
-  const paper = requirePaper(library, fields.paperId);
-  if (!paper.ok) {
-    return paper;
+  const { paperId, fromCollectionId } = fields;
+  if (paperId !== undefined) {
+    const paper = requirePaper(library, paperId);
+    if (!paper.ok) {
+      return paper;
+    }
   }
   const folder = destination(library, fields.target, by);
   if (!folder.ok) {
@@ -127,8 +173,11 @@ export function verifyCollectionSuggestion(library: Library, suggestion: Collect
   let placed: Result<PaperCollection> = fail("invalid-input", "Paper was not placed");
   transact(library, () => {
     const made = folder.value();
-    placed = made.ok ? addToPaperCollection(library, made.value.id, [fields.paperId]) : made;
+    placed = made.ok && paperId !== undefined ? addToPaperCollection(library, made.value.id, [paperId]) : made;
     if (placed.ok) {
+      if (paperId !== undefined && fromCollectionId !== undefined && fromCollectionId !== placed.value.id) {
+        removeFromPaperCollection(library, fromCollectionId, [paperId]);
+      }
       stored.set("review", review);
     }
   });

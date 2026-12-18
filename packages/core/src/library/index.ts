@@ -10,7 +10,7 @@ export {
   rejectCollectionSuggestion,
   verifyCollectionSuggestion,
 } from "./collection-suggestions";
-export type { AcceptedSuggestion, ProposedSuggestion, SkippedSuggestion, SuggestionFilter, SuggestionProposal, SuggestionSkipReason } from "./collection-suggestions";
+export type { AcceptedSuggestion, ProposedSuggestion, ProposeOptions, SkippedSuggestion, SuggestionFilter, SuggestionProposal, SuggestionSkipReason } from "./collection-suggestions";
 export { getClaim, isPendingClaim, listClaims, proposeClaims, rejectClaim, verifyClaim } from "./claims";
 export type { ClaimEdit, ClaimFilter, ClaimProposal, ProposedClaim } from "./claims";
 export { finishJob, getJob, listJobs, startJob } from "./jobs";

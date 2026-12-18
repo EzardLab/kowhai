@@ -153,11 +153,17 @@ export const suggestionTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("new"), name: paperCollectionFieldsSchema.shape.name, parentId: idSchema.optional() }),
 ]);
 
-export const suggestionFieldsSchema = z.object({
-  id: idSchema,
-  jobId: idSchema,
-  paperId: idSchema,
-  target: suggestionTargetSchema,
-  reason: z.string().trim().min(1).max(500),
-  proposedAt: timestampSchema,
-});
+export const suggestionFieldsSchema = z
+  .object({
+    id: idSchema,
+    jobId: idSchema,
+    paperId: idSchema.optional(),
+    fromCollectionId: idSchema.optional(),
+    target: suggestionTargetSchema,
+    reason: z.string().trim().min(1).max(500),
+    proposedAt: timestampSchema,
+  })
+  .refine(
+    ({ paperId, fromCollectionId, target }) => paperId !== undefined || (fromCollectionId === undefined && target.kind === "new"),
+    "A suggestion without a paper can only make a new collection",
+  );
