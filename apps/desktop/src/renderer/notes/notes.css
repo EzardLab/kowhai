@@ -176,3 +176,23 @@
 .note-count {
   margin-left: auto;
 }
+
+.note-panel-section {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.note-panel-section + .note-panel-section {
+  border-top: 1px solid var(--line);
+}
+
+.note-quote-claim {
+  background: var(--agent-soft);
+  border-left-color: var(--agent-line);
+}
+
+.note-quote-claim .note-quote-jump {
+  color: var(--agent-ink);
+}

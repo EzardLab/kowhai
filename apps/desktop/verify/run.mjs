@@ -10,6 +10,7 @@ import { buildInputs, buildOutputs, buildState } from "./build-freshness.mjs";
 import { selectedMarkText, zoteroMarks } from "./zotero-marks.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
+import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
@@ -537,6 +538,7 @@ const features = {
   },
   notes: notesFeature,
   "quote-jump": quoteJumpFeature,
+  "claim-quote": claimQuoteFeature,
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,

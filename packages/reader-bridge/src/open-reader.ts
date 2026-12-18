@@ -208,7 +208,7 @@ export interface OpenAnnotatedReaderRequest {
   readonly authorNameOf: (authorId: string) => string;
   readonly stored: readonly StoredAnnotation[];
   readonly store: AnnotationStore;
-  readonly startAt?: { readonly storedId: string; readonly page: number };
+  readonly startAt?: { readonly storedId?: string; readonly page: number };
   readonly viewState?: SavedViewState;
   readonly sidebar?: SidebarLayout;
   readonly onPageChange?: (page: number) => void;
@@ -228,11 +228,11 @@ export interface AnnotatedReader {
   readonly edit: (storedId: string, change: AnnotationChange) => Promise<StoredAnnotation | undefined>;
   readonly remove: (storedId: string) => Promise<void>;
   readonly relocate: (storedId: string) => Promise<StoredAnnotation | undefined>;
-  readonly jumpTo: (storedId: string, page: number) => void;
+  readonly jumpTo: (storedId: string | undefined, page: number) => void;
   readonly show: (storedId: string) => boolean;
 }
 
-function startLocation(stored: readonly StoredAnnotation[], start: { readonly storedId: string; readonly page: number }): ReaderLocation {
+function startLocation(stored: readonly StoredAnnotation[], start: { readonly storedId?: string; readonly page: number }): ReaderLocation {
   return locationFor(stored.some((annotation) => annotation.id === start.storedId) ? start.storedId : undefined, start.page);
 }
 
@@ -315,7 +315,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
       return moved;
     },
     jumpTo: (storedId, page) => {
-      handle.navigate(locationFor(session.readerIdFor(storedId), page));
+      handle.navigate(locationFor(storedId === undefined ? undefined : session.readerIdFor(storedId), page));
     },
     show: (storedId) => {
       const readerId = session.readerIdFor(storedId);

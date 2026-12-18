@@ -1,4 +1,4 @@
-import type { Annotation, Paper } from "@kowhai/core";
+import type { Annotation, AnyClaim, Claim, Paper } from "@kowhai/core";
 import type { JSONContent } from "@tiptap/core";
 
 function text(value: unknown): string | undefined {
@@ -55,4 +55,30 @@ export function annotationQuoteContent(annotation: Annotation): JSONContent {
     attrs: { annotationId: annotation.id, page: annotation.page },
     content: [{ type: "text", text: annotationText(annotation) }],
   };
+}
+
+export function claimQuoteContent(claim: AnyClaim): JSONContent {
+  return {
+    type: "claimQuote",
+    attrs: { claimId: claim.id, page: claim.page },
+    content: [{ type: "text", text: claim.text.trim() }],
+  };
+}
+
+export interface QuotableClaims {
+  readonly confirmed: readonly Claim<"verified">[];
+  readonly waiting: number;
+}
+
+export function quotableClaims(claims: readonly AnyClaim[]): QuotableClaims {
+  const confirmed: Claim<"verified">[] = [];
+  let waiting = 0;
+  for (const claim of claims) {
+    if (claim.state === "verified") {
+      confirmed.push(claim);
+    } else if (claim.state === "pending") {
+      waiting += 1;
+    }
+  }
+  return { confirmed, waiting };
 }

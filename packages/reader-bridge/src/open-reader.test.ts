@@ -101,7 +101,7 @@ const drawn = (id: string): ReaderAnnotation => {
   return annotation;
 };
 
-function connect(startAt?: { readonly storedId: string; readonly page: number }, pages: readonly PageLayout[] = layouts) {
+function connect(startAt?: { readonly storedId?: string; readonly page: number }, pages: readonly PageLayout[] = layouts) {
   const reader = fakeReader(pages);
   const { store, rows } = fakeStore();
   const changes: (readonly StoredAnnotation[])[] = [];
@@ -145,9 +145,16 @@ describe("connectAnnotatedReader", () => {
     expect(reader.navigated).toEqual([{ annotationID: "core-1" }, { pageIndex: 4 }]);
   });
 
+  it("jumps to a page when no annotation is named", () => {
+    const { annotated, reader } = connect();
+    annotated.jumpTo(undefined, 3);
+    expect(reader.navigated).toEqual([{ pageIndex: 3 }]);
+  });
+
   it("opens the reader at the annotation it was asked to start at", () => {
     expect(connect({ storedId: "core-1", page: 0 }).reader.opened.request?.location).toEqual({ annotationID: "core-1" });
     expect(connect({ storedId: "core-404", page: 2 }).reader.opened.request?.location).toEqual({ pageIndex: 2 });
+    expect(connect({ page: 5 }).reader.opened.request?.location).toEqual({ pageIndex: 5 });
     expect(connect().reader.opened.request?.location).toBeUndefined();
   });
 
