@@ -81,7 +81,7 @@ Kowhai/
 - **Files already in Drive are moved and renamed, not uploaded again.** Each change is one metadata `PATCH`.
 - **Kowhai records the name it gave** in `appProperties` (`kowhaiPlacedAs`). When it matches the paper's name now, there is nothing to do, so a sync with everything in place makes no extra request. A name or a place the person chose in Drive is kept, also when the paper's key changes later.
 - **At most 40 files per sync**, because library edits wait while files are moved. The rest go in the next syncs, a minute apart.
-- **One folder per paper, not one per collection**, because a paper can be in several collections and a Drive file has one parent. Two papers with the same PDF share the first paper's folder.
+- **The PDF itself is in one folder per paper, not one per collection**, because a paper can be in several collections and a Drive file has one parent. The collections are shown with shortcuts (next section). Two papers with the same PDF share the first paper's folder.
 - **Nothing is deleted.** A PDF whose paper was removed stays where it is. Two computers making the same folder at the same moment can leave an empty one.
 - A folder just made is used before Drive lists it only after a `get` says it is not in the trash, so a PDF is never moved into a deleted folder.
 - A shared test folder (`KOWHAI_SYNC_FOLDER`) keeps its flat layout.
@@ -89,6 +89,34 @@ Kowhai/
 Requests: each PDF 1, plus 1 for a new paper folder; a sync with something to move adds 1 list, and one `get` per folder Drive does not list yet. Readable notes, annotations and `library.bib` in Drive are not part of this.
 
 Tested on the fake Drive (`drive-folders.test.ts`, `drive-folders.property.test.ts`, `google-account.test.ts`). Not yet on real Drive: moving and renaming with the `drive.file` scope.
+
+## The library's folders in Drive (2026-12-18)
+
+Ezard found that Drive did not show the library's folders (資料夾). Of three ways (shortcuts, moving the PDFs into the folders, leaving it), Ezard chose shortcuts: a paper in several folders shows in each, and no PDF moves when a folder changes.
+
+```
+Kowhai/
+  papers/shih2024digital/shih2024digital.pdf
+  collections/Thermal hydraulics/Thermal striping/shih2024digital.pdf   (shortcut to the PDF)
+```
+
+| Part | Where |
+|---|---|
+| Deciding and making the folders and shortcuts (`DriveCollections`) | `packages/sync/src/drive-collections.ts` |
+| Reading the library's folders (`collectionPlaces`) | `apps/desktop/src/main/library-host.ts` |
+
+- **One way: library to Drive.** Adding, moving or deleting a shortcut in Drive does not change the library. A shortcut or folder deleted in Drive comes back the next time Kowhai looks, which is after a folder change or a restart.
+- **A shortcut goes to the Drive trash when its paper leaves the folder.** Only shortcuts Kowhai made are trashed, never a PDF.
+- **The Drive folder of a deleted collection stays, without its shortcuts.** With `drive.file` Kowhai cannot see files the person put in it, so it cannot know the folder is empty.
+- A folder or shortcut the person renamed keeps that name. One the person moved out of `collections` stays there; one moved to another of Kowhai's collection folders is put back.
+- Only papers whose PDF is in Drive get a shortcut. Papers in no collection are only in `papers/`.
+- Found by `appProperties` `kowhaiCollectionItem = <libraryId>`, which earlier versions do not list. Drive limits a property to 124 bytes, so the name Kowhai gave is kept as a hash: a Chinese folder name would not fit.
+- The limit of 40 changes per sync is shared with the PDFs, which go first.
+- Two computers making the same shortcut at once leave one after the next look; the same folder made twice can leave an empty one.
+
+Requests: 1 list when the app starts and whenever the folders or their papers change, then 1 per folder or shortcut made, renamed, moved or trashed. Nothing when they did not change.
+
+Tested on the fake Drive (`drive-collections.test.ts`, `drive-collections.property.test.ts`, `google-account.test.ts`). Not yet on real Drive: making and trashing shortcuts with the `drive.file` scope.
 
 ## What the person sees (sync status)
 

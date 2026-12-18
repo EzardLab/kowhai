@@ -108,7 +108,14 @@ const features = {
     const addedFirst = await firstTitle();
     await window.locator('[data-paper-id="sample-rom-review"]').click();
     const detail = await window.getByTestId("paper-detail").textContent();
+    const detailGap = await window.getByTestId("library-rows").evaluate((list) => {
+      const line = list.querySelector('[data-paper-id="sample-rom-review"]');
+      const opened = list.querySelector('[data-testid="paper-detail"]');
+      return line && opened ? opened.getBoundingClientRect().top - line.getBoundingClientRect().bottom : Number.NaN;
+    });
     await both("library-sample");
+    await window.locator('[data-paper-id="sample-rom-review"]').click();
+    const detailClosed = await window.getByTestId("paper-detail").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false);
     await window.getByTestId("library-sort-year").click();
     const newestYearFirst = await firstTitle();
     await window.getByTestId("library-sort-title").click();
@@ -134,7 +141,9 @@ const features = {
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
         { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
         { name: "the most recently added paper comes first", pass: addedFirst === "Uncertainty quantification for reduced-order reactor models", actual: addedFirst },
-        { name: "selecting a paper shows it in the side panel", pass: detail?.includes("反應器數位分身") === true, actual: detail },
+        { name: "selecting a paper shows its details", pass: detail?.includes("反應器數位分身") === true, actual: detail },
+        { name: "the details open right below the paper's line", pass: Math.abs(detailGap) <= 2, actual: detailGap },
+        { name: "clicking the paper again closes its details", pass: detailClosed, actual: detailClosed },
         { name: "the year column sorts newest first", pass: newestYearFirst === "Coupled CFD and system codes for lead-cooled fast reactors", actual: newestYearFirst },
         { name: "the title column sorts A to Z", pass: titleFirst === "Coupled CFD and system codes for lead-cooled fast reactors" && titleDirection === "asc", actual: `${titleFirst} (${titleDirection})` },
         { name: "a third click on a column goes back to the added order", pass: backToAdded === addedFirst, actual: backToAdded },

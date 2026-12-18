@@ -42,8 +42,26 @@ test("lists, selects and searches the sample library", async () => {
   await expect(window.getByTestId("nav-all-papers")).toContainText("5");
 
   await rows.nth(2).click();
-  await expect(rows.nth(2)).toHaveAttribute("aria-pressed", "true");
-  await expect(window.getByTestId("paper-detail")).toContainText("Physics-informed neural networks");
+  await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "true");
+  const detail = window.getByTestId("paper-detail");
+  await expect(detail).toContainText("Physics-informed neural networks");
+  const gapBelowOpenRow = () =>
+    window.evaluate<number>(
+      `Math.abs(document.querySelector('[data-testid="paper-detail"]').getBoundingClientRect().top - document.querySelector('[data-testid="library-row"][aria-expanded="true"]').getBoundingClientRect().bottom)`,
+    );
+  expect(await gapBelowOpenRow()).toBeLessThanOrEqual(2);
+  await window.screenshot({ path: test.info().outputPath("library-inline-detail.png") });
+
+  await rows.nth(3).click();
+  await expect(detail).toHaveCount(1);
+  await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "false");
+  await expect(rows.nth(3)).toHaveAttribute("aria-expanded", "true");
+  expect(await gapBelowOpenRow()).toBeLessThanOrEqual(2);
+  await rows.nth(3).click();
+  await expect(detail).toHaveCount(0);
+
+  await rows.last().click();
+  await expect(detail).toBeInViewport({ ratio: 0.95 });
 
   await window.getByTestId("library-search").fill("鉛");
   await expect(rows).toHaveCount(1);

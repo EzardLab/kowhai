@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
-import { ensureMember, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
+import { ensureMember, listPaperCollections, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
   LibrarySync,
   LocalPaperFiles,
@@ -15,6 +15,7 @@ import {
   syncOrigin,
   syncProblemOf,
   type ArrangeReport,
+  type CollectionPlace,
   type PaperPlace,
   type PaperFileSyncResult,
   type RemotePaperFiles,
@@ -69,6 +70,10 @@ function paperPlaces(library: Library): PaperPlace[] {
     const name = keys.get(paper.id);
     return paper.sha256 === undefined || name === undefined ? [] : [{ paperId: paper.id, sha256: paper.sha256, name }];
   });
+}
+
+function collectionPlaces(library: Library): CollectionPlace[] {
+  return listPaperCollections(library).map(({ id, name, parentId, paperIds }) => ({ collectionId: id, name, parentId, paperIds }));
 }
 
 function describeArranged(report: ArrangeReport | undefined): string {
@@ -308,7 +313,7 @@ export class LibraryHost {
           const result = await sync.sync();
           const paperResult = result.ok && papers !== undefined ? await papers.sync() : undefined;
           this.#uploading = null;
-          const arranged = result.ok ? await paperStore?.arrange?.(paperPlaces(this.library)) : undefined;
+          const arranged = result.ok ? await paperStore?.arrange?.(paperPlaces(this.library), collectionPlaces(this.library)) : undefined;
           if (this.#sync === sync) {
             this.#lastResult = result;
             this.#lastPaperResult = paperResult;
