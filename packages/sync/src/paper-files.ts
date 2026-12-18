@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ArrangeReport, PaperPlace } from "./drive-folders";
+import type { ArrangeReport, CollectionPlace, PaperPlace } from "./drive-folders";
 
 export interface RemotePaperFile {
   readonly id: string;
@@ -11,7 +11,7 @@ export interface RemotePaperFiles {
   listPaperFiles(): Promise<readonly RemotePaperFile[]>;
   readPaperFile(id: string): Promise<Uint8Array>;
   createPaperFile(sha256: string, content: Uint8Array): Promise<RemotePaperFile>;
-  arrange?(places: readonly PaperPlace[]): Promise<ArrangeReport>;
+  arrange?(places: readonly PaperPlace[], collections?: readonly CollectionPlace[]): Promise<ArrangeReport>;
 }
 
 const sha256Pattern = /^[0-9a-f]{64}$/;

@@ -6,6 +6,13 @@ export interface PaperPlace {
   readonly name: string;
 }
 
+export interface CollectionPlace {
+  readonly collectionId: string;
+  readonly name: string;
+  readonly parentId: string | undefined;
+  readonly paperIds: readonly string[];
+}
+
 export interface ArrangeReport {
   readonly changed: number;
   readonly waiting: number;
@@ -38,9 +45,9 @@ export const sha256Property = "kowhaiSha256";
 
 const syncFolder = "_sync";
 const papersFolder = "papers";
-const placedAsProperty = "kowhaiPlacedAs";
-const paperIdProperty = "kowhaiPaperId";
-const roleProperty = "kowhaiRole";
+export const placedAsProperty = "kowhaiPlacedAs";
+export const paperIdProperty = "kowhaiPaperId";
+export const roleProperty = "kowhaiRole";
 
 type Task =
   | { readonly kind: "device"; readonly file: DriveItem }
@@ -75,7 +82,7 @@ export class DriveFolders {
           await this.#place(task, root, folders);
           changed += 1;
         } catch (error) {
-          if (!(error instanceof RemoteStoreError) || !isAboutOneFile(error)) {
+          if (!isAboutOneFile(error)) {
             throw error;
           }
           problem ??= error.message;
@@ -193,6 +200,6 @@ function refusalKey(task: Task): string {
   return task.kind === "device" ? task.file.id : `${task.file.id}@${task.place.name}`;
 }
 
-function isAboutOneFile(error: RemoteStoreError): boolean {
-  return error.status !== undefined && error.status !== 401 && !error.retryable;
+export function isAboutOneFile(error: unknown): error is RemoteStoreError {
+  return error instanceof RemoteStoreError && error.status !== undefined && error.status !== 401 && !error.retryable;
 }

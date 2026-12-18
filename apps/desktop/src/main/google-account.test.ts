@@ -1,4 +1,4 @@
-import { addPaper } from "@kowhai/core";
+import { addPaper, addToPaperCollection, createPaperCollection, removeFromPaperCollection } from "@kowhai/core";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,6 +113,26 @@ describe("GoogleAccount", () => {
     expect(drive.paths()).toEqual([`Kowhai/_sync/device-${host.deviceId}.kowhai`, "Kowhai/papers/shih2024drive/shih2024drive.pdf"]);
     expect(host.status.message).toContain("Drive folders: 2 file(s) put in place");
     expect((await host.syncNow()).message).not.toContain("Drive folders");
+  });
+
+  it("shows the library's folders in Drive as folders of shortcuts", async () => {
+    const { account, host, drive } = await setup({ saved: "refresh-saved" });
+    await account.start();
+    const sha256 = await host.savePaperFile(new TextEncoder().encode("%PDF-1.7\nin a folder\n"));
+    const by = host.owner().id;
+    const paper = addPaper(host.library, by, { csl: { type: "article-journal", title: "On Drive", author: [{ family: "Shih" }], issued: { "date-parts": [[2024]] } }, sha256 });
+    const parent = createPaperCollection(host.library, by, "熱流");
+    const child = createPaperCollection(host.library, by, "Striping", parent.ok ? parent.value.id : "");
+    if (!paper.ok || !child.ok) {
+      throw new Error("The library refused the paper or the folder");
+    }
+    addToPaperCollection(host.library, child.value.id, [paper.value.id]);
+    await host.syncNow();
+    expect(drive.shortcuts()).toEqual(["Kowhai/collections/熱流/Striping/shih2024drive.pdf -> Kowhai/papers/shih2024drive/shih2024drive.pdf"]);
+    removeFromPaperCollection(host.library, child.value.id, [paper.value.id]);
+    await host.syncNow();
+    expect(drive.shortcuts()).toEqual([]);
+    expect(drive.paperFileCount()).toBe(1);
   });
 
   it("starts signed in from a saved token", async () => {

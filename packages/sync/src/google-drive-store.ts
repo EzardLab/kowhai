@@ -11,7 +11,8 @@ import {
   parseDriveItemList,
   type DriveListedItem,
 } from "./boundaries/drive-responses";
-import { DriveFolders, sha256Property, type ArrangeReport, type DriveItem, type DriveItemChange, type PaperPlace } from "./drive-folders";
+import { DriveCollections } from "./drive-collections";
+import { arrangeLimit, DriveFolders, sha256Property, type ArrangeReport, type CollectionPlace, type DriveItem, type DriveItemChange, type PaperPlace } from "./drive-folders";
 import { isSha256, paperFileName, type RemotePaperFile, type RemotePaperFiles } from "./paper-files";
 import { RemoteStoreError, type RemoteFile, type RemoteStore } from "./remote-store";
 
@@ -19,10 +20,12 @@ export const driveFileScope = "https://www.googleapis.com/auth/drive.file";
 export const defaultDriveApiBase = "https://www.googleapis.com";
 
 const folderMimeType = "application/vnd.google-apps.folder";
+const shortcutMimeType = "application/vnd.google-apps.shortcut";
 const fileFields = "id,name,version";
 const libraryProperty = "kowhaiLibrary";
 const paperFileProperty = "kowhaiPaperFile";
 const folderProperty = "kowhaiFolder";
+const collectionItemProperty = "kowhaiCollectionItem";
 const itemFields = "id,name,version,parents,appProperties";
 const largestSimpleUpload = 4 * 1024 * 1024;
 
@@ -43,6 +46,7 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
   readonly #fetch: typeof fetch;
   readonly #apiBase: string;
   readonly #folders: DriveFolders;
+  readonly #collections: DriveCollections;
   #deviceFiles = new Map<string, DriveItem>();
   #paperFiles = new Map<string, DriveItem>();
   #folderId: Promise<string> | undefined;
@@ -62,9 +66,32 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
     this.#folders = new DriveFolders({
       rootFolder: () => this.#folder(),
       listFolders: () => this.#listItems(folderProperty, "folder list"),
-      createFolder: (name, parent, appProperties) => this.#createFolder(name, parent, appProperties),
+      createFolder: (name, parent, appProperties) =>
+        this.#createItem({ name, mimeType: folderMimeType, parents: [parent], appProperties: { ...appProperties, [folderProperty]: this.#libraryId } }),
       isThere: async (id) => (await this.get(id)) !== undefined,
       change: (item, change) => this.#change(item, change),
+    });
+    this.#collections = new DriveCollections({
+      rootFolder: () => this.#folder(),
+      listItems: () => this.#listItems(collectionItemProperty, "collection list"),
+      createFolder: (name, parent, appProperties) =>
+        this.#createItem({
+          name,
+          mimeType: folderMimeType,
+          parents: [parent],
+          appProperties: { ...appProperties, [collectionItemProperty]: this.#libraryId },
+        }),
+      createShortcut: (name, parent, targetId, appProperties) =>
+        this.#createItem({
+          name,
+          mimeType: shortcutMimeType,
+          parents: [parent],
+          appProperties: { ...appProperties, [collectionItemProperty]: this.#libraryId },
+          shortcutDetails: { targetId },
+        }),
+      isThere: async (id) => (await this.get(id)) !== undefined,
+      change: (item, change) => this.#change(item, change),
+      trashShortcut: (item) => this.#trash(item),
     });
   }
 
@@ -83,17 +110,18 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
     });
   }
 
-  arrange(places: readonly PaperPlace[]): Promise<ArrangeReport> {
-    return this.#folders.arrange([...this.#deviceFiles.values()], [...this.#paperFiles.values()], places);
+  async arrange(places: readonly PaperPlace[], collections?: readonly CollectionPlace[]): Promise<ArrangeReport> {
+    const papers = await this.#folders.arrange([...this.#deviceFiles.values()], [...this.#paperFiles.values()], places);
+    if (collections === undefined || papers.waiting > 0) {
+      return papers;
+    }
+    const sorted = await this.#collections.arrange(collections, places, [...this.#paperFiles.values()], arrangeLimit - papers.changed);
+    return { changed: papers.changed + sorted.changed, waiting: sorted.waiting, problem: papers.problem ?? sorted.problem };
   }
 
-  async #createFolder(name: string, parent: string, appProperties: Readonly<Record<string, string>>): Promise<DriveItem> {
-    const metadata = {
-      name,
-      mimeType: folderMimeType,
-      parents: [parent],
-      appProperties: { ...appProperties, [folderProperty]: this.#libraryId },
-    };
+  async #createItem(
+    metadata: Omit<DriveItem, "id"> & { readonly mimeType: string; readonly shortcutDetails?: { readonly targetId: string } },
+  ): Promise<DriveItem> {
     const url = new URL(`${this.#apiBase}/drive/v3/files`);
     url.searchParams.set("fields", "id,name");
     const text = await this.#text(url, {
@@ -101,7 +129,18 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
       headers: { "Content-Type": "application/json; charset=UTF-8" },
       body: JSON.stringify(metadata),
     });
-    return { ...metadata, id: checked(parseDriveFolder(text), "created folder").id };
+    const { name, parents, appProperties } = metadata;
+    return { id: checked(parseDriveFolder(text), "created item").id, name, parents, appProperties };
+  }
+
+  async #trash(item: DriveItem): Promise<void> {
+    const url = new URL(`${this.#apiBase}/drive/v3/files/${encodeURIComponent(item.id)}`);
+    url.searchParams.set("fields", "id");
+    await this.#text(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ trashed: true }),
+    });
   }
 
   async #change(item: DriveItem, change: DriveItemChange): Promise<DriveItem> {

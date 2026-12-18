@@ -11,6 +11,7 @@ interface StoredFile {
   readonly id: string;
   name: string;
   readonly mimeType: string;
+  readonly targetId: string | undefined;
   parents: readonly string[];
   appProperties: Readonly<Record<string, string>>;
   content: Uint8Array;
@@ -32,17 +33,26 @@ export interface FakeDriveOptions {
 }
 
 const folderMimeType = "application/vnd.google-apps.folder";
+const shortcutMimeType = "application/vnd.google-apps.shortcut";
+const largestProperty = 124;
 export const fakeDriveSimpleUploadLimit = 5 * 1024 * 1024;
+const appPropertiesSchema = z
+  .record(z.string(), z.string())
+  .refine((properties) => Object.entries(properties).every(([key, value]) => new TextEncoder().encode(key + value).length <= largestProperty), {
+    message: "An app property is limited to 124 bytes, key and value together",
+  });
 const metadataSchema = z.object({
   name: z.string(),
   mimeType: z.string().optional(),
   parents: z.array(z.string()).optional(),
-  appProperties: z.record(z.string(), z.string()).optional(),
+  appProperties: appPropertiesSchema.optional(),
+  shortcutDetails: z.object({ targetId: z.string() }).optional(),
 });
 
 const changeSchema = z.object({
   name: z.string().optional(),
-  appProperties: z.record(z.string(), z.string()).optional(),
+  trashed: z.boolean().optional(),
+  appProperties: appPropertiesSchema.optional(),
 });
 
 export class FakeDrive {
@@ -107,8 +117,18 @@ export class FakeDrive {
 
   paths(): string[] {
     return [...this.#files.values()]
-      .filter((file) => !file.trashed && file.mimeType !== folderMimeType)
+      .filter((file) => !file.trashed && file.mimeType !== folderMimeType && file.mimeType !== shortcutMimeType)
       .map((file) => this.#pathOf(file))
+      .sort();
+  }
+
+  shortcuts(): string[] {
+    return [...this.#files.values()]
+      .filter((file) => !file.trashed && file.mimeType === shortcutMimeType)
+      .map((file) => {
+        const target = this.#files.get(file.targetId ?? "");
+        return `${this.#pathOf(file)} -> ${target === undefined || target.trashed ? "nothing" : this.#pathOf(target)}`;
+      })
       .sort();
   }
 
@@ -216,7 +236,14 @@ export class FakeDrive {
       if (!metadata.ok) {
         return new Response(metadata.error, { status: 400 });
       }
-      const file = this.#store({ ...metadata.value, content: new Uint8Array() });
+      const targetId = metadata.value.shortcutDetails?.targetId;
+      if ((metadata.value.mimeType === shortcutMimeType) !== (targetId !== undefined)) {
+        return new Response("A shortcut needs a target, and only a shortcut has one", { status: 400 });
+      }
+      if (targetId !== undefined && [targetId, ...(metadata.value.parents ?? [])].some((id) => this.#files.get(id)?.trashed !== false)) {
+        return new Response("File not found", { status: 404 });
+      }
+      const file = this.#store({ ...metadata.value, targetId, content: new Uint8Array() });
       return json({ id: file.id, name: file.name });
     }
     if (method === "POST" && path === "/upload/drive/v3/files" && query["uploadType"] === "multipart") {
@@ -336,6 +363,9 @@ export class FakeDrive {
     file.name = change.value.name ?? file.name;
     file.appProperties = { ...file.appProperties, ...change.value.appProperties };
     file.version += 1;
+    if (change.value.trashed === true) {
+      this.#trash(file);
+    }
     return json(describeFully(file));
   }
 
@@ -383,6 +413,7 @@ export class FakeDrive {
   #store(input: {
     readonly name: string;
     readonly mimeType?: string | undefined;
+    readonly targetId?: string | undefined;
     readonly parents?: readonly string[] | undefined;
     readonly appProperties?: Readonly<Record<string, string>> | undefined;
     readonly content: Uint8Array;
@@ -391,6 +422,7 @@ export class FakeDrive {
       id: `file-${String(this.#nextId++).padStart(4, "0")}`,
       name: input.name,
       mimeType: input.mimeType ?? "application/octet-stream",
+      targetId: input.targetId,
       parents: input.parents ?? [],
       appProperties: input.appProperties ?? {},
       content: input.content,
