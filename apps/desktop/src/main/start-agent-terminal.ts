@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { interactiveCommand, isRunnable } from "@kowhai/agent-runner";
 import type { IPty } from "node-pty";
 import type { AgentName } from "../shared/agent-terminal";
+import type { AgentFolder } from "./agent-folder";
 import type { StartTerminal, TerminalProcess } from "./agent-terminal";
 import { loadNodePty } from "./boundaries/node-pty";
 
 export interface AgentTerminalOptions {
-  readonly workFolder: string;
+  readonly prepareFolder: () => AgentFolder;
   readonly packagedPty: string | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
 }
@@ -64,26 +64,26 @@ function asProcess(pty: IPty): TerminalProcess {
   };
 }
 
-export function agentTerminalStarter({ workFolder, packagedPty, env }: AgentTerminalOptions): StartTerminal {
+export function agentTerminalStarter({ prepareFolder, packagedPty, env }: AgentTerminalOptions): StartTerminal {
   return (agent, { cols, rows }) => {
     const { label, pathVariable } = agents[agent];
-    const command = interactiveCommand(agent, {
-      platform: process.platform,
-      env,
-      homeDir: homedir(),
-      explicitPath: env[pathVariable],
-      isFile: (path) => isRunnable(path, process.platform),
-    });
-    if (!command.found) {
-      return { ok: false, message: `找不到 ${label}。請先安裝並登入，再重新開始對話。` };
-    }
     try {
-      mkdirSync(workFolder, { recursive: true });
+      const folder = prepareFolder();
+      const command = interactiveCommand(agent, {
+        platform: process.platform,
+        env: folder.env,
+        homeDir: homedir(),
+        explicitPath: env[pathVariable],
+        isFile: (path) => isRunnable(path, process.platform),
+      });
+      if (!command.found) {
+        return { ok: false, message: `找不到 ${label}。請先安裝並登入，再重新開始對話。` };
+      }
       const pty = loadNodePty(packagedPty).spawn(command.file, typeof command.args === "string" ? command.args : [...command.args], {
         name: "xterm-256color",
         cols,
         rows,
-        cwd: workFolder,
+        cwd: folder.workFolder,
         env: { ...command.env, COLORTERM: "truecolor" },
       });
       return { ok: true, process: asProcess(pty) };

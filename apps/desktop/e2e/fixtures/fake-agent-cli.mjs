@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const name = process.argv[2];
@@ -11,6 +12,9 @@ lines.prompt();
 lines.on("line", (line) => {
   if (line === "size") {
     console.log(`size=${size()}.`);
+  } else if (line.startsWith("run ")) {
+    const { stdout, stderr, status } = spawnSync(line.slice(4), { shell: true, encoding: "utf8" });
+    console.log(`${stdout}${stderr}status=${status}.`);
   } else if (line.startsWith("exit ")) {
     process.exit(Number(line.slice(5)));
   } else {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { ensureMember, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
@@ -27,6 +27,7 @@ import {
 import { citationKeys } from "@kowhai/versions";
 import * as Y from "yjs";
 import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncProgress, SyncStatus } from "../shared/bridge";
+import { writeAtomically } from "./write-atomically";
 
 const libraryFile = "library.kowhai";
 const deviceIdFile = "device-id";
@@ -131,12 +132,6 @@ async function readOptional(path: string): Promise<Buffer | undefined> {
     }
     throw error;
   }
-}
-
-async function writeAtomically(path: string, bytes: Uint8Array | string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  await writeFile(temporary, bytes);
-  await rename(temporary, path);
 }
 
 async function loadDeviceId(dataDir: string): Promise<string> {

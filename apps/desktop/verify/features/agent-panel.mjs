@@ -27,6 +27,10 @@ export async function agentPanelFeature({ evidence }) {
     };
     const shots = [];
     await window.getByTestId("nav-reader").click();
+    await window.getByTestId("nav-import").click();
+    await window.getByTestId("import-file").setInputFiles(join(appDir, "../../packages/importer/test/fixtures/zotero/library.json"));
+    await window.getByTestId("import-summary").filter({ hasText: "新增 20 篇" }).waitFor({ timeout: 15_000 });
+    await window.getByTestId("nav-reader").click();
     await window.getByTestId("agent-panel-toggle").click();
     const empty = await window.getByTestId("agent-panel-empty").isVisible();
     shots.push(await evidence.screenshot(window, "agent-panel-empty.png"));
@@ -35,6 +39,10 @@ export async function agentPanelFeature({ evidence }) {
     const claudeReady = await sees("claude ready");
     await say("這篇論文的方法是什麼？");
     const claudeHeard = await sees("claude heard [這篇論文的方法是什麼？]");
+    await new Promise((done) => setTimeout(done, 1_000));
+    await say("run kowhai-library papers --limit 2");
+    const readsLibrary = await sees("20 papers in the library.");
+    shots.push(await evidence.screenshot(window, "agent-panel-reads-library.png"));
     await window.getByTestId("agent-new-codex").click();
     const codexReady = await sees("codex ready");
     await say("second opinion");
@@ -66,6 +74,7 @@ export async function agentPanelFeature({ evidence }) {
       checks: [
         { name: "AI 對話 opens an empty panel beside the reader", pass: empty },
         { name: "Claude starts and answers what was typed, Chinese included", pass: claudeReady && claudeHeard },
+        { name: "the agent reads the library with kowhai-library", pass: readsLibrary },
         { name: "Codex runs in a second tab", pass: codexReady && codexHeard && tabs.join("|") === "Claude|Codex", actual: tabs },
         { name: "the talk is still there after hiding the panel", pass: hidden && kept },
         { name: "closing a tab stops its agent", pass: ranBefore && stopped, actual: { ranBefore, stopped } },

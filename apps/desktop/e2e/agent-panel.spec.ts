@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { wideWindow } from "./wide-window";
 import { fakeAgentEnv, isProcessRunning } from "./fixtures/fake-agent-shims.mjs";
 
 async function launch(env: Record<string, string>): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
@@ -135,5 +136,45 @@ test("says so when the agent is not installed", async () => {
   const { app, window } = await launch({ KOWHAI_CODEX_PATH: join(tmpdir(), "no-codex-here") });
   await window.getByTestId("agent-new-codex").click();
   await expect(window.getByTestId("agent-terminal-over")).toContainText("找不到 Codex");
+  await app.close();
+});
+
+test("lets the agent read what the person just imported, opened and highlighted", async () => {
+  const { app, window } = await launch(fakeAgents());
+  await wideWindow(app, window);
+  await window.getByTestId("nav-import").click();
+  await window.getByTestId("import-file").setInputFiles(resolve("../../packages/importer/test/fixtures/zotero/library.json"));
+  await expect(window.getByTestId("import-summary")).toContainText("新增 20 篇");
+  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("open-pdf").setInputFiles(resolve("e2e/fixtures/sample-paper.pdf"));
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+  const reader = window.frameLocator('[data-testid="reader-frame"]');
+  const line = reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span", { hasText: "People and agents read" }).first();
+  await expect(line).toBeVisible({ timeout: 30_000 });
+  await reader.locator(".toolbar-button.highlight").click();
+  await expect(reader.locator(".toolbar-button.highlight")).toHaveClass(/\bactive\b/);
+  const box = await line.boundingBox();
+  if (box === null) {
+    throw new Error("The line has no position on screen");
+  }
+  await window.mouse.move(box.x + 1, box.y + box.height / 2);
+  await window.mouse.down();
+  await window.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 10 });
+  await window.mouse.up();
+  await expect(window.getByTestId("annotation-event")).toHaveCount(1);
+
+  await window.getByTestId("agent-new-claude").click();
+  await expect(screen(window)).toContainText("claude ready");
+  await expect(async () => {
+    await say(window, "run kowhai-library papers sample");
+    await expect(screen(window)).toContainText("1 of 21 papers", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  const id = /([0-9a-f]{8})-[0-9a-f-]{27}\s+sample/u.exec((await screen(window).textContent()) ?? "")?.[1] ?? "";
+  await say(window, `run kowhai-library annotations ${id}`);
+  await expect(screen(window)).toContainText("quote: People and agents read");
+  await say(window, `run kowhai-library text ${id} --find "reader sends"`);
+  await expect(screen(window)).toContainText("1 place with");
+  await say(window, "run kowhai-library remove everything");
+  await expect(screen(window)).toContainText("Unknown command remove.");
   await app.close();
 });
