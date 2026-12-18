@@ -285,15 +285,31 @@ async function propose(
   if (!Array.isArray(suggestions)) {
     return { ok: false, text: proposalHelp };
   }
-  const answer = await deps.call("classify:propose", {
+  return proposeSuggestions(
     suggestions,
-    allowNewFolders: command.allowNewFolders,
+    command.allowNewFolders,
+    json,
+    deps.call,
+    proposalHelp,
+  );
+}
+
+export async function proposeSuggestions(
+  suggestions: readonly unknown[],
+  allowNewFolders: boolean,
+  json: boolean,
+  call: CommandDeps["call"],
+  help: string,
+): Promise<CommandResult> {
+  const answer = await call("classify:propose", {
+    suggestions,
+    allowNewFolders,
   });
   if (!answer.ok) {
     return {
       ok: false,
       text: answer.message.includes("bad-input")
-        ? `${answer.message}\n${proposalHelp}`
+        ? `${answer.message}\n${help}`
         : answer.message,
     };
   }

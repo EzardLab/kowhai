@@ -8,6 +8,7 @@ import { exportCheck, exportFromSyncFolder } from "./export-folder.ts";
 import { callApp, defaultDataDir } from "./app-client.ts";
 import { importCheck } from "./import-check.ts";
 import { parseLibraryArgs, runLibraryCommand } from "./library-commands.ts";
+import { serveMcp } from "./mcp-stdio.ts";
 
 const args = argv.slice(2);
 const [command, file] = args;
@@ -28,6 +29,19 @@ if (command === "import-check" && file !== undefined) {
     const result = await exportFromSyncFolder({ ...parsed, now: new Date() });
     stdout.write(`${result.text}\n`);
     process.exitCode = result.ok ? 0 : 1;
+  }
+} else if (command === "mcp") {
+  const rest = args.slice(1);
+  const dataDirFlag = rest[0] === "--data-dir" ? rest[1] : undefined;
+  if (rest.length !== 0 && (rest.length !== 2 || dataDirFlag === undefined || dataDirFlag === "")) {
+    stdout.write(`${usage}\n`);
+    process.exitCode = 2;
+  } else {
+    const dataDir =
+      dataDirFlag ?? defaultDataDir(process.platform, process.env, homedir());
+    await serveMcp(process.stdin, (line) => stdout.write(line), {
+      call: (call, input) => callApp(dataDir, call, input),
+    });
   }
 } else if (command === "papers" || command === "folders" || command === "classify") {
   const parsed = parseLibraryArgs(args);
