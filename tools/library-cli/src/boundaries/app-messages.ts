@@ -1,0 +1,230 @@
+export interface SocketInfo {
+  readonly path: string;
+  readonly token: string;
+  readonly pid: number;
+}
+
+export type AppReply =
+  | { readonly id: string | null; readonly ok: true; readonly value: unknown }
+  | {
+      readonly id: string | null;
+      readonly ok: false;
+      readonly code: string;
+      readonly message: string;
+    };
+
+export interface CliPaper {
+  readonly id: string;
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly year: number | undefined;
+  readonly doi: string | undefined;
+  readonly abstract: string | undefined;
+}
+
+export interface CliFolder {
+  readonly id: string;
+  readonly name: string;
+  readonly parentId: string | undefined;
+  readonly paperIds: readonly string[];
+}
+
+export interface CliLibrary {
+  readonly papers: readonly CliPaper[];
+  readonly folders: readonly CliFolder[];
+}
+
+export interface CliSuggestion {
+  readonly id: string;
+  readonly paperId: string;
+  readonly paperTitle: string;
+  readonly folder: string;
+  readonly newFolder: boolean;
+  readonly reason: string;
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function readSocketInfo(raw: string): SocketInfo | undefined {
+  const found = record(parsed(raw));
+  const path = text(found?.["path"]);
+  const token = text(found?.["token"]);
+  const pid = found?.["pid"];
+  return path === undefined ||
+    token === undefined ||
+    typeof pid !== "number" ||
+    !Number.isInteger(pid)
+    ? undefined
+    : { path, token, pid };
+}
+
+export function readAppReply(line: string): AppReply | undefined {
+  const found = record(parsed(line));
+  if (found === undefined) {
+    return undefined;
+  }
+  const id = found["id"];
+  if (typeof id !== "string" && id !== null) {
+    return undefined;
+  }
+  if (found["ok"] === true) {
+    return { id, ok: true, value: found["value"] };
+  }
+  const error = record(found["error"]);
+  const code = text(error?.["code"]);
+  const message = text(error?.["message"]);
+  return found["ok"] === false && code !== undefined && message !== undefined
+    ? { id, ok: false, code, message }
+    : undefined;
+}
+
+function authorName(value: unknown): string | undefined {
+  const name = record(value);
+  if (name === undefined) {
+    return undefined;
+  }
+  const literal = text(name["literal"]);
+  if (literal !== undefined && literal.trim() !== "") {
+    return literal.trim();
+  }
+  const joined = [text(name["given"]), text(name["family"])]
+    .filter((part) => part !== undefined && part.trim() !== "")
+    .join(" ");
+  return joined === "" ? undefined : joined;
+}
+
+function yearOf(issued: unknown): number | undefined {
+  const parts = record(issued)?.["date-parts"];
+  const first: unknown =
+    Array.isArray(parts) && Array.isArray(parts[0]) ? parts[0][0] : undefined;
+  return typeof first === "number" && Number.isInteger(first)
+    ? first
+    : undefined;
+}
+
+function readPaper(value: unknown): CliPaper | undefined {
+  const paper = record(value);
+  const id = text(paper?.["id"]);
+  const csl = record(paper?.["csl"]);
+  if (id === undefined || csl === undefined) {
+    return undefined;
+  }
+  const title = text(csl["title"])?.trim();
+  const authors = Array.isArray(csl["author"])
+    ? csl["author"].flatMap((author: unknown) => authorName(author) ?? [])
+    : [];
+  return {
+    id,
+    title: title === undefined || title === "" ? "(untitled)" : title,
+    authors,
+    year: yearOf(csl["issued"]),
+    doi: text(paper?.["doi"]) ?? text(csl["DOI"]),
+    abstract: text(csl["abstract"]),
+  };
+}
+
+function readFolder(value: unknown): CliFolder | undefined {
+  const folder = record(value);
+  const id = text(folder?.["id"]);
+  const name = text(folder?.["name"]);
+  const paperIds = folder?.["paperIds"];
+  const parentId = folder?.["parentId"];
+  if (
+    id === undefined ||
+    name === undefined ||
+    !Array.isArray(paperIds) ||
+    !paperIds.every((paperId) => typeof paperId === "string") ||
+    (parentId !== undefined && typeof parentId !== "string")
+  ) {
+    return undefined;
+  }
+  return { id, name, parentId, paperIds };
+}
+
+function all<T>(
+  values: unknown,
+  read: (value: unknown) => T | undefined,
+): T[] | undefined {
+  if (!Array.isArray(values)) {
+    return undefined;
+  }
+  const out: T[] = [];
+  for (const value of values) {
+    const item = read(value);
+    if (item === undefined) {
+      return undefined;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+export function readLibrary(value: unknown): CliLibrary | undefined {
+  const snapshot = record(value);
+  const papers = all(snapshot?.["papers"], readPaper);
+  const folders = all(snapshot?.["collections"], readFolder);
+  return papers === undefined || folders === undefined
+    ? undefined
+    : { papers, folders };
+}
+
+function readSuggestion(value: unknown): CliSuggestion | undefined {
+  const item = record(value);
+  const target = record(item?.["target"]);
+  const id = text(item?.["id"]);
+  const paperId = text(item?.["paperId"]);
+  const paperTitle = text(item?.["paperTitle"]);
+  const reason = text(item?.["reason"]);
+  if (
+    id === undefined ||
+    paperId === undefined ||
+    paperTitle === undefined ||
+    reason === undefined ||
+    target === undefined
+  ) {
+    return undefined;
+  }
+  if (target["kind"] === "existing") {
+    const folder = text(target["folderPath"]);
+    return folder === undefined
+      ? undefined
+      : { id, paperId, paperTitle, folder, newFolder: false, reason };
+  }
+  const name = text(target["name"]);
+  const parentPath = text(target["parentPath"]);
+  if (target["kind"] !== "new" || name === undefined) {
+    return undefined;
+  }
+  return {
+    id,
+    paperId,
+    paperTitle,
+    folder: parentPath === undefined ? name : `${parentPath} / ${name}`,
+    newFolder: true,
+    reason,
+  };
+}
+
+export function readSuggestions(value: unknown): CliSuggestion[] | undefined {
+  return all(value, readSuggestion);
+}
+
+export function readJson(raw: string): unknown {
+  return parsed(raw);
+}

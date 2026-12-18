@@ -26,6 +26,7 @@ import {
   type VersionSummary,
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
+import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { findPapers } from "./find-papers";
@@ -61,6 +62,14 @@ async function invokeGoogle(channel: string): Promise<GoogleAccountStatus> {
   const value: unknown = await ipcRenderer.invoke(channel);
   if (!isGoogleAccountStatus(value)) {
     throw new Error("Main returned an unexpected Google sign-in status");
+  }
+  return value;
+}
+
+async function invokeClassifyOutcome(channel: string, input: unknown): Promise<ClassifyOutcome> {
+  const value: unknown = await ipcRenderer.invoke(channel, input);
+  if (!isClassifyOutcome(value)) {
+    throw new Error("Main returned an unexpected classify outcome");
   }
   return value;
 }
@@ -266,6 +275,17 @@ const bridge: KowhaiBridge = {
     },
     confirm: (claimId: string, text?: string) => invokeReviewOutcome(reviewChannels.confirm, text === undefined ? { claimId } : { claimId, text }),
     reject: (claimId: string, reason: string) => invokeReviewOutcome(reviewChannels.reject, { claimId, reason }),
+  },
+  classify: {
+    pending: async () => {
+      const value: unknown = await ipcRenderer.invoke(classifyChannels.pending);
+      if (!isClassifySuggestions(value)) {
+        throw new Error("Main returned an unexpected list of folder suggestions");
+      }
+      return value;
+    },
+    accept: (suggestionId: string) => invokeClassifyOutcome(classifyChannels.accept, suggestionId),
+    reject: (suggestionId: string, reason: string) => invokeClassifyOutcome(classifyChannels.reject, { suggestionId, reason }),
   },
   findPapers,
   importer: {
