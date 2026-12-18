@@ -66,7 +66,7 @@ Ezard reviews and merges every pull request that touches any of these:
 - new dependencies or licenses
 - `CLAUDE.md`
 
-An agent may merge any other pull request itself once CI passes (the whole check runs on Linux; macOS and Windows run it only for a release tag or a manual run, decision 0019) and the pull request carries verify output, then posts a one-line summary. Never force-push a shared branch, and turn on auto-merge only to put a pull request in the merge queue.
+An agent may merge any other pull request itself once CI passes (the whole check runs on Linux; macOS and Windows run it only for a release tag, a manual run or a version change in the merge queue, decisions 0019 and 0020) and the pull request carries verify output, then posts a one-line summary. Never force-push a shared branch, and turn on auto-merge only to put a pull request in the merge queue.
 
 How a pull request gets into `main` depends on whether the `branch protection` ruleset has a merge queue (`gh api repos/{owner}/{repo}/rules/branches/main` lists a `merge_queue` rule):
 
