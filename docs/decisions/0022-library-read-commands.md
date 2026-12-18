@@ -1,6 +1,6 @@
-# 0020 How an agent reads the library: `kowhai-library`
+# 0022 How an agent reads the library: `kowhai-library`
 
-Date: 2026-12-17. Second of the three steps in [0019](0019-agent-panel.md).
+Date: 2026-12-17. Second of the three steps in [0021](0021-agent-panel.md).
 
 ## Decision
 

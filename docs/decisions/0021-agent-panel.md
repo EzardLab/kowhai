@@ -1,4 +1,4 @@
-# 0019 Talk to Claude Code and Codex in a side panel
+# 0021 Talk to Claude Code and Codex in a side panel
 
 Date: 2026-12-17. Ezard asked for a conversation window like Orca's, which brings forward the chat sidebar that [0007](0007-v1-scope.md) left out of phase 1. Ezard chose an embedded terminal over chat bubbles, and chose that agents may read the library and propose items that wait for confirmation.
 
@@ -6,7 +6,7 @@ Date: 2026-12-17. Ezard asked for a conversation window like Orca's, which bring
 
 "AI 對話" in the top bar opens a panel on the right of every screen. Each tab is a real terminal (xterm.js in the page, node-pty in Electron main) running the person's own `claude` or `codex`. Hiding the panel or moving between screens keeps the talk going.
 
-It lands in three pull requests: this panel, then `library-cli` commands that read the library, then commands that propose claims and papers as `pending`. The second step is [0020](0020-library-read-commands.md).
+It lands in three pull requests: this panel, then `library-cli` commands that read the library, then commands that propose claims and papers as `pending`. The second step is [0022](0022-library-read-commands.md).
 
 ## Why each choice
 
