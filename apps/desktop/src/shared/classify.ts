@@ -60,6 +60,7 @@ export const classifyChannels = {
 } as const;
 
 export const maxProposedSuggestions = 500;
+export const maxSuggestionReasonLength = 500;
 
 function isRecord(value: unknown): value is object {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -94,7 +95,7 @@ function readProposed(value: unknown): ProposedClassification | undefined {
   const reason = stringAt(value, "reason");
   const folderId: unknown = Reflect.get(value, "folderId");
   const rawFolder: unknown = Reflect.get(value, "newFolder");
-  if (!filled(paperId) || !filled(reason) || (folderId !== undefined && typeof folderId !== "string")) {
+  if (!filled(paperId) || !filled(reason) || reason.trim().length > maxSuggestionReasonLength || (folderId !== undefined && typeof folderId !== "string")) {
     return undefined;
   }
   const newFolder = rawFolder === undefined ? undefined : readFolder(rawFolder);

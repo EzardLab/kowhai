@@ -261,7 +261,7 @@ function suggestionRows(
 }
 
 const proposalHelp =
-  'The file must be JSON like {"suggestions": [{"paperId": "...", "folderId": "...", "reason": "..."}]}; use "newFolder": {"name": "...", "parentId": "..."} instead of folderId only with --allow-new-folders.';
+  'The file must be JSON like {"suggestions": [{"paperId": "...", "folderId": "...", "reason": "..."}]} (at most 500 suggestions, each reason at most 500 characters); use "newFolder": {"name": "...", "parentId": "..."} instead of folderId only with --allow-new-folders.';
 
 async function propose(
   command: Extract<LibraryCommand, { kind: "classify-propose" }>,

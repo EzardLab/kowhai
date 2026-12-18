@@ -56,6 +56,8 @@ describe("classify input parsing", () => {
     expect(parseProposeInput({ suggestions: [{ paperId: "p1", folderId: "f1", reason: " " }] })).toBeUndefined();
     expect(parseProposeInput({ suggestions: [{ paperId: "p1", newFolder: { name: "" }, reason: "x" }] })).toBeUndefined();
     expect(parseProposeInput({ suggestions: [{ paperId: "p1", reason: "x" }], allowNewFolders: "yes" })).toBeUndefined();
+    expect(parseProposeInput({ suggestions: [{ paperId: "p1", folderId: "f1", reason: "r".repeat(500) }] })).toBeDefined();
+    expect(parseProposeInput({ suggestions: [{ paperId: "p1", folderId: "f1", reason: "r".repeat(501) }] })).toBeUndefined();
     expect(parseProposeInput({ suggestions: Array.from({ length: 501 }, () => ({ paperId: "p", folderId: "f", reason: "r" })) })).toBeUndefined();
     expect(parseClassifyReject({ suggestionId: "s1", reason: "" })).toEqual({ suggestionId: "s1", reason: "" });
     expect(parseClassifyReject({ suggestionId: "", reason: "x" })).toBeUndefined();
