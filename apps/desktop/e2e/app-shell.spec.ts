@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect, test, type Locator } from "@playwright/test";
 
 test("opens on the empty library and moves between the screens", async () => {
   const app = await electron.launch({ args: ["."] });
@@ -42,8 +42,23 @@ test("lists, selects and searches the sample library", async () => {
   await expect(window.getByTestId("nav-all-papers")).toContainText("5");
 
   await rows.nth(2).click();
-  await expect(rows.nth(2)).toHaveAttribute("aria-pressed", "true");
-  await expect(window.getByTestId("paper-detail")).toContainText("Physics-informed neural networks");
+  await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "true");
+  const detail = window.getByTestId("paper-detail");
+  await expect(detail).toContainText("Physics-informed neural networks");
+  const top = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.y ?? Number.NaN;
+  expect(await top(detail)).toBeGreaterThan(await top(rows.nth(2)));
+  expect(await top(detail)).toBeLessThan(await top(rows.nth(3)));
+  await window.screenshot({ path: test.info().outputPath("library-inline-detail.png") });
+
+  await rows.nth(3).click();
+  await expect(detail).toHaveCount(1);
+  await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "false");
+  expect(await top(detail)).toBeGreaterThan(await top(rows.nth(3)));
+  await rows.nth(3).click();
+  await expect(detail).toHaveCount(0);
+
+  await rows.last().click();
+  await expect(detail).toBeInViewport({ ratio: 0.95 });
 
   await window.getByTestId("library-search").fill("鉛");
   await expect(rows).toHaveCount(1);

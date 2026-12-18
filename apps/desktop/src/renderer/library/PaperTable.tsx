@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { classes } from "../ui/classes";
 import { ReaderMark } from "../ui";
 import type { LibraryPaper, PaperSort, SortKey } from "./papers";
@@ -16,10 +17,17 @@ const directionWord = { asc: "由小到大", desc: "由大到小" } as const;
 const pdfDirectionWord = { asc: "僅書目的在前", desc: "有 PDF 的在前" } as const;
 const arrow = { asc: "↑", desc: "↓" } as const;
 
+function showWholeItem(item: HTMLElement | null): void {
+  window.requestAnimationFrame(() => {
+    item?.scrollIntoView({ block: "nearest" });
+  });
+}
+
 export interface PaperTableProps {
   readonly papers: readonly LibraryPaper[];
   readonly sort: PaperSort;
   readonly selectedId: string | null;
+  readonly detail: ReactNode;
   readonly onSort: (key: ColumnKey) => void;
   readonly onSelect: (paper: LibraryPaper) => void;
 }
@@ -29,12 +37,15 @@ function PaperLine({ paper, selected, onSelect }: { readonly paper: LibraryPaper
     <button
       type="button"
       className={classes("library-line", selected && "library-line-selected")}
-      aria-pressed={selected}
+      aria-expanded={selected}
       title={`${paper.title}\n${paper.authors}`}
       data-testid="library-row"
       data-paper-id={paper.id}
       draggable
-      onClick={onSelect}
+      onClick={(event) => {
+        onSelect();
+        showWholeItem(event.currentTarget.parentElement);
+      }}
     >
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
@@ -53,7 +64,7 @@ function PaperLine({ paper, selected, onSelect }: { readonly paper: LibraryPaper
   );
 }
 
-export function PaperTable({ papers, sort, selectedId, onSort, onSelect }: PaperTableProps) {
+export function PaperTable({ papers, sort, selectedId, detail, onSort, onSelect }: PaperTableProps) {
   return (
     <div className="library-table">
       <div className="library-line library-head" data-testid="library-columns">
@@ -84,14 +95,16 @@ export function PaperTable({ papers, sort, selectedId, onSort, onSelect }: Paper
       </div>
       <div className="library-rows" data-testid="library-rows">
         {papers.map((paper) => (
-          <PaperLine
-            key={paper.id}
-            paper={paper}
-            selected={paper.id === selectedId}
-            onSelect={() => {
-              onSelect(paper);
-            }}
-          />
+          <div key={paper.id} className="library-item">
+            <PaperLine
+              paper={paper}
+              selected={paper.id === selectedId}
+              onSelect={() => {
+                onSelect(paper);
+              }}
+            />
+            {paper.id === selectedId ? detail : null}
+          </div>
         ))}
       </div>
     </div>

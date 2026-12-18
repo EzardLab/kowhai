@@ -1,8 +1,6 @@
-import { useRef, useState } from "react";
-import { useDismiss } from "../hooks/use-dismiss";
-import { useNarrowWindow } from "../hooks/use-narrow-window";
+import { useState } from "react";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, IconButton, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { PaperTable } from "./PaperTable";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
@@ -33,10 +31,7 @@ export interface LibraryScreenProps {
   readonly onOpenPaper: (paper: LibraryPaper) => void;
 }
 
-function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper | undefined; readonly onOpenPaper: (paper: LibraryPaper) => void }) {
-  if (paper === undefined) {
-    return <p className="panel-empty">選一篇論文，這裡會顯示它的資料、標註和待確認的 AI 擷取。</p>;
-  }
+function PaperDetail({ paper, onOpenPaper }: { readonly paper: LibraryPaper; readonly onOpenPaper: (paper: LibraryPaper) => void }) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)
     .join(" · ");
@@ -87,13 +82,6 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
-  const narrow = useNarrowWindow();
-  const [detailOpen, setDetailOpen] = useState(false);
-  const panelRef = useRef<HTMLElement>(null);
-  const overlay = narrow && detailOpen && selected !== undefined;
-  useDismiss(overlay, panelRef, () => {
-    setDetailOpen(false);
-  });
 
   return (
     <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
@@ -161,39 +149,18 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
             papers={shown}
             sort={sort}
             selectedId={selectedId}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
               saveSort(next);
             }}
             onSelect={(paper) => {
-              setSelectedId(paper.id);
-              setDetailOpen(true);
+              setSelectedId(paper.id === selectedId ? null : paper.id);
             }}
           />
         )}
       </div>
-      {narrow && !overlay ? null : (
-        <aside ref={panelRef} className="panel library-detail" aria-label="選中的論文" data-overlay={overlay} data-testid="library-detail">
-          <div className="panel-head">
-            <span className="text-label">選中的論文</span>
-            {overlay ? (
-              <IconButton
-                icon="close"
-                label="關閉論文資訊"
-                className="library-detail-close"
-                data-testid="library-detail-close"
-                onClick={() => {
-                  setDetailOpen(false);
-                }}
-              />
-            ) : null}
-          </div>
-          <div className="panel-body">
-            <PaperDetail paper={selected} onOpenPaper={onOpenPaper} />
-          </div>
-        </aside>
-      )}
     </section>
   );
 }

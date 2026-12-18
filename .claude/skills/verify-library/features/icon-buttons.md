@@ -6,7 +6,7 @@ Tool buttons are icons with their name in a tooltip, so the bars stay short and 
 
 - `IconButton` (`apps/desktop/src/renderer/ui/IconButton.tsx`): 28 px, `aria-label` is the name, `aria-description` the optional hint (a shortcut), `aria-pressed` for toggles, an optional count badge.
 - The tooltip `icon-tip` is portalled to `document.body` with fixed position (`ui/tip-placement.ts` keeps it in the window and flips it above when there is no room below). It shows after 400 ms of hover (at once if another tip closed in the last 300 ms) and at once on keyboard focus; Escape, pointer down, blur, scroll, resize and leaving hide it (`hooks/use-hover-tip.ts`).
-- Where: reader bar (`reader-spread-single`, `reader-spread-double`, `reader-view-more`, `reader-reading-mode`, `reader-panel-toggle`), highlight cards (`annotation-go`, `annotation-delete`), notes toolbar (`note-tool-*`), 資料夾 column (`folder-pin`, `folder-collapse`), the narrow-window paper panel (`library-detail-close`).
+- Where: reader bar (`reader-spread-single`, `reader-spread-double`, `reader-view-more`, `reader-reading-mode`, `reader-panel-toggle`), highlight cards (`annotation-go`, `annotation-delete`), notes toolbar (`note-tool-*`) and the 資料夾 column (`folder-pin`, `folder-collapse`).
 
 ## How to get to it (user POV)
 
