@@ -22,6 +22,7 @@ import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
 import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
+import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -660,6 +661,7 @@ const features = {
   "zotero-pdfs": zoteroPdfsFeature,
   "two-column-nav": twoColumnNavFeature,
   "sync-progress": syncProgressFeature,
+  "agent-socket": agentSocketFeature,
 };
 
 async function loadSeed() {
