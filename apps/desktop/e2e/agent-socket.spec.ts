@@ -55,3 +55,42 @@ test("an agent on this computer reaches the open library through the app's socke
   await expect(stat(join(userDataDir, "agent-socket.json"))).rejects.toThrow();
   await expect(stat(join(userDataDir, "library.lock"))).rejects.toThrow();
 });
+
+test("an agent proposes folders through the socket, cannot accept them, and a member's accept in the app files the paper", async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-agent-classify-e2e-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`], env: { ...process.env, KOWHAI_SAMPLE_LIBRARY: "1" } });
+  const window = await app.firstWindow();
+  await expect(window.getByTestId("app-root")).toBeVisible();
+  const made = await window.evaluate(() => globalThis.kowhai.library.changeCollection({ kind: "create", name: "Transformers" }));
+  if (!made.ok) {
+    throw new Error(made.message);
+  }
+  const info = readAgentSocketInfo(await readFile(join(userDataDir, "agent-socket.json"), "utf8"));
+  const listed = await ask(info.path, { id: "1", token: info.token, call: "library:list-papers" });
+  const snapshot = listed.value;
+  const paperId = typeof snapshot === "object" && snapshot !== null && "papers" in snapshot && Array.isArray(snapshot.papers) ? String(Reflect.get(snapshot.papers[0], "id")) : "";
+  expect(paperId).not.toBe("");
+
+  const proposed = await ask(info.path, {
+    id: "2",
+    token: info.token,
+    call: "classify:propose",
+    input: { suggestions: [{ paperId, folderId: made.id, reason: "The paper introduces the Transformer" }] },
+  });
+  expect(proposed.value).toMatchObject({ ok: true, proposed: [{ paperId }], skipped: [] });
+
+  const pending = await ask(info.path, { id: "3", token: info.token, call: "classify:pending" });
+  expect(pending.value).toMatchObject([{ paperId, target: { kind: "existing", folderId: made.id, folderPath: "Transformers" }, reason: "The paper introduces the Transformer" }]);
+  const suggestionId = Array.isArray(pending.value) ? String(Reflect.get(pending.value[0], "id")) : "";
+
+  const selfAccept = await ask(info.path, { id: "4", token: info.token, call: "classify:accept", input: suggestionId });
+  expect(selfAccept.error?.code).toBe("unknown-call");
+
+  expect(await window.evaluate(() => globalThis.kowhai.classify.pending())).toHaveLength(1);
+  expect(await window.evaluate((id) => globalThis.kowhai.classify.accept(id), suggestionId)).toEqual({ ok: true, folderId: made.id });
+  const after = await window.evaluate(() => globalThis.kowhai.library.listPapers());
+  expect(after.collections.find((found) => found.id === made.id)?.paperIds).toEqual([paperId]);
+  expect(await window.evaluate(() => globalThis.kowhai.classify.pending())).toEqual([]);
+
+  await app.close();
+});
