@@ -6,6 +6,7 @@ const paper = (overrides: Partial<LibraryPaper>): LibraryPaper => ({
   id: "p",
   title: "A title",
   authors: "A. Author",
+  hasPdf: false,
   tags: [],
   personCount: 0,
   agentCount: 0,
@@ -19,11 +20,11 @@ describe("summarizeLibrary", () => {
   });
 
   it("counts papers and pending agent captures", () => {
-    expect(summarizeLibrary([paper({ pendingCount: 3 }), paper({ pendingCount: 4 }), paper({})])).toBe("3 篇，7 筆 AI 擷取待確認");
+    expect(summarizeLibrary([paper({ pendingCount: 3 }), paper({ pendingCount: 4 }), paper({})])).toBe("3 篇，0 篇有 PDF，7 筆 AI 擷取待確認");
   });
 
   it("leaves out the pending part when nothing is pending", () => {
-    expect(summarizeLibrary([paper({})])).toBe("1 篇");
+    expect(summarizeLibrary([paper({ hasPdf: true }), paper({})])).toBe("2 篇，1 篇有 PDF");
   });
 });
 
@@ -53,10 +54,10 @@ describe("matchPapers", () => {
 
 describe("sortPapers", () => {
   const papers = [
-    paper({ id: "first-added", title: "b: reactor kinetics", shortAuthors: "Ma 等", year: 2019, venue: "Ann. Nucl. Energy" }),
+    paper({ id: "first-added", title: "b: reactor kinetics", shortAuthors: "Ma 等", hasPdf: true, year: 2019, venue: "Ann. Nucl. Energy" }),
     paper({ id: "second-added", title: "Paper 10", shortAuthors: "Chen", year: 2025 }),
     paper({ id: "third-added", title: "A review", year: 2021, venue: "J. Comput. Phys." }),
-    paper({ id: "fourth-added", title: "Paper 9", shortAuthors: "王志遠", year: 2025, venue: "核子科學" }),
+    paper({ id: "fourth-added", title: "Paper 9", hasPdf: true, shortAuthors: "王志遠", year: 2025, venue: "核子科學" }),
     paper({ id: "fifth-added", title: "鉛鉍共晶冷卻劑", shortAuthors: "Abe 等" }),
   ];
   const ids = (sort: PaperSort) => sortPapers(papers, sort).map((each) => each.id);
@@ -86,6 +87,11 @@ describe("sortPapers", () => {
     expect(ids({ key: "venue", direction: "asc" })[0]).toBe("first-added");
   });
 
+  it("groups papers with a PDF and papers with only a reference, most recently added first in each", () => {
+    expect(ids({ key: "pdf", direction: "desc" })).toEqual(["fourth-added", "first-added", "fifth-added", "third-added", "second-added"]);
+    expect(ids({ key: "pdf", direction: "asc" })).toEqual(["fifth-added", "third-added", "second-added", "fourth-added", "first-added"]);
+  });
+
   it("does not change the list it is given", () => {
     sortPapers(papers, { key: "title", direction: "asc" });
     expect(papers.map((each) => each.id)[0]).toBe("first-added");
@@ -98,6 +104,7 @@ describe("nextSort", () => {
     expect(nextSort(defaultSort, "author")).toEqual({ key: "author", direction: "asc" });
     expect(nextSort(defaultSort, "venue")).toEqual({ key: "venue", direction: "asc" });
     expect(nextSort(defaultSort, "year")).toEqual({ key: "year", direction: "desc" });
+    expect(nextSort(defaultSort, "pdf")).toEqual({ key: "pdf", direction: "desc" });
   });
 
   it("flips the direction on a second click and goes back to the added order on a third", () => {

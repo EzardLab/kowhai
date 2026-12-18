@@ -1,12 +1,12 @@
-import type { Annotation, AnyClaim, Paper } from "@kowhai/core";
+import type { Annotation, AnyClaim } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
+import type { LibraryPaperRecord } from "../../shared/bridge";
 import { cslAuthors, cslShortAuthors, cslTags, cslVenue, cslYear, libraryPapers } from "./from-core";
 
-const paper = (id: string, csl: Paper["csl"], extra: Partial<Paper> = {}): Paper => ({
+const paper = (id: string, csl: LibraryPaperRecord["csl"], extra: Partial<LibraryPaperRecord> = {}): LibraryPaperRecord => ({
   id,
   csl,
-  addedBy: "m-ezard",
-  addedAt: "2026-12-13T09:00:00Z",
+  hasPdf: false,
   ...extra,
 });
 
@@ -65,7 +65,7 @@ describe("libraryPapers", () => {
   it("turns core papers into rows with their counts", () => {
     const rows = libraryPapers({
       papers: [
-        paper("p1", { type: "article", title: "First" }, { doi: "10.1000/one" }),
+        paper("p1", { type: "article", title: "First" }, { doi: "10.1000/one", hasPdf: true }),
         paper("p2", { type: "article", title: "Second" }, { arxivId: "2409.01234" }),
       ],
       annotations: [annotation("a1", "p1"), annotation("a2", "p1"), annotation("a3", "p2")],
@@ -73,8 +73,8 @@ describe("libraryPapers", () => {
       collections: [],
     });
     expect(rows).toEqual([
-      { id: "p1", title: "First", authors: "作者不明", doi: "10.1000/one", tags: [], personCount: 2, agentCount: 1, pendingCount: 1 },
-      { id: "p2", title: "Second", authors: "作者不明", venue: "arXiv 2409.01234", tags: [], personCount: 1, agentCount: 1, pendingCount: 1 },
+      { id: "p1", title: "First", authors: "作者不明", doi: "10.1000/one", hasPdf: true, tags: [], personCount: 2, agentCount: 1, pendingCount: 1 },
+      { id: "p2", title: "Second", authors: "作者不明", venue: "arXiv 2409.01234", hasPdf: false, tags: [], personCount: 1, agentCount: 1, pendingCount: 1 },
     ]);
   });
 });

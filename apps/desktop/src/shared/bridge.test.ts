@@ -74,7 +74,7 @@ describe("isLibraryChange", () => {
 });
 
 describe("isLibraryPapersSnapshot", () => {
-  const paper = { id: "p1", csl: { type: "article-journal", title: "A" }, doi: "10.1000/a" };
+  const paper = { id: "p1", csl: { type: "article-journal", title: "A" }, hasPdf: true, doi: "10.1000/a" };
 
   it("accepts papers with their notes and AI items", () => {
     expect(isLibraryPapersSnapshot({ papers: [paper], annotations: [{ paperId: "p1" }], claims: [{ paperId: "p1", state: "pending" }], collections: [{ id: "c1", name: "Fluids", paperIds: ["p1"] }, { id: "c2", name: "Striping", parentId: "c1", paperIds: [] }] })).toBe(true);
@@ -85,6 +85,7 @@ describe("isLibraryPapersSnapshot", () => {
     expect(isLibraryPapersSnapshot(null)).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [paper], annotations: [] })).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [{ id: "p1", csl: { type: "article" } }], annotations: [], claims: [], collections: [] })).toBe(false);
+    expect(isLibraryPapersSnapshot({ papers: [{ ...paper, hasPdf: "yes" }], annotations: [], claims: [], collections: [] })).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [{ ...paper, doi: 7 }], annotations: [], claims: [], collections: [] })).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [], annotations: [{}], claims: [], collections: [] })).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [], annotations: [], claims: [{ paperId: "p1", state: "maybe" }], collections: [] })).toBe(false);

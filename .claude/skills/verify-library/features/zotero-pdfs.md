@@ -15,9 +15,9 @@ In Zotero choose File › Export Library…, format Zotero RDF, tick "Export Fil
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature zotero-pdfs`. The driver writes a 320-paper export with `e2e/zotero-export.ts` (30 folders, a one-page PDF per paper; papers 5, 50, 150 and 300 without their PDF; papers 7 and 50 with a second PDF; papers 1 to 3 with an HTML snapshot listed first). It launches profile A with a local sync folder, imports the export, checks the summary, the 3 missing lines and 317 stored PDFs, imports again and checks nothing new, opens paper 1 and paper 50 (its second PDF) in the reader, syncs, then launches profile B on the same sync folder, syncs and opens paper 320.
+`pnpm verify --feature zotero-pdfs`. The driver writes a 320-paper export with `e2e/zotero-export.ts` (30 folders, a one-page PDF per paper; papers 5, 50, 150 and 300 without their PDF; papers 7 and 50 with a second PDF; papers 1 to 3 with an HTML snapshot listed first). It launches profile A with a local sync folder, imports the export, checks the summary, the 3 missing lines and 317 stored PDFs, imports again and checks nothing new, checks that the library marks 317 papers PDF and 3 僅書目 and sorts by that column (`library-row-pdf`, `library-sort-pdf`), opens paper 1 and paper 50 (its second PDF) in the reader, syncs, then launches profile B on the same sync folder, syncs and opens paper 320.
 
-End state that proves it: seven passing checks; `zotero-pdfs-import.png` shows the summary, `zotero-pdfs-reader.png` paper 1 open, `zotero-pdfs-other-computer.png` paper 320 open on profile B.
+End state that proves it: eight passing checks; `zotero-pdfs-marks.png` shows the marks, `zotero-pdfs-import.png` shows the summary, `zotero-pdfs-reader.png` paper 1 open, `zotero-pdfs-other-computer.png` paper 320 open on profile B.
 
 ## Gotchas
 

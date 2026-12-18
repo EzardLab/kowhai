@@ -563,7 +563,7 @@ body {
 .library-line {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9rem 3rem 10rem 3rem;
+  grid-template-columns: minmax(0, 1fr) 3.5rem 9rem 3rem 10rem 3rem;
   gap: var(--space-3);
   align-items: center;
   width: 100%;
@@ -623,6 +623,17 @@ body {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.library-pdf {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
 }
 
 .library-pending {
@@ -686,7 +697,7 @@ body {
 
 @container (max-width: 640px) {
   .library-line {
-    grid-template-columns: minmax(0, 1fr) 8rem 3rem 3rem;
+    grid-template-columns: minmax(0, 1fr) 3.5rem 8rem 3rem 3rem;
   }
 
   .library-cell-venue,
@@ -697,7 +708,7 @@ body {
 
 @container (max-width: 480px) {
   .library-line {
-    grid-template-columns: minmax(0, 1fr) 6rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr) 3rem 6rem 2.5rem;
     gap: var(--space-2);
   }
 

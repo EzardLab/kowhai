@@ -6,12 +6,14 @@ type ColumnKey = Exclude<SortKey, "added">;
 
 const columns: readonly { readonly key: ColumnKey; readonly label: string }[] = [
   { key: "title", label: "標題" },
+  { key: "pdf", label: "PDF" },
   { key: "author", label: "作者" },
   { key: "year", label: "年份" },
   { key: "venue", label: "期刊" },
 ];
 
 const directionWord = { asc: "由小到大", desc: "由大到小" } as const;
+const pdfDirectionWord = { asc: "僅書目的在前", desc: "有 PDF 的在前" } as const;
 const arrow = { asc: "↑", desc: "↓" } as const;
 
 export interface PaperTableProps {
@@ -37,6 +39,9 @@ function PaperLine({ paper, selected, onSelect }: { readonly paper: LibraryPaper
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
       </span>
+      <span className="library-cell library-cell-meta" data-testid="library-row-pdf" data-pdf={paper.hasPdf}>
+        {paper.hasPdf ? <span className="library-pdf">PDF</span> : "僅書目"}
+      </span>
       <span className="library-cell library-cell-meta">{paper.shortAuthors ?? "作者不明"}</span>
       <span className="library-cell library-cell-meta library-cell-year">{paper.year ?? ""}</span>
       <span className="library-cell library-cell-meta library-cell-venue">{paper.venue ?? ""}</span>
@@ -54,13 +59,14 @@ export function PaperTable({ papers, sort, selectedId, onSort, onSelect }: Paper
       <div className="library-line library-head" data-testid="library-columns">
         {columns.map((column) => {
           const active = sort.key === column.key;
+          const words = column.key === "pdf" ? pdfDirectionWord : directionWord;
           return (
             <button
               key={column.key}
               type="button"
               className={classes("library-sort", `library-sort-${column.key}`, active && "library-sort-active")}
               aria-pressed={active}
-              aria-label={active ? `依${column.label}排序，${directionWord[sort.direction]}` : `依${column.label}排序`}
+              aria-label={active ? `依${column.label}排序，${words[sort.direction]}` : `依${column.label}排序`}
               data-testid={`library-sort-${column.key}`}
               data-direction={active ? sort.direction : "none"}
               onClick={() => {

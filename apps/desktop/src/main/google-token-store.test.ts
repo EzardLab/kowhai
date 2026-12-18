@@ -43,4 +43,25 @@ describe("GoogleTokenStore", () => {
     expect(await store.load()).toBeUndefined();
     await expect(readFile(join(dir, "google-sign-in.bin"))).rejects.toThrow();
   });
+
+  it("does not ask the system keyring at start when nothing was saved", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kowhai-token-"));
+    let asked = 0;
+    const counting: SecretCipher = {
+      ...cipher(true),
+      available: () => {
+        asked += 1;
+        return Promise.resolve(true);
+      },
+    };
+    expect(await new GoogleTokenStore(dir, counting).load()).toBeUndefined();
+    expect(asked).toBe(0);
+  });
+
+  it("keeps a saved file it cannot open yet because the system cannot decrypt now", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kowhai-token-"));
+    expect(await new GoogleTokenStore(dir, cipher(true)).save("refresh-secret")).toBe(true);
+    expect(await new GoogleTokenStore(dir, cipher(false)).load()).toBeUndefined();
+    expect(await new GoogleTokenStore(dir, cipher(true)).load()).toBe("refresh-secret");
+  });
 });

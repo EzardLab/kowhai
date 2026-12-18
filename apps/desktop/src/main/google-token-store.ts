@@ -20,13 +20,13 @@ export class GoogleTokenStore {
   }
 
   async load(): Promise<string | undefined> {
-    if (!(await this.#cipher.available())) {
-      return undefined;
-    }
     let sealed: Buffer;
     try {
       sealed = await readFile(this.#path);
     } catch {
+      return undefined;
+    }
+    if (!(await this.#cipher.available())) {
       return undefined;
     }
     let opened: { readonly value: string; readonly shouldReEncrypt: boolean };

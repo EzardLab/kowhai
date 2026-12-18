@@ -240,7 +240,7 @@ function itemCsl(item: XmlElement, itemType: string, container: Container | unde
 }
 
 function pdfPath(attachment: XmlElement): string | undefined {
-  const path = childrenNamed(attachment, rdf, "resource").map(reference).find((value) => value !== undefined && value.trim() !== "");
+  const path = [...childrenNamed(attachment, zotero, "path"), ...childrenNamed(attachment, rdf, "resource")].map(reference).find((value) => value !== undefined && value.trim() !== "");
   if (path === undefined) {
     return undefined;
   }
