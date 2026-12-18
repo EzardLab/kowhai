@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, LocalPaperFiles, googleAuthorizeUrl } from "@kowhai/sync";
-import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
+import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
 import { builtGoogleOAuthClient } from "./built-google-oauth-client";
@@ -14,6 +15,7 @@ import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
+import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { readPdfPages } from "./pdf-page-reader";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
@@ -80,8 +82,20 @@ function testSchedule(intervalMs: string | undefined): { readonly intervalMs?: n
   return Number.isInteger(parsed) && parsed > 0 ? { intervalMs: parsed } : {};
 }
 
-async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly account: GoogleAccount }> {
+const libraryLockWaitMs = 10_000;
+
+async function takeLibraryLock(dataDir: string): Promise<LibraryLock> {
+  const result = await waitForLibraryLock(dataDir, { pid: process.pid, isAlive: processIsAlive, waitMs: libraryLockWaitMs, pollMs: 250 });
+  if (!result.ok) {
+    const who = result.heldBy === undefined ? "Another program" : `Another program (process ${result.heldBy})`;
+    throw new Error(`${who} is writing to the Kowhai library. Close it and open Kowhai again.`);
+  }
+  return result.lock;
+}
+
+async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly account: GoogleAccount; readonly lock: LibraryLock }> {
   const dataDir = app.getPath("userData");
+  const lock = await takeLibraryLock(dataDir);
   const folder = process.env["KOWHAI_SYNC_FOLDER"];
   const useFolder = folder !== undefined && folder !== "";
   const host = await LibraryHost.open({
@@ -103,7 +117,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
       : "This build has no Google sign-in client.",
   });
   await account.start();
-  return { host, account };
+  return { host, account, lock };
 }
 
 function sendToWindows(channel: string, value: unknown): void {
@@ -131,7 +145,22 @@ function serveSync(host: LibraryHost): void {
   });
 }
 
-function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
+interface OpenLibrary {
+  readonly host: LibraryHost;
+  readonly account: GoogleAccount;
+  readonly lock: LibraryLock;
+  readonly agents: AgentSocketServer;
+}
+
+function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer> {
+  return AgentSocketServer.start({
+    dataDir: app.getPath("userData"),
+    pid: process.pid,
+    calls: new Map([libraryAgentCall(host, listPapersCall)]),
+  });
+}
+
+function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
   ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
@@ -166,8 +195,10 @@ function serveLibrary(host: LibraryHost, account: GoogleAccount): void {
     }
     closing = true;
     event.preventDefault();
-    host
-      .close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs })
+    agents
+      .close()
+      .then(() => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }))
+      .then(() => lock.release())
       .catch((error: unknown) => {
         console.error("Failed to save the library on quit", error);
       })
@@ -191,19 +222,42 @@ function serveLibraryDoc(host: LibraryHost): void {
 
 ipcMain.handle(ipcChannels.agentSelfTest, () => runSelfTest(process.env));
 
+const firstInstance = app.requestSingleInstanceLock();
+if (!firstInstance) {
+  app.quit();
+}
+
+app.on("second-instance", () => {
+  const window = BrowserWindow.getAllWindows()[0];
+  if (window === undefined) {
+    return;
+  }
+  if (window.isMinimized()) {
+    window.restore();
+  }
+  window.focus();
+});
+
 app
   .whenReady()
   .then(async () => {
+    if (!firstInstance) {
+      return;
+    }
     if (!app.isPackaged) {
       app.dock?.setIcon(loadAppIcon());
     }
-    const { host, account } = await openLibrary();
-    serveLibrary(host, account);
+    const { host, account, lock } = await openLibrary();
+    const agents = await startAgentSocket(host);
+    serveLibrary({ host, account, lock, agents });
     serveVersions(host);
     createWindow();
   })
   .catch((error: unknown) => {
     console.error("Failed to start", error);
+    if (app.isPackaged) {
+      dialog.showErrorBox("Kowhai could not start", error instanceof Error ? error.message : String(error));
+    }
     app.exit(1);
   });
 
