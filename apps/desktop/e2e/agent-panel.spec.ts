@@ -178,3 +178,45 @@ test("lets the agent read what the person just imported, opened and highlighted"
   await expect(screen(window)).toContainText("Unknown command remove.");
   await app.close();
 });
+
+test("the agent asks for a folder, a copy and a move, and each happens only when the person accepts it", async () => {
+  const { app, window } = await launch({ ...fakeAgents(), KOWHAI_SAMPLE_LIBRARY: "1" });
+  await wideWindow(app, window);
+  const snapshot = () => window.evaluate(() => globalThis.kowhai.library.listPapers());
+  const inFolder = async (name: string) => (await snapshot()).collections.find((folder) => folder.name === name)?.paperIds;
+  const ask = async (command: string) => {
+    await window.locator('[data-testid="agent-terminal"]:not([hidden]) .xterm-screen').click();
+    await say(window, `run kowhai-library ${command}`);
+  };
+  const suggestion = window.getByTestId("classify-suggestion");
+  const accept = async () => {
+    await window.getByTestId("classify-accept").click();
+    await expect(suggestion).toHaveCount(0);
+  };
+  const paper = (await snapshot()).papers.find((each) => each.csl.title.startsWith("Digital twins"))?.id ?? "";
+  expect(paper).not.toBe("");
+  await window.getByTestId("nav-review").click();
+  await window.getByTestId("review-tab-folders").click();
+  await window.getByTestId("agent-new-claude").click();
+  await expect(screen(window)).toContainText("claude ready");
+
+  await ask('new-folder Reactors --reason "Core papers"');
+  await expect(suggestion).toContainText("建立空資料夾");
+  expect(await inFolder("Reactors")).toBeUndefined();
+  await accept();
+  expect(await inFolder("Reactors")).toEqual([]);
+
+  await ask(`copy ${paper} --to Reactors --reason "About cores"`);
+  await expect(suggestion).toContainText("Digital twins");
+  expect(await inFolder("Reactors")).toEqual([]);
+  await accept();
+  expect(await inFolder("Reactors")).toEqual([paper]);
+
+  await ask(`move ${paper} --from Reactors --to Twins --create --reason "Fits better"`);
+  await expect(window.getByTestId("classify-from")).toHaveText("從「Reactors」移到這裡");
+  expect(await inFolder("Reactors")).toEqual([paper]);
+  await accept();
+  expect(await inFolder("Reactors")).toEqual([]);
+  expect(await inFolder("Twins")).toEqual([paper]);
+  await app.close();
+});

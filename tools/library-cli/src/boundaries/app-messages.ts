@@ -36,8 +36,9 @@ export interface CliLibrary {
 
 export interface CliSuggestion {
   readonly id: string;
-  readonly paperId: string;
-  readonly paperTitle: string;
+  readonly paperId?: string;
+  readonly paperTitle?: string;
+  readonly fromFolder?: string;
   readonly folder: string;
   readonly newFolder: boolean;
   readonly reason: string;
@@ -193,18 +194,24 @@ function readSuggestion(value: unknown): CliSuggestion | undefined {
   const reason = text(item?.["reason"]);
   if (
     id === undefined ||
-    paperId === undefined ||
-    paperTitle === undefined ||
     reason === undefined ||
     target === undefined
   ) {
     return undefined;
   }
+  const fromFolder = text(item?.["fromFolderPath"]);
+  const shared = {
+    id,
+    ...(paperId === undefined ? {} : { paperId }),
+    ...(paperTitle === undefined ? {} : { paperTitle }),
+    ...(fromFolder === undefined ? {} : { fromFolder }),
+    reason,
+  };
   if (target["kind"] === "existing") {
     const folder = text(target["folderPath"]);
     return folder === undefined
       ? undefined
-      : { id, paperId, paperTitle, folder, newFolder: false, reason };
+      : { ...shared, folder, newFolder: false };
   }
   const name = text(target["name"]);
   const parentPath = text(target["parentPath"]);
@@ -212,17 +219,51 @@ function readSuggestion(value: unknown): CliSuggestion | undefined {
     return undefined;
   }
   return {
-    id,
-    paperId,
-    paperTitle,
+    ...shared,
     folder: parentPath === undefined ? name : `${parentPath} / ${name}`,
     newFolder: true,
-    reason,
   };
 }
 
 export function readSuggestions(value: unknown): CliSuggestion[] | undefined {
   return all(value, readSuggestion);
+}
+
+export type ChangesReply =
+  | {
+      readonly ok: true;
+      readonly proposed: number;
+      readonly skipped: readonly {
+        readonly index: number;
+        readonly reason: string;
+      }[];
+    }
+  | { readonly ok: false; readonly message: string };
+
+function readSkip(
+  value: unknown,
+): { readonly index: number; readonly reason: string } | undefined {
+  const skip = record(value);
+  const index = skip?.["index"];
+  const reason = text(skip?.["reason"]);
+  return typeof index === "number" && reason !== undefined
+    ? { index, reason }
+    : undefined;
+}
+
+export function readChangesReply(value: unknown): ChangesReply | undefined {
+  const reply = record(value);
+  if (reply?.["ok"] === false) {
+    const message = text(reply["message"]);
+    return message === undefined ? undefined : { ok: false, message };
+  }
+  const proposed = reply?.["proposed"];
+  const skipped = all(reply?.["skipped"], readSkip);
+  return reply?.["ok"] !== true ||
+    typeof proposed !== "number" ||
+    skipped === undefined
+    ? undefined
+    : { ok: true, proposed, skipped };
 }
 
 export function readJson(raw: string): unknown {

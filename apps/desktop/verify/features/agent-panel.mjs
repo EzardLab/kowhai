@@ -43,6 +43,19 @@ export async function agentPanelFeature({ evidence }) {
     await say("run kowhai-library papers --limit 2");
     const readsLibrary = await sees("20 papers in the library.");
     shots.push(await evidence.screenshot(window, "agent-panel-reads-library.png"));
+    await say('run kowhai-library new-folder Reactors --reason "Core papers"');
+    const askedToChange = await sees("Nothing has changed yet");
+    await window.getByTestId("nav-review").click();
+    await window.getByTestId("review-tab-folders").click();
+    const waiting = window.getByTestId("classify-suggestion").filter({ hasText: "建立空資料夾" });
+    const waits = await waiting.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const folderNames = () => window.evaluate(async () => (await globalThis.kowhai.library.listPapers()).collections.map((folder) => folder.name));
+    const beforeAccept = await folderNames();
+    shots.push(await evidence.screenshot(window, "agent-panel-folder-waits.png"));
+    await waiting.getByTestId("classify-accept").click();
+    await window.getByTestId("classify-empty").waitFor({ timeout: 10_000 });
+    const afterAccept = await folderNames();
+    await window.getByTestId("nav-reader").click();
     await window.getByTestId("agent-new-codex").click();
     const codexReady = await sees("codex ready");
     await say("second opinion");
@@ -75,6 +88,11 @@ export async function agentPanelFeature({ evidence }) {
         { name: "AI 對話 opens an empty panel beside the reader", pass: empty },
         { name: "Claude starts and answers what was typed, Chinese included", pass: claudeReady && claudeHeard },
         { name: "the agent reads the library with kowhai-library", pass: readsLibrary },
+        {
+          name: "a folder the agent asks for is made only when the person accepts it",
+          pass: askedToChange && waits && !beforeAccept.includes("Reactors") && afterAccept.includes("Reactors"),
+          actual: { askedToChange, waits, beforeAccept, afterAccept },
+        },
         { name: "Codex runs in a second tab", pass: codexReady && codexHeard && tabs.join("|") === "Claude|Codex", actual: tabs },
         { name: "the talk is still there after hiding the panel", pass: hidden && kept },
         { name: "closing a tab stops its agent", pass: ranBefore && stopped, actual: { ranBefore, stopped } },
