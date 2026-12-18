@@ -1,6 +1,6 @@
 # 0022 How an agent reads the library: `kowhai-library`
 
-Date: 2026-12-17. Second of the three steps in [0021](0021-agent-panel.md).
+Date: 2026-12-17. Second of the three steps in [0021](0021-agent-panel.md). Since [0023](0023-agent-folder-changes.md) the same command can also ask for folder changes, which wait for a member.
 
 ## Decision
 

@@ -11,6 +11,8 @@ They are stored as the folder suggestions that already exist, with two more fiel
 - `fromCollectionId`, when set, makes the suggestion a move. Verifying it adds the paper to the new folder and takes it out of this one in one transaction.
 - `paperId` may be missing. Such a suggestion only makes an empty folder.
 
+In the panel the agent uses `kowhai-library new-folder`, `copy`, `move` and `waiting` (`tools/library-cli/src/change-args.ts`, `change-folders.ts`). They reach the open app through its local socket with the call `folders:propose` (`apps/desktop/src/main/folder-change-calls.ts`). The guide `KOWHAI.md` tells the agent about them, and that these folders are not on the disk.
+
 ## Why each choice
 
 - **The same review, not a second one.** The rule that only a member files papers, its types and its screen already exist.
