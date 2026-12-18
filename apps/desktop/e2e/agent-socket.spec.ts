@@ -1,11 +1,11 @@
 import { execFile, spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { readAgentReply, readAgentSocketInfo, type AgentReply } from "../src/main/boundaries/agent-socket-message";
+import { readAgentSocketInfo } from "../src/main/boundaries/agent-socket-message";
+import { ask } from "./agent-socket-client";
 
 const cliDir = resolve("../../tools/library-cli");
 
@@ -15,24 +15,6 @@ function libraryCli(args: readonly string[]): Promise<{ readonly code: number; r
       const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
       done({ code, stdout, stderr });
     });
-  });
-}
-
-function ask(path: string, request: Record<string, unknown>): Promise<AgentReply> {
-  return new Promise((resolve, reject) => {
-    const socket = connect(path);
-    let buffer = "";
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk: string) => {
-      buffer += chunk;
-      const end = buffer.indexOf("\n");
-      if (end >= 0) {
-        socket.destroy();
-        resolve(readAgentReply(buffer.slice(0, end)));
-      }
-    });
-    socket.on("error", reject);
-    socket.write(`${JSON.stringify(request)}\n`);
   });
 }
 
