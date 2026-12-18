@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { posix } from "node:path";
+import { join, posix } from "node:path";
 import { readAgentRequest } from "./boundaries/agent-socket-message";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
