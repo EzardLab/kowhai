@@ -60,14 +60,20 @@ function targetOf(suggestion: AnyCollectionSuggestion, paths: ReadonlyMap<string
 
 export function pendingSuggestions(host: ClassifyHost): readonly ClassifySuggestion[] {
   const paths = folderPaths(listPaperCollections(host.library));
-  return listCollectionSuggestions(host.library, { state: "pending" }).map((suggestion) => ({
-    id: suggestion.id,
-    paperId: suggestion.paperId,
-    paperTitle: paperTitle(host.library, suggestion.paperId),
-    target: targetOf(suggestion, paths),
-    reason: suggestion.reason,
-    jobId: suggestion.jobId,
-  }));
+  return listCollectionSuggestions(host.library, { state: "pending" }).flatMap((suggestion) =>
+    suggestion.paperId === undefined
+      ? []
+      : [
+          {
+            id: suggestion.id,
+            paperId: suggestion.paperId,
+            paperTitle: paperTitle(host.library, suggestion.paperId),
+            target: targetOf(suggestion, paths),
+            reason: suggestion.reason,
+            jobId: suggestion.jobId,
+          },
+        ],
+  );
 }
 
 type Mapped = { readonly ok: true; readonly proposal: ProposedSuggestion } | { readonly ok: false; readonly reason: ClassifySkip };
@@ -116,7 +122,7 @@ export function proposeClassification(host: ClassifyHost, input: ClassifyPropose
     return { ok: false, message: result.message };
   }
   for (const skip of result.value.skipped) {
-    skipped.push({ paperId: skip.suggestion.paperId, reason: skip.reason });
+    skipped.push({ paperId: skip.suggestion.paperId ?? "", reason: skip.reason });
   }
   const order = new Map(input.suggestions.map((item, index) => [item.paperId, index]));
   skipped.sort((a, b) => (order.get(a.paperId) ?? 0) - (order.get(b.paperId) ?? 0));
@@ -124,7 +130,7 @@ export function proposeClassification(host: ClassifyHost, input: ClassifyPropose
   return {
     ok: true,
     jobId: job.value.id,
-    proposed: result.value.proposed.map((suggestion) => ({ id: suggestion.id, paperId: suggestion.paperId })),
+    proposed: result.value.proposed.map((suggestion) => ({ id: suggestion.id, paperId: suggestion.paperId ?? "" })),
     skipped,
   };
 }
