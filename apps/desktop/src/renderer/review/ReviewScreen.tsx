@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { ReviewClaim, ReviewPaper } from "../../shared/review";
+import { useClassify } from "../hooks/use-classify";
 import { useReview } from "../hooks/use-review";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, CaptureCard, Tag, TextField } from "../ui";
+import { FolderSuggestions } from "./FolderSuggestions";
 import { badgeLabel, badgeState, pickClaim, pickPaper, quoteNote, reviewProgress } from "./review-view";
 
 type Mode = { readonly kind: "idle" } | { readonly kind: "edit"; readonly text: string } | { readonly kind: "reject"; readonly reason: string };
@@ -180,22 +182,73 @@ function PaperPicker({ papers, current, onPick }: { readonly papers: readonly Re
   );
 }
 
+type Tab = "claims" | "folders";
+
+function ReviewTabs({ tab, claims, folders, onPick }: { readonly tab: Tab; readonly claims: number; readonly folders: number; readonly onPick: (tab: Tab) => void }) {
+  const tabs: readonly { readonly id: Tab; readonly label: string; readonly count: number }[] = [
+    { id: "claims", label: "主張", count: claims },
+    { id: "folders", label: "分類建議", count: folders },
+  ];
+  return (
+    <div className="review-tabs" role="tablist" aria-label="待確認的種類">
+      {tabs.map((each) => (
+        <Button
+          key={each.id}
+          role="tab"
+          size="sm"
+          variant={each.id === tab ? "primary" : "quiet"}
+          aria-selected={each.id === tab}
+          data-testid={`review-tab-${each.id}`}
+          onClick={() => {
+            onPick(each.id);
+          }}
+        >
+          {each.count > 0 ? `${each.label}（${String(each.count)}）` : each.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function ReviewScreen() {
   const { papers, error, confirm, reject } = useReview();
+  const folderSuggestions = useClassify();
+  const [chosenTab, setTab] = useState<Tab | null>(null);
   const [paperId, setPaperId] = useState<string | null>(null);
   const [claimId, setClaimId] = useState<string | null>(null);
   const paper = pickPaper(papers ?? [], paperId);
   const selected = pickClaim(paper, claimId);
+  const pendingClaims = (papers ?? []).reduce((sum, each) => sum + reviewProgress(each).pending, 0);
+  const pendingFolders = folderSuggestions.suggestions?.length ?? 0;
+  const tab: Tab = chosenTab ?? (pendingClaims === 0 && pendingFolders > 0 ? "folders" : "claims");
+  const tabs = <ReviewTabs tab={tab} claims={pendingClaims} folders={pendingFolders} onPick={setTab} />;
+
+  if (tab === "folders") {
+    return (
+      <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
+        <div className="review-main">
+          <div className="screen-head">
+            {tabs}
+            <p className="text-label">AI 的分類建議</p>
+            <h1 className="text-title" data-testid="classify-title">
+              把論文放進資料夾
+            </h1>
+          </div>
+          <FolderSuggestions {...folderSuggestions} />
+        </div>
+      </section>
+    );
+  }
 
   if (papers !== null && paper === undefined) {
     return (
       <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
-        <EmptyState
-          testId="review-empty"
-          title="沒有要確認的 AI 擷取"
-        >
-          請 AI 讀一篇論文後，它找到的主張會出現在這裡，等你逐筆確認、改寫或退回。
-        </EmptyState>
+        <div className="review-main">
+          <div className="screen-head">{tabs}</div>
+          <EmptyState testId="review-empty" title="沒有要確認的 AI 擷取">
+            請 AI 讀一篇論文後，它找到的主張會出現在這裡，等你逐筆確認、改寫或退回。
+          </EmptyState>
+        </div>
       </section>
     );
   }
@@ -205,6 +258,7 @@ export function ReviewScreen() {
     <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
       <div className="review-main">
         <div className="screen-head">
+          {tabs}
           <p className="text-label">AI 擷取的主張</p>
           <h1 className="text-title" data-testid="review-title">
             {paper?.title ?? "載入中…"}

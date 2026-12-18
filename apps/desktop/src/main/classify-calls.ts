@@ -1,0 +1,187 @@
+import { folderPaths } from "@kowhai/agent-runner";
+import {
+  finishJob,
+  getCollectionSuggestion,
+  getPaper,
+  isPendingCollectionSuggestion,
+  listCollectionSuggestions,
+  listPaperCollections,
+  proposeCollectionSuggestions,
+  rejectCollectionSuggestion,
+  startJob,
+  verifyCollectionSuggestion,
+  type AnyCollectionSuggestion,
+  type Library,
+  type Member,
+  type ProposedSuggestion,
+} from "@kowhai/core";
+import {
+  classifyChannels,
+  parseClassifyReject,
+  parseProposeInput,
+  parseSuggestionId,
+  type ClassifyOutcome,
+  type ClassifyProposeInput,
+  type ClassifyProposeOutcome,
+  type ClassifyRejectInput,
+  type ClassifySkip,
+  type ClassifySuggestion,
+  type ClassifyTarget,
+  type ProposedClassification,
+} from "../shared/classify";
+import { serveLibraryCall, type IpcHandle, type LibraryCall } from "./library-calls";
+import type { LibraryHost } from "./library-host";
+
+export interface ClassifyHost {
+  readonly library: Library;
+  readonly owner: () => Member;
+}
+
+const agentSummary = "Folder suggestions proposed by an agent through the library socket";
+
+function paperTitle(library: Library, paperId: string): string {
+  const title = getPaper(library, paperId)?.csl.title;
+  return title !== undefined && title.trim() !== "" ? title.trim() : "未命名論文";
+}
+
+function targetOf(suggestion: AnyCollectionSuggestion, paths: ReadonlyMap<string, string>): ClassifyTarget {
+  const wanted = suggestion.target;
+  if (wanted.kind === "existing") {
+    return { kind: "existing", folderId: wanted.collectionId, folderPath: paths.get(wanted.collectionId) ?? "" };
+  }
+  const parentPath = wanted.parentId === undefined ? undefined : paths.get(wanted.parentId);
+  return {
+    kind: "new",
+    name: wanted.name,
+    ...(wanted.parentId === undefined ? {} : { parentId: wanted.parentId }),
+    ...(parentPath === undefined ? {} : { parentPath }),
+  };
+}
+
+export function pendingSuggestions(host: ClassifyHost): readonly ClassifySuggestion[] {
+  const paths = folderPaths(listPaperCollections(host.library));
+  return listCollectionSuggestions(host.library, { state: "pending" }).map((suggestion) => ({
+    id: suggestion.id,
+    paperId: suggestion.paperId,
+    paperTitle: paperTitle(host.library, suggestion.paperId),
+    target: targetOf(suggestion, paths),
+    reason: suggestion.reason,
+    jobId: suggestion.jobId,
+  }));
+}
+
+type Mapped = { readonly ok: true; readonly proposal: ProposedSuggestion } | { readonly ok: false; readonly reason: ClassifySkip };
+
+function mapProposal(item: ProposedClassification, allowNewFolders: boolean): Mapped {
+  if (item.folderId !== undefined) {
+    return { ok: true, proposal: { paperId: item.paperId, target: { kind: "existing", collectionId: item.folderId }, reason: item.reason } };
+  }
+  if (item.newFolder === undefined) {
+    return { ok: false, reason: "no-folder" };
+  }
+  if (!allowNewFolders) {
+    return { ok: false, reason: "new-folder-not-allowed" };
+  }
+  const { name, parentId } = item.newFolder;
+  return { ok: true, proposal: { paperId: item.paperId, target: { kind: "new", name, ...(parentId === undefined ? {} : { parentId }) }, reason: item.reason } };
+}
+
+export function proposeClassification(host: ClassifyHost, input: ClassifyProposeInput): ClassifyProposeOutcome {
+  const { library } = host;
+  const skipped: { paperId: string; reason: ClassifySkip }[] = [];
+  const proposals: ProposedSuggestion[] = [];
+  for (const item of input.suggestions) {
+    if (getPaper(library, item.paperId) === undefined) {
+      skipped.push({ paperId: item.paperId, reason: "paper-not-found" });
+      continue;
+    }
+    const mapped = mapProposal(item, input.allowNewFolders);
+    if (mapped.ok) {
+      proposals.push(mapped.proposal);
+    } else {
+      skipped.push({ paperId: item.paperId, reason: mapped.reason });
+    }
+  }
+  const paperIds = [...new Set(input.suggestions.map((item) => item.paperId).filter((paperId) => getPaper(library, paperId) !== undefined))];
+  if (paperIds.length === 0) {
+    return { ok: false, message: "None of these papers are in the library" };
+  }
+  const job = startJob(library, host.owner().id, { kind: "classify", paperIds });
+  if (!job.ok) {
+    return { ok: false, message: job.message };
+  }
+  const result = proposeCollectionSuggestions(library, job.value.id, proposals);
+  if (!result.ok) {
+    finishJob(library, job.value.id, { outcome: "failed", summary: result.message.slice(0, 500) });
+    return { ok: false, message: result.message };
+  }
+  for (const skip of result.value.skipped) {
+    skipped.push({ paperId: skip.suggestion.paperId, reason: skip.reason });
+  }
+  const order = new Map(input.suggestions.map((item, index) => [item.paperId, index]));
+  skipped.sort((a, b) => (order.get(a.paperId) ?? 0) - (order.get(b.paperId) ?? 0));
+  finishJob(library, job.value.id, { outcome: "succeeded", summary: `${agentSummary}: ${String(result.value.proposed.length)} proposed, ${String(skipped.length)} skipped` });
+  return {
+    ok: true,
+    jobId: job.value.id,
+    proposed: result.value.proposed.map((suggestion) => ({ id: suggestion.id, paperId: suggestion.paperId })),
+    skipped,
+  };
+}
+
+const handled = "這筆分類建議已經處理過，或已不存在。";
+
+function pendingById(library: Library, suggestionId: string) {
+  const found = getCollectionSuggestion(library, suggestionId);
+  return found !== undefined && isPendingCollectionSuggestion(found) ? found : undefined;
+}
+
+export function acceptSuggestion(host: ClassifyHost, suggestionId: string): ClassifyOutcome {
+  const suggestion = pendingById(host.library, suggestionId);
+  if (suggestion === undefined) {
+    return { ok: false, message: handled };
+  }
+  const result = verifyCollectionSuggestion(host.library, suggestion, host.owner());
+  return result.ok ? { ok: true, folderId: result.value.collection.id } : { ok: false, message: result.message };
+}
+
+export function rejectSuggestion(host: ClassifyHost, input: ClassifyRejectInput): ClassifyOutcome {
+  const suggestion = pendingById(host.library, input.suggestionId);
+  if (suggestion === undefined) {
+    return { ok: false, message: handled };
+  }
+  const result = rejectCollectionSuggestion(host.library, suggestion, host.owner(), input.reason);
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
+}
+
+export const classifyPendingCall: LibraryCall<null, readonly ClassifySuggestion[]> = {
+  channel: classifyChannels.pending,
+  parse: (input) => (input === undefined || input === null ? null : undefined),
+  run: (host) => pendingSuggestions(host),
+};
+
+export const classifyProposeCall: LibraryCall<ClassifyProposeInput, ClassifyProposeOutcome> = {
+  channel: classifyChannels.propose,
+  parse: parseProposeInput,
+  run: (host, input) => proposeClassification(host, input),
+};
+
+export const classifyAcceptCall: LibraryCall<string, ClassifyOutcome> = {
+  channel: classifyChannels.accept,
+  parse: parseSuggestionId,
+  run: (host, suggestionId) => acceptSuggestion(host, suggestionId),
+};
+
+export const classifyRejectCall: LibraryCall<ClassifyRejectInput, ClassifyOutcome> = {
+  channel: classifyChannels.reject,
+  parse: parseClassifyReject,
+  run: (host, input) => rejectSuggestion(host, input),
+};
+
+export const agentClassifyCalls = [classifyPendingCall, classifyProposeCall] as const;
+
+export function serveClassify(ipc: IpcHandle, host: LibraryHost): void {
+  serveLibraryCall(ipc, host, classifyPendingCall);
+  serveLibraryCall(ipc, host, classifyAcceptCall);
+  serveLibraryCall(ipc, host, classifyRejectCall);
+}

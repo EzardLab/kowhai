@@ -29,9 +29,9 @@ Open the repository's Actions tab, pick a successful `Package` run, and download
 
 ## Making a release
 
-1. Set `version` in `apps/desktop/package.json` and merge that change to `main`.
-2. Run `CI` by hand on `main` (Actions tab, or `gh workflow run ci.yml --ref main`) and wait for it to pass. Merges are checked on Linux only (decision 0019), so this is where macOS and Windows errors show, while there is no tag to redo yet.
-3. Push a tag `v` plus that version on the merged commit, for example `git tag v0.1.0 && git push origin v0.1.0`.
+1. Open a pull request that sets `version` in `apps/desktop/package.json` and nothing else, and add it to the merge queue. Merging it starts the release, so merge it only when `main` is ready to ship.
+2. Because the version changes, the merge queue runs the whole check on macOS, Windows and Linux (decision 0020), not on Linux only. It merges only if all three pass.
+3. Once it is in `main`, the `Release tag` workflow tags that merge commit `v` plus the version and starts `Package` for the tag. It does nothing when the version did not change or the tag already exists, and it never moves a tag. If it fails, run `Release tag` by hand on `main`, or push the tag yourself as before: `git tag v0.1.0 <merge commit> && git push origin v0.1.0`.
 4. The `Package` workflow runs the whole check on all three systems and builds and launch-tests all three installers. Only when all of that passes, its `draft release` job creates a **draft** pre-release for the tag with the installers, `SHA256SUMS.txt` and the text in `.github/release-notes.md`. The job stops if the tag does not match the app version.
 5. Read the draft on the Releases page and publish it. Nothing is public until someone publishes the draft.
 

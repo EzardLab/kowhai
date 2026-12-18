@@ -14,6 +14,7 @@ import { builtGoogleOAuthClient } from "./built-google-oauth-client";
 import { AccountBindingFile } from "./account-binding-file";
 import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
+import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
@@ -163,7 +164,7 @@ async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | 
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
       pid: process.pid,
-      calls: new Map([libraryAgentCall(host, listPapersCall)]),
+      calls: new Map([libraryAgentCall(host, listPapersCall), libraryAgentCall(host, agentClassifyCalls[0]), libraryAgentCall(host, agentClassifyCalls[1])]),
     });
   } catch (error) {
     console.error("Agents cannot reach the library this session", error);
@@ -187,6 +188,7 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveLibraryCall(ipcMain, host, collectionCall);
   serveReview(ipcMain, host);
+  serveClassify(ipcMain, host);
   const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
   serveFindPapers(ipcMain, host, findPapers);
   app.on("will-quit", () => findPapers.cancel());

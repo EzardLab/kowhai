@@ -4,6 +4,8 @@ import { AnnotationItem } from "./AnnotationItem";
 import { Button } from "./Button";
 import { CaptureCard } from "./CaptureCard";
 import { classes } from "./classes";
+import { Icon, iconShapes, isIconName } from "./Icon";
+import { IconButton } from "./IconButton";
 import { PaperRow } from "./PaperRow";
 import { ReaderMark } from "./ReaderMark";
 import { ReviewBadge } from "./ReviewBadge";
@@ -30,6 +32,41 @@ describe("Button", () => {
     );
     expect(html).toContain('class="k-button k-button-primary k-button-sm extra"');
     expect(html).toContain("disabled");
+  });
+});
+
+describe("IconButton", () => {
+  it("names the button with its label and hides the drawing from screen readers", () => {
+    const html = renderToStaticMarkup(<IconButton icon="trash" label="刪除這個標註" />);
+    expect(html).toContain('aria-label="刪除這個標註"');
+    expect(html).toContain('type="button"');
+    expect(html).toContain('class="k-icon-button k-icon-button-quiet"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain("title=");
+  });
+
+  it("shows a count badge and passes pressed state through", () => {
+    const html = renderToStaticMarkup(<IconButton icon="panelRight" label="顯示標註欄（3 個標註）" badge="3" aria-pressed={false} />);
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('<span class="k-icon-button-badge" aria-hidden="true">3</span>');
+  });
+
+  it("puts a shortcut hint in the accessible description", () => {
+    const html = renderToStaticMarkup(<IconButton icon="readingMode" label="閱讀模式" hint="⌘⇧F" />);
+    expect(html).toContain('aria-description="⌘⇧F"');
+  });
+});
+
+describe("Icon", () => {
+  it("draws every icon on the same 24 unit grid", () => {
+    const names = Object.keys(iconShapes).filter(isIconName);
+    expect(names).toHaveLength(Object.keys(iconShapes).length);
+    for (const name of names) {
+      const shape = iconShapes[name];
+      const html = renderToStaticMarkup(<Icon name={name} />);
+      expect(html).toContain('viewBox="0 0 24 24"');
+      expect(html).toContain(`d="${shape.path}"`);
+    }
   });
 });
 

@@ -1,5 +1,6 @@
 import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
+import type { ClassifyBridge } from "./classify";
 import type { CollectionAction, CollectionOutcome } from "./collections-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
@@ -136,6 +137,7 @@ export interface KowhaiBridge {
   readonly sync: SyncBridge;
   readonly versions: VersionsBridge;
   readonly review: ReviewBridge;
+  readonly classify: ClassifyBridge;
   readonly findPapers: FindPapersBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;

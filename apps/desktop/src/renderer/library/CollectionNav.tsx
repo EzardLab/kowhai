@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { LibraryCollectionRecord } from "../../shared/bridge";
 import type { CollectionAction, CollectionOutcome } from "../../shared/collections-api";
+import { Icon } from "../ui";
 import { classes } from "../ui/classes";
 import { collectionTree, visibleCollections } from "./collections";
 import { addedMessage, deleteQuestion, paperDragType, readDraggedPapers } from "./folder-actions";
@@ -258,7 +259,7 @@ export function CollectionNav({ collections, selectedId, onSelect, onChange }: C
                 setOpen(node.id, !expanded);
               }}
             >
-              {expanded ? "▾" : "▸"}
+              <Icon name={expanded ? "chevronDown" : "chevronRight"} size={14} />
             </button>
           )}
           {renaming ? (
@@ -292,7 +293,7 @@ export function CollectionNav({ collections, selectedId, onSelect, onChange }: C
                 setMenu(menu?.id === node.id ? null : { id: node.id, x: box.left, y: box.bottom + 4 });
               }}
             >
-              ⋯
+              <Icon name="more" />
             </button>
           )}
         </div>
@@ -355,7 +356,8 @@ export function CollectionNav({ collections, selectedId, onSelect, onChange }: C
             startEdit({ kind: "create" });
           }}
         >
-          ＋ 新增資料夾
+          <Icon name="plus" size={14} />
+          新增資料夾
         </button>
       )}
       {editing === null && error !== null ? (

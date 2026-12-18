@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { readAgentRequest } from "./boundaries/agent-socket-message";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
@@ -42,8 +42,8 @@ export function agentSocketPath(dataDir: string, platform: NodeJS.Platform, temp
   if (platform === "win32") {
     return `\\\\.\\pipe\\kowhai-${tag}`;
   }
-  const inData = join(dataDir, socketName);
-  return Buffer.byteLength(inData) <= unixPathLimit ? inData : join(tempDir, `kowhai-${tag}.sock`);
+  const inData = posix.join(dataDir, socketName);
+  return Buffer.byteLength(inData) <= unixPathLimit ? inData : posix.join(tempDir, `kowhai-${tag}.sock`);
 }
 
 function sameToken(expected: Buffer, given: string): boolean {

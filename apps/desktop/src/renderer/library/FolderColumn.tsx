@@ -1,5 +1,6 @@
 import type { LibraryCollectionRecord } from "../../shared/bridge";
 import { NavItem } from "../shell/NavItem";
+import { IconButton } from "../ui";
 import { CollectionNav, type ChangeCollection } from "./CollectionNav";
 import type { LibraryFolder } from "./library-folder";
 
@@ -15,14 +16,6 @@ export interface FolderColumnProps {
   readonly onPin?: () => void;
 }
 
-function CollapseIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
-    </svg>
-  );
-}
-
 export function FolderColumn({ variant, collections, paperCount, unfiledCount, folder, onPick, onChange, onCollapse, onPin }: FolderColumnProps) {
   const testId = variant === "column" ? "folder-column" : "folder-popover";
   return (
@@ -30,14 +23,10 @@ export function FolderColumn({ variant, collections, paperCount, unfiledCount, f
       <div className="folder-column-head">
         <h2 className="text-label folder-column-title">資料夾</h2>
         {onPin === undefined ? null : (
-          <button type="button" className="folder-column-pin" data-testid="folder-pin" onClick={onPin}>
-            固定在左邊
-          </button>
+          <IconButton icon="pin" label="固定在左邊" data-testid="folder-pin" onClick={onPin} />
         )}
         {onCollapse === undefined ? null : (
-          <button type="button" className="folder-column-collapse" aria-label="收起資料夾欄" title="收起資料夾欄" data-testid="folder-collapse" onClick={onCollapse}>
-            <CollapseIcon />
-          </button>
+          <IconButton icon="collapseLeft" label="收起資料夾欄" data-testid="folder-collapse" onClick={onCollapse} />
         )}
       </div>
       <div className="folder-column-body">
