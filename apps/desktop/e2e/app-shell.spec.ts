@@ -46,11 +46,9 @@ test("lists, selects and searches the sample library", async () => {
   const detail = window.getByTestId("paper-detail");
   await expect(detail).toContainText("Physics-informed neural networks");
   const gapBelowOpenRow = () =>
-    window.getByTestId("library-rows").evaluate((list) => {
-      const line = list.querySelector('[aria-expanded="true"]');
-      const opened = list.querySelector('[data-testid="paper-detail"]');
-      return line === null || opened === null ? Number.NaN : Math.abs(opened.getBoundingClientRect().top - line.getBoundingClientRect().bottom);
-    });
+    window.evaluate<number>(
+      `Math.abs(document.querySelector('[data-testid="paper-detail"]').getBoundingClientRect().top - document.querySelector('[data-testid="library-row"][aria-expanded="true"]').getBoundingClientRect().bottom)`,
+    );
   expect(await gapBelowOpenRow()).toBeLessThanOrEqual(2);
   await window.screenshot({ path: test.info().outputPath("library-inline-detail.png") });
 
