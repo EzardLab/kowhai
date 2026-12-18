@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, test, type Locator } from "@playwright/test";
+import { _electron as electron, expect, test } from "@playwright/test";
 
 test("opens on the empty library and moves between the screens", async () => {
   const app = await electron.launch({ args: ["."] });
@@ -45,15 +45,20 @@ test("lists, selects and searches the sample library", async () => {
   await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "true");
   const detail = window.getByTestId("paper-detail");
   await expect(detail).toContainText("Physics-informed neural networks");
-  const top = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.y ?? Number.NaN;
-  expect(await top(detail)).toBeGreaterThan(await top(rows.nth(2)));
-  expect(await top(detail)).toBeLessThan(await top(rows.nth(3)));
+  const gapBelowOpenRow = () =>
+    window.getByTestId("library-rows").evaluate((list) => {
+      const line = list.querySelector('[aria-expanded="true"]');
+      const opened = list.querySelector('[data-testid="paper-detail"]');
+      return line === null || opened === null ? Number.NaN : Math.abs(opened.getBoundingClientRect().top - line.getBoundingClientRect().bottom);
+    });
+  expect(await gapBelowOpenRow()).toBeLessThanOrEqual(2);
   await window.screenshot({ path: test.info().outputPath("library-inline-detail.png") });
 
   await rows.nth(3).click();
   await expect(detail).toHaveCount(1);
   await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "false");
-  expect(await top(detail)).toBeGreaterThan(await top(rows.nth(3)));
+  await expect(rows.nth(3)).toHaveAttribute("aria-expanded", "true");
+  expect(await gapBelowOpenRow()).toBeLessThanOrEqual(2);
   await rows.nth(3).click();
   await expect(detail).toHaveCount(0);
 

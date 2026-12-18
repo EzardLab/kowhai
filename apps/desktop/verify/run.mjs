@@ -106,9 +106,11 @@ const features = {
     const addedFirst = await firstTitle();
     await window.locator('[data-paper-id="sample-rom-review"]').click();
     const detail = await window.getByTestId("paper-detail").textContent();
-    const pickedBox = await window.locator('[data-paper-id="sample-rom-review"]').boundingBox();
-    const detailBox = await window.getByTestId("paper-detail").boundingBox();
-    const detailGap = pickedBox && detailBox ? detailBox.y - (pickedBox.y + pickedBox.height) : Number.NaN;
+    const detailGap = await window.getByTestId("library-rows").evaluate((list) => {
+      const line = list.querySelector('[data-paper-id="sample-rom-review"]');
+      const opened = list.querySelector('[data-testid="paper-detail"]');
+      return line && opened ? opened.getBoundingClientRect().top - line.getBoundingClientRect().bottom : Number.NaN;
+    });
     await both("library-sample");
     await window.locator('[data-paper-id="sample-rom-review"]').click();
     const detailClosed = await window.getByTestId("paper-detail").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false);
