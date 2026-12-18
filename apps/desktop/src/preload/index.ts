@@ -30,6 +30,7 @@ import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type Classi
 import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { agentTerminal } from "./agent-terminal";
+import { claims } from "./claims";
 import { findPapers } from "./find-papers";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -290,6 +291,7 @@ const bridge: KowhaiBridge = {
     reject: (suggestionId: string, reason: string) => invokeClassifyOutcome(classifyChannels.reject, { suggestionId, reason }),
   },
   findPapers,
+  claims,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
