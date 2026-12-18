@@ -16,6 +16,7 @@ Open or import several PDFs, then 同步 → 立即同步, and watch the status 
 
 `pnpm verify --feature sync-progress`. The driver uses a temporary sync folder:
 
+1. Turns automatic sync off through `window.kowhai.sync.setAutoSync(false)` and waits until no sync is running, so the sync that starts 3 seconds after an edit can't upload the PDFs before the driver is watching.
 1. Makes two copies of `sample-paper.pdf` and `eight-page-paper.pdf` padded to about 96 MB each, so each upload takes long enough to be seen, and opens both in the reader, so both are kept in the profile's `papers` folder.
 2. On the sync screen, listens to `window.kowhai.sync.onChanged` and watches the text of `sync-status`, then clicks `sync-now`.
 3. Checks that main reported 0/2, 1/2, 2/2, that the page showed "同步中，上傳 x／共 2 個 PDF" at some point, and that it ends on "已同步，上傳 2 個 PDF" with both PDFs in the sync folder. Screenshots `sync-progress-uploading` (taken while the status shows 上傳) and `sync-progress-done`.
