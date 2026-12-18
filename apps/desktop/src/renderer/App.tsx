@@ -116,6 +116,9 @@ export function App() {
     sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },
   };
   const collectionId = folder.kind === "collection" ? folder.id : null;
+  const openReview = () => {
+    go("review");
+  };
   const libraryScreen = (
     <LibraryScreen
       key={folder.kind === "collection" ? folder.id : folder.kind}
@@ -132,7 +135,7 @@ export function App() {
         }
         go("reader");
       }}
-      {...(sampleLibrary ? {} : { claims, onOpenReview: () => go("review") })}
+      {...(sampleLibrary ? {} : { claims, onOpenReview: openReview })}
     />
   );
   const activeView = registeredViews.find((view) => view.id === route.screen);
