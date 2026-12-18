@@ -185,7 +185,7 @@ test("the agent asks for a folder, a copy and a move, and each happens only when
   const snapshot = () => window.evaluate(() => globalThis.kowhai.library.listPapers());
   const inFolder = async (name: string) => (await snapshot()).collections.find((folder) => folder.name === name)?.paperIds;
   const ask = async (command: string) => {
-    await screen(window).click();
+    await window.locator('[data-testid="agent-terminal"]:not([hidden]) .xterm-screen').click();
     await say(window, `run kowhai-library ${command}`);
   };
   const suggestion = window.getByTestId("classify-suggestion");
