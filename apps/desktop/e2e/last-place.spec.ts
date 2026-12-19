@@ -29,9 +29,9 @@ test("starts again on the screen, paper, page, folder and window size it was clo
     const first = await start();
     await expect(first.window.getByTestId("library-screen")).toBeVisible();
     await first.app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setBounds({ x: 60, y: 60, width: 1120, height: 700 });
+      BrowserWindow.getAllWindows()[0]?.setBounds({ x: 60, y: 60, width: 960, height: 640 });
     });
-    await expect.poll(async () => (await windowBounds(first.app))?.width).toBe(1120);
+    await expect.poll(async () => (await windowBounds(first.app))?.width).toBe(960);
     await first.window.getByTestId("nav-reader").click();
     await first.window.getByTestId("open-pdf").setInputFiles(paperFile());
     const reader = first.window.frameLocator('[data-testid="reader-frame"]');
