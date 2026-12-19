@@ -20,6 +20,7 @@ import { AnnotationList } from "./AnnotationList";
 import { layoutMemoryIn } from "./layout-memory";
 import type { ReaderFrame } from "./reader-frame";
 import { jumpFits, pageLabel, readerJumps } from "./reader-jump";
+import { ReaderClaims } from "./ReaderClaims";
 import { inReadingOrder, storeFor, toStored } from "./reader-store";
 import type { LoadedPdf } from "./reader-tabs";
 import { viewMemoryIn } from "./view-memory";
@@ -260,6 +261,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
             )}
             <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRelocate={relocate} onRemove={remove} />
           </div>
+          <ReaderClaims paperId={paperId} reader={reader} ready={ready} onError={report} />
         </aside>
       </div>
     </div>

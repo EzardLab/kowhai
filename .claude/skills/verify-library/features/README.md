@@ -19,6 +19,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Start where you left off | `last-place` | [last-place.md](last-place.md) |
 | Open a paper's PDF from the library | `open-synced-pdf` | [open-synced-pdf.md](open-synced-pdf.md) |
 | Quote an AI claim in a note | `claim-quote` | [claim-quote.md](claim-quote.md) |
+| See the AI's claims in the reader | `reader-claims` | [reader-claims.md](reader-claims.md) |
 | Relocate a highlight that lost its place | `relocate-annotation` | [relocate-annotation.md](relocate-annotation.md) |
 | Reader view: two pages and right-click menu | `reader-view` | [reader-view.md](reader-view.md) |
 | Design gallery | `design-gallery` | [design-gallery.md](design-gallery.md) |

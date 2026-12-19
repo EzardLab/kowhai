@@ -8,6 +8,7 @@ import { readerShortcut, type ReaderShortcut } from "./shortcuts";
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
+import { createClaimMarks, isClaimReaderId, type ClaimMark } from "./claim-marks";
 import { defaultReaderLayout, sidebarCallbacks, type SidebarLayout } from "./layout";
 import { locationFor, viewStateHandler, type SavedViewState } from "./view-state";
 import { viewModeFromViewState, type SpreadMode, type ViewMode } from "./view-menu";
@@ -241,6 +242,8 @@ export interface AnnotatedReader {
   readonly relocate: (storedId: string) => Promise<StoredAnnotation | undefined>;
   readonly jumpTo: (storedId: string | undefined, page: number) => void;
   readonly show: (storedId: string) => boolean;
+  readonly showClaims: (claims: readonly ClaimMark[]) => Promise<ReadonlySet<string> | undefined>;
+  readonly showClaim: (claimId: string) => boolean;
 }
 
 function startLocation(stored: readonly StoredAnnotation[], start: { readonly storedId?: string; readonly page: number }): ReaderLocation {
@@ -268,13 +271,14 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.onSidebarChange === undefined ? {} : { onSidebarChange: request.onSidebarChange }),
     ...(request.shortcuts === undefined ? {} : { shortcuts: request.shortcuts }),
     onAnnotationsSaved: (annotations) => {
-      void pending.session?.saved(annotations);
+      void pending.session?.saved(annotations.filter((annotation) => !isClaimReaderId(annotation.id)));
     },
     onAnnotationsDeleted: (ids) => {
       void pending.session?.deleted(ids);
     },
     onError: request.onError,
   });
+  const claims = createClaimMarks(handle);
   const session = createAnnotationSession({
     store: request.store,
     stored: request.stored,
@@ -332,6 +336,22 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     },
     show: (storedId) => {
       const readerId = session.readerIdFor(storedId);
+      if (readerId === undefined) {
+        return false;
+      }
+      handle.show(readerId);
+      return true;
+    },
+    showClaims: async (marks) => {
+      try {
+        return await claims.show(marks);
+      } catch (error) {
+        request.onError(error);
+        return undefined;
+      }
+    },
+    showClaim: (claimId) => {
+      const readerId = claims.readerIdFor(claimId);
       if (readerId === undefined) {
         return false;
       }

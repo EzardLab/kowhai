@@ -44,6 +44,7 @@ export {
   type ReaderHandle,
   type ReaderShortcuts,
 } from "./open-reader";
+export type { ClaimMark } from "./claim-marks";
 export { readerShortcut, readingModeShortcutLabel, type ReaderShortcut, type ShortcutKey } from "./shortcuts";
 export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
 export { annotationsNeedingRelocation } from "./relocate";
