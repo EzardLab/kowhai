@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { agentNames } from "../../shared/agent-terminal";
+import { PanelHandle } from "../shell/PanelHandle";
 import { Button } from "../ui/Button";
 import { AgentTerminal } from "./AgentTerminal";
 import { addTab, agentLabels, closeTab, noTabs, restartTab } from "./tabs";
@@ -23,6 +24,7 @@ export function AgentPanel({ hidden, onHide }: { readonly hidden: boolean; reado
 
   return (
     <aside className="agent-panel" aria-label="AI 對話" data-testid="agent-panel" hidden={hidden}>
+      <PanelHandle panel="agent" />
       <header className="agent-panel-head">
         <h2 className="text-heading">AI 對話</h2>
         <div className="agent-panel-actions">

@@ -245,7 +245,11 @@ body {
 }
 
 .folder-column-column {
-  width: var(--folder-column-width);
+  position: relative;
+  flex: 0 1 auto;
+  width: var(--panel-folders, var(--folder-column-width));
+  min-width: 160px;
+  box-sizing: border-box;
   border-right: 1px solid var(--line);
 }
 
@@ -380,7 +384,7 @@ body {
 .app-main {
   display: flex;
   flex: 1;
-  min-width: 0;
+  min-width: 320px;
   min-height: 0;
 }
 
@@ -417,11 +421,42 @@ body {
   color: var(--ink-muted);
 }
 
+.panel-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel-handle-left {
+  right: -6px;
+}
+
+.panel-handle-right {
+  left: 0;
+}
+
+.panel-handle:hover,
+.panel-handle:active {
+  background: var(--brand);
+}
+
+.panel-handle:focus-visible {
+  outline-offset: -2px;
+}
+
 .panel {
+  position: relative;
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-direction: column;
   width: var(--panel-width);
+  min-width: 220px;
+  box-sizing: border-box;
   min-height: 0;
   background: var(--surface-raised);
   border-left: 1px solid var(--line);
@@ -901,12 +936,12 @@ input:focus-visible + .reader-pick {
 }
 
 .reader-body .panel {
-  width: var(--reader-panel-width);
+  width: var(--panel-reader-annotations, var(--reader-panel-width));
 }
 
 .reader-body iframe {
   flex: 1;
-  min-width: 0;
+  min-width: 240px;
   border: 0;
   background: var(--surface-sunken);
 }

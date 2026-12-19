@@ -3,6 +3,7 @@ import type { ReviewClaim, ReviewPaper } from "../../shared/review";
 import { useClassify } from "../hooks/use-classify";
 import { useReview } from "../hooks/use-review";
 import { EmptyState } from "../shell/EmptyState";
+import { PanelHandle } from "../shell/PanelHandle";
 import { Button, CaptureCard, Tag, TextField } from "../ui";
 import { FolderSuggestions } from "./FolderSuggestions";
 import { badgeLabel, badgeState, pickClaim, pickPaper, quoteNote, reviewProgress } from "./review-view";
@@ -291,6 +292,7 @@ export function ReviewScreen() {
         </div>
       </div>
       <aside className="panel review-panel" aria-label="原文">
+        <PanelHandle panel="review-quote" />
         <div className="panel-head">
           <span className="text-label">原文</span>
         </div>
