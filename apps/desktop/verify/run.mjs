@@ -371,7 +371,9 @@ const features = {
       );
       const scheduleText = await bOn.window.getByTestId("sync-schedule").textContent();
       await bOn.window.getByTestId("auto-sync").uncheck();
-      const autoOff = (await bOn.window.evaluate(() => globalThis.kowhai.sync.overview())).autoSync === false;
+      const autoOff = await waitFor(
+        async () => (await bOn.window.evaluate(() => globalThis.kowhai.sync.overview())).autoSync === false,
+      );
       const shotA = await evidence.screenshot(aOn.window, "sync-folder-a.png");
       const shotB = await evidence.screenshot(bOn.window, "sync-folder-b.png");
       return {
