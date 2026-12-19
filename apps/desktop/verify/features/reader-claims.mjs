@@ -37,6 +37,7 @@ async function seed(userDataDir) {
       { text: "第六頁的論點。", page: 5, exact: lineOnPageSix, confirmed: true },
       { text: "第一頁的論點。", page: 0, exact: lineOnPageOne, confirmed: false },
       { text: "找不到出處的論點。", page: 2, exact: "Words this paper never had.", confirmed: false },
+      { text: "要改寫的論點。", page: 3, exact: "Words that are not here either.", confirmed: false },
     ]);
   } finally {
     await server.close();
@@ -59,7 +60,7 @@ export async function readerClaimsFeature({ evidence }) {
     await window.getByTestId("open-pdf").setInputFiles(paperFile);
 
     const cards = window.getByTestId("reader-claim");
-    const listed = await waitFor(async () => (await cards.count()) === 3);
+    const listed = await waitFor(async () => (await cards.count()) === 4);
     const marked = await waitFor(async () => (await zoteroMarks(window)).length === 2);
     const marks = await zoteroMarks(window);
     const flagged = await waitFor(async () => (await cards.filter({ hasText: "找不到出處的論點。" }).getAttribute("data-marked")) === "no");
@@ -69,12 +70,27 @@ export async function readerClaimsFeature({ evidence }) {
     await cards.filter({ hasText: "第六頁的論點。" }).getByTestId("reader-claim-go").click();
     const selected = await waitFor(async () => (await selectedMarkText(window)) === lineOnPageSix);
     const moved = await waitFor(async () => (await window.getByTestId("reader-page").getAttribute("data-page")) !== "1");
-    const errors = await window.getByTestId("reader-error").count();
     shots.push(await evidence.screenshot(window, "reader-claims-selected.png"));
+
+    const waiting = cards.filter({ hasText: "第一頁的論點。" });
+    await waiting.getByTestId("reader-claim-confirm").click();
+    const confirmed = await waitFor(async () => (await waiting.getAttribute("data-state")) === "verified" && (await waiting.getByTestId("reader-claim-quote").count()) === 1);
+
+    await cards.filter({ hasText: "要改寫的論點。" }).getByTestId("reader-claim-edit").click();
+    await window.getByTestId("reader-claim-edit-text").fill("改寫後的論點。");
+    shots.push(await evidence.screenshot(window, "reader-claims-editing.png"));
+    await window.getByTestId("reader-claim-edit-save").click();
+    const edited = await waitFor(async () => (await cards.filter({ hasText: "改寫後的論點。" }).getAttribute("data-state")) === "verified");
+
+    await cards.filter({ hasText: "找不到出處的論點。" }).getByTestId("reader-claim-reject").click();
+    await window.getByTestId("reader-claim-reject-quick").first().click();
+    const rejected = await waitFor(async () => (await cards.count()) === 3 && (await cards.filter({ hasText: "找不到出處的論點。" }).count()) === 0);
+    const errors = (await window.getByTestId("reader-error").count()) + (await window.getByTestId("reader-claim-error").count());
+    shots.push(await evidence.screenshot(window, "reader-claims-reviewed.png"));
 
     return {
       checks: [
-        { name: "the panel lists the paper's three AI claims", pass: listed },
+        { name: "the panel lists the paper's four AI claims", pass: listed },
         {
           name: "the two claims whose words are in the PDF are marked there, the waiting one as 待確認",
           pass: marked && marks.some((mark) => mark.text === lineOnPageOne && mark.comment.startsWith("待確認：")) && marks.some((mark) => mark.text === lineOnPageSix),
@@ -83,6 +99,9 @@ export async function readerClaimsFeature({ evidence }) {
         { name: "the claim whose words are not in the PDF says 引文不符", pass: flagged },
         { name: "claims are not listed as the person's annotations", pass: annotations === 0, actual: annotations },
         { name: "前往 goes to the claim's page and selects its mark", pass: selected && moved, actual: { selected, moved } },
+        { name: "確認 on a waiting claim confirms it and offers 引用到筆記", pass: confirmed },
+        { name: "編輯 then 改好並確認 confirms the claim with the new words", pass: edited },
+        { name: "退回 with a ready-made reason takes the claim off the list", pass: rejected },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,

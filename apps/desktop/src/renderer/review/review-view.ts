@@ -1,6 +1,8 @@
 import type { ClaimQuoteCheck, ReviewClaim, ReviewPaper } from "../../shared/review";
 import type { ReviewState } from "../ui";
 
+export const claimRejectReasons: readonly string[] = ["原文沒有這樣說", "不重要", "和別的論點重複"];
+
 export interface ReviewProgress {
   readonly pending: number;
   readonly done: number;

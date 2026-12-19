@@ -2,12 +2,11 @@ import { useState } from "react";
 import type { ReviewClaim, ReviewPaper } from "../../shared/review";
 import { useReviewKeys } from "../hooks/use-review-keys";
 import { Button, RejectForm, ReviewBadge } from "../ui";
+import { ClaimEditForm } from "./ClaimEditForm";
 import type { ReviewKey } from "./review-keys";
-import { badgeLabel, badgeState, claimAfterHandling, claimBeside, handledClaims, pendingClaims, pickClaim, quoteNote } from "./review-view";
+import { badgeLabel, badgeState, claimAfterHandling, claimBeside, claimRejectReasons, handledClaims, pendingClaims, pickClaim, quoteNote } from "./review-view";
 
 type Mode = { readonly kind: "edit"; readonly claimId: string; readonly text: string } | { readonly kind: "reject"; readonly claimId: string };
-
-const rejectReasons = ["原文沒有這樣說", "不重要", "和別的論點重複"];
 
 function Quote({ claim }: { readonly claim: ReviewClaim }) {
   const note = quoteNote(claim.quoteCheck);
@@ -43,42 +42,6 @@ function HandledClaim({ claim }: { readonly claim: ReviewClaim }) {
       </div>
       <ReviewBadge state={badgeState(claim)}>{badgeLabel(claim)}</ReviewBadge>
     </li>
-  );
-}
-
-interface EditFormProps {
-  readonly text: string;
-  readonly busy: boolean;
-  readonly onChange: (text: string) => void;
-  readonly onSave: () => void;
-  readonly onCancel: () => void;
-}
-
-function EditForm({ text, busy, onChange, onSave, onCancel }: EditFormProps) {
-  return (
-    <div className="review-edit">
-      <textarea
-        className="k-field-input review-textarea"
-        aria-label="改寫論點"
-        data-testid="review-edit-text"
-        value={text}
-        autoFocus
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            onCancel();
-          }
-        }}
-      />
-      <Button variant="primary" size="sm" data-testid="review-edit-save" disabled={busy || text.trim() === ""} onClick={onSave}>
-        改好並確認
-      </Button>
-      <Button variant="quiet" size="sm" onClick={onCancel}>
-        取消
-      </Button>
-    </div>
   );
 }
 
@@ -207,7 +170,8 @@ export function ClaimList({ paper, confirm, reject, onOpenPage, onNext }: ClaimL
                   </Button>
                 </div>
                 {mode?.claimId !== claim.id ? null : mode.kind === "edit" ? (
-                  <EditForm
+                  <ClaimEditForm
+                    testId="review-edit"
                     text={mode.text}
                     busy={busy}
                     onChange={(text) => {
@@ -219,7 +183,7 @@ export function ClaimList({ paper, confirm, reject, onOpenPage, onNext }: ClaimL
                 ) : (
                   <RejectForm
                     testId="review-reject"
-                    reasons={rejectReasons}
+                    reasons={claimRejectReasons}
                     placeholder="其他原因"
                     busy={busy}
                     onReject={(reason) => void handle(claim, reject(claim.id, reason))}
