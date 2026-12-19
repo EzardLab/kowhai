@@ -81,8 +81,10 @@ describe("runFindPapersJob", () => {
   it("finishes the job as failed when the run fails", async () => {
     const { library, member } = setup();
     const failing = (): Promise<FindPapersResult> => Promise.resolve({ ok: false, error: { kind: "bad-papers", message: "papers: expected array" } });
-    const result = await runFindPapersJob(library, { topic: "loop twins", timeoutMs: 1_000, requestedBy: member.id, lookup: fakeLookup(), find: failing });
+    const started: string[] = [];
+    const result = await runFindPapersJob(library, { topic: "loop twins", timeoutMs: 1_000, requestedBy: member.id, lookup: fakeLookup(), find: failing, onJobStarted: (jobId) => { started.push(jobId); } });
     expect(result.ok).toBe(false);
+    expect(started).toEqual(listJobs(library).map((job) => job.id));
     expect(listJobs(library)[0]).toMatchObject({ kind: "find-papers", outcome: "failed", summary: "bad-papers: papers: expected array" });
   });
 

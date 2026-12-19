@@ -32,6 +32,7 @@ import { collectionChannel, isCollectionOutcome, type CollectionAction, type Col
 import { agentTerminal } from "./agent-terminal";
 import { claims } from "./claims";
 import { findPapers } from "./find-papers";
+import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
@@ -293,6 +294,7 @@ const bridge: KowhaiBridge = {
   },
   findPapers,
   claims,
+  tasks,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),

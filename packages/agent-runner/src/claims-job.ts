@@ -10,6 +10,7 @@ export interface ClaimsJobInput extends Omit<ExtractClaimsOptions, "title" | "pa
   readonly title: string;
   readonly pages: readonly string[];
   readonly extract?: (options: ExtractClaimsOptions) => Promise<ExtractClaimsResult>;
+  readonly onJobStarted?: (jobId: string) => void;
 }
 
 export interface ProposedWithCheck {
@@ -55,12 +56,13 @@ function endFor(error: ExtractClaimsError): JobEnd {
 }
 
 export async function runClaimsJob(library: Library, input: ClaimsJobInput): Promise<ClaimsJobResult> {
-  const { paperId, requestedBy, extract = extractClaims, onEvent, ...options } = input;
+  const { paperId, requestedBy, extract = extractClaims, onEvent, onJobStarted, ...options } = input;
   const started = startJob(library, requestedBy, { kind: "extract-claims", paperIds: [paperId] });
   if (!started.ok) {
     return { ok: false, job: undefined, error: libraryError(started) };
   }
   const jobId = started.value.id;
+  onJobStarted?.(jobId);
   let model: string | undefined;
   const result = await extract({
     ...options,

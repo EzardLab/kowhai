@@ -46,16 +46,16 @@ export function useFindPapers(): FindPapersState {
             setError(message(reason));
           }
         });
+      bridge
+        .running()
+        .then((busy) => {
+          if (active) {
+            setRunning(busy);
+          }
+        })
+        .catch(() => undefined);
     };
     load();
-    bridge
-      .running()
-      .then((busy) => {
-        if (active) {
-          setRunning(busy);
-        }
-      })
-      .catch(() => undefined);
     const stop = window.kowhai.library.onChanged(load);
     return () => {
       active = false;

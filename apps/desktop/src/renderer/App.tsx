@@ -8,6 +8,7 @@ import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { useRoute } from "./hooks/use-route";
+import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCounts } from "./hooks/use-waiting-counts";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
@@ -23,6 +24,7 @@ import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
+import { railTasks } from "./tasks/tasks-view";
 import { Icon } from "./ui";
 
 const viewIds = registeredViews.map((view) => view.id);
@@ -45,6 +47,7 @@ function crumb(screen: Screen, pdfName: string | null, folder: string): string {
 
 export function App() {
   const [route, navigate] = useRoute(viewIds);
+  const { tasks } = useTasks();
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
   const claims = useExtractClaims();
@@ -129,6 +132,7 @@ export function App() {
   };
   const libraryTip = !onLibrary ? "全部論文與資料夾" : columnShown ? "再按一次收起資料夾" : "再按一次打開資料夾";
   const railStates: Record<string, RailState> = {
+    tasks: railTasks(tasks ?? []),
     library: { tip: libraryTip },
     reader: pdfName === null ? {} : { tip: pdfName },
     sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },

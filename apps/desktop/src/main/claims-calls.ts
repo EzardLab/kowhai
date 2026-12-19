@@ -53,6 +53,7 @@ function failed(paperId: string, reason: string, message: string): ExtractClaims
 export class ClaimsService {
   private controller: AbortController | undefined;
   private paperId: string | undefined;
+  private jobId: string | undefined;
 
   constructor(
     private readonly host: ClaimsHost,
@@ -61,6 +62,10 @@ export class ClaimsService {
 
   get running(): string | null {
     return this.paperId ?? null;
+  }
+
+  get runningJob(): string | undefined {
+    return this.jobId;
   }
 
   async extract(paperId: string): Promise<ExtractClaimsReport> {
@@ -97,6 +102,9 @@ export class ClaimsService {
         pages,
         timeoutMs: this.deps.timeoutMs ?? extractClaimsTimeoutMs,
         signal: controller.signal,
+        onJobStarted: (jobId) => {
+          this.jobId = jobId;
+        },
         env: this.deps.env,
         ...(override === undefined || override === "" ? {} : { claudePath: override }),
       });
@@ -108,6 +116,7 @@ export class ClaimsService {
     } finally {
       this.controller = undefined;
       this.paperId = undefined;
+      this.jobId = undefined;
     }
   }
 

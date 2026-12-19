@@ -187,6 +187,7 @@ export function failureMessage(error: FindPapersJobError): string {
 
 export class FindPapersService {
   private controller: AbortController | undefined;
+  private jobId: string | undefined;
 
   constructor(
     private readonly host: FindPapersHost,
@@ -195,6 +196,10 @@ export class FindPapersService {
 
   get running(): boolean {
     return this.controller !== undefined;
+  }
+
+  get runningJob(): string | undefined {
+    return this.jobId;
   }
 
   async start(topic: string): Promise<FindPapersReport> {
@@ -212,6 +217,9 @@ export class FindPapersService {
         lookup: this.deps.lookup,
         timeoutMs: this.deps.timeoutMs ?? findPapersTimeoutMs,
         signal: controller.signal,
+        onJobStarted: (jobId) => {
+          this.jobId = jobId;
+        },
         env: this.deps.env,
         ...(override === undefined || override === "" ? {} : { claudePath: override }),
       });
@@ -221,6 +229,7 @@ export class FindPapersService {
       return { ok: true, summary: result.job.summary ?? "", found: result.papers.map(toFoundRow) };
     } finally {
       this.controller = undefined;
+      this.jobId = undefined;
     }
   }
 

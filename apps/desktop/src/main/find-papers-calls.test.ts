@@ -104,11 +104,13 @@ describe("FindPapersService", () => {
     });
     const first = finder.start("loop twins");
     expect(finder.running).toBe(true);
+    expect(finder.runningJob).toBe(listJobs(host.library)[0]?.id);
     expect(await finder.start("another topic")).toMatchObject({ ok: false, reason: "busy" });
     expect(finder.cancel()).toBe(true);
     release?.();
     expect(await first).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
     expect(finder.running).toBe(false);
+    expect(finder.runningJob).toBeUndefined();
     expect(finder.cancel()).toBe(false);
     expect(listJobs(host.library)[0]).toMatchObject({ outcome: "cancelled" });
   });
