@@ -28,8 +28,10 @@ export {
 } from "./paper-collections";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
+export { getReadingStatus, setReadingStatus, startReading } from "./reading-status";
 export { restoreLibrary } from "./restore";
 export type { RestoreCounts } from "./restore";
+export { readingStatuses } from "./schemas";
 export { openLibrary } from "./store";
 export type { Library, LibraryDeps } from "./store";
 export type * from "./types";

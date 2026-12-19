@@ -8,6 +8,7 @@ import {
   addToPaperCollection,
   createPaperCollection,
   finishJob,
+  getReadingStatus,
   listAnnotations,
   listClaims,
   listJobs,
@@ -18,6 +19,7 @@ import {
   paperNote,
   proposeClaims,
   proposePapers,
+  readingStatuses,
   rejectClaim,
   rejectPaperCandidate,
   removeAnnotation,
@@ -27,7 +29,9 @@ import {
   renamePaperCollection,
   replyToAnnotation,
   restoreLibrary,
+  setReadingStatus,
   startJob,
+  startReading,
   updateAnnotation,
   verifyClaim,
   verifyPaperCandidate,
@@ -56,6 +60,8 @@ const opKinds = [
   "remove-collection",
   "collect",
   "uncollect",
+  "set-reading-status",
+  "start-reading",
   "note",
   "sync",
 ] as const;
@@ -221,6 +227,16 @@ function run(libraries: readonly Library[], op: Op): void {
         removeFromPaperCollection(library, paperCollection.id, [paper.id]);
       }
       return;
+    case "set-reading-status":
+      if (member !== undefined && paper !== undefined) {
+        setReadingStatus(library, member.id, paper.id, pick(readingStatuses, op.other) ?? "unread");
+      }
+      return;
+    case "start-reading":
+      if (member !== undefined && paper !== undefined) {
+        startReading(library, member.id, paper.id);
+      }
+      return;
     case "note": {
       const note = paper === undefined ? undefined : paperNote(library, paper.id);
       if (note !== undefined) {
@@ -251,6 +267,7 @@ function snapshot(library: Library): unknown {
     notes: papers.map((paper) => paperNote(library, paper.id)?.toJSON()),
     members,
     papers,
+    reading: papers.map((paper) => members.map((member) => getReadingStatus(library, member.id, paper.id))),
     annotations: papers.map((paper) => members.map((member) => listAnnotations(library, paper.id, member.id))),
     jobs: listJobs(library),
     claims: listClaims(library),
