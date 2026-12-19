@@ -21,7 +21,6 @@ test("the reader marks the AI's claims in the PDF and lists them in the panel", 
   try {
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(paperFile);
 
     const cards = window.getByTestId("reader-claim");

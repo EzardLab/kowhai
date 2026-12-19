@@ -55,20 +55,19 @@ export async function twoColumnNavFeature({ evidence }) {
     const column = window.getByTestId("folder-column");
     const peek = window.getByTestId("folder-peek");
     const popover = window.getByTestId("folder-popover");
-    const crumb = window.getByTestId("app-crumb");
     const title = window.getByTestId("library-title");
 
     const columnOnLibrary = await shown(column);
     const railWidth = (await rail.boundingBox())?.width;
     const paused = await rail.getByTestId("rail-paused").getByRole("button").allTextContents();
     const allCount = await window.getByTestId("nav-all-papers").locator(".nav-item-detail").textContent();
-    const tip = await hoverShows(window.getByTestId("nav-reader"), ".rail-tip");
+    const tip = await hoverShows(window.getByTestId("nav-sync"), ".rail-tip");
     await window.getByTestId("nav-collection").filter({ hasText: "機器學習" }).click();
-    const folderCrumb = await crumb.textContent();
+    const folderTitle = await title.textContent();
     shots.push(await evidence.screenshot(window, "nav-rail-and-folders.png"));
 
-    await window.getByTestId("nav-reader").click();
-    const noColumnInReader = (await gone(column)) && (await peek.count()) === 0;
+    await window.getByTestId("nav-sync").click();
+    const noColumnOnSync = (await gone(column)) && (await peek.count()) === 0;
     await window.getByTestId("nav-library").click();
     const folderKept = (await shown(column)) && (await title.textContent()) === "機器學習";
 
@@ -110,8 +109,8 @@ export async function twoColumnNavFeature({ evidence }) {
         { name: "the paused AI sections sit below the divider", pass: paused.join("|") === "任務|找論文", actual: paused },
         { name: "全部論文 counts every paper", pass: allCount === "5", actual: allCount },
         { name: "hovering a rail icon shows its name", pass: tip, actual: tip },
-        { name: "picking a folder names it in the top bar", pass: folderCrumb === "書庫 / 機器學習", actual: folderCrumb },
-        { name: "the reader has no folders column", pass: noColumnInReader, actual: noColumnInReader },
+        { name: "picking a folder shows its name as the list's title", pass: folderTitle === "機器學習", actual: folderTitle },
+        { name: "the sync screen has no folders column", pass: noColumnOnSync, actual: noColumnOnSync },
         { name: "going back to the library keeps the folder", pass: folderKept, actual: folderKept },
         { name: "clicking 書庫 again folds the column into a 資料夾 button", pass: collapsed, actual: collapsed },
         { name: "the 資料夾 button opens the folders over the list", pass: opened, actual: opened },

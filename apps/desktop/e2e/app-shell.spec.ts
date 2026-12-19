@@ -13,10 +13,11 @@ test("opens on the empty library and moves between the screens", async () => {
   await expect(window.getByTestId("library-error")).toHaveCount(0);
   await expect(window.getByTestId("nav-library")).toHaveAttribute("aria-current", "page");
 
+  const chooser = window.waitForEvent("filechooser");
   await window.getByTestId("library-empty").getByRole("button").click();
+  await (await chooser).setFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("reader-screen")).toBeVisible();
-  await expect(window.getByTestId("reader-empty")).toBeVisible();
-  await expect(window.getByTestId("app-crumb")).toHaveText("閱讀器");
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect(window.getByTestId("library-screen")).toHaveCount(0);
 
   await window.getByTestId("app-sync-status").click();
@@ -68,7 +69,7 @@ test("lists, selects and searches the sample library", async () => {
   await window.getByTestId("library-search").fill("nothing like this");
   await expect(window.getByTestId("library-no-match")).toBeVisible();
 
-  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("nav-sync").click();
   await window.getByTestId("nav-library").click();
   await expect(window.getByTestId("library-rows").getByTestId("library-row")).toHaveCount(5);
 
@@ -102,7 +103,7 @@ test("sorts the sample library by column and remembers the sort", async () => {
   await expect(titles.first()).toHaveText("Physics-informed neural networks for transient thermal-hydraulics");
   await window.screenshot({ path: test.info().outputPath("library-sorted.png") });
 
-  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("nav-sync").click();
   await window.getByTestId("nav-library").click();
   await window.evaluate("location.hash = '#/library?sample'");
   await expect(window.getByTestId("library-sort-author")).toHaveAttribute("data-direction", "asc");

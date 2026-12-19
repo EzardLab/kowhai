@@ -12,7 +12,6 @@ test("tool buttons are named icons with a tooltip on hover and keyboard focus", 
   try {
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
     await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });

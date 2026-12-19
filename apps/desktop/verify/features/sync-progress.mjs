@@ -50,7 +50,6 @@ export async function syncProgressFeature({ evidence }) {
     await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
     await window.evaluate(() => globalThis.kowhai.sync.setAutoSync(false));
     const idle = await waitFor(async () => (await window.evaluate(() => globalThis.kowhai.sync.overview())).status.state !== "syncing", 30_000);
-    await window.getByTestId("nav-reader").click();
     for (const file of paperFiles) {
       await window.getByTestId("open-pdf").setInputFiles(file);
     }

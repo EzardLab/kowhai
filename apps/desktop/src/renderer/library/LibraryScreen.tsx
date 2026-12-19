@@ -29,7 +29,7 @@ export interface LibraryScreenProps {
   readonly collectionName?: string;
   readonly emptyText?: string;
   readonly loadError?: string | null;
-  readonly onOpenReader: () => void;
+  readonly onPickPdf: () => void;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims?: ExtractClaimsState;
   readonly onOpenReview?: (paperId: string) => void;
@@ -154,7 +154,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onOpenReader, onOpenPaper, claims, onOpenReview }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState(savedSort);
@@ -179,7 +179,7 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
                 ) : null}
               </p>
             </div>
-            <Button variant="primary" data-testid="library-open-pdf" onClick={onOpenReader}>
+            <Button variant="primary" data-testid="library-open-pdf" onClick={onPickPdf}>
               開啟 PDF
             </Button>
           </div>
@@ -210,7 +210,7 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
               title="書庫還沒有論文"
               testId="library-empty"
               actions={
-                <Button variant="primary" onClick={onOpenReader}>
+                <Button variant="primary" onClick={onPickPdf}>
                   開啟 PDF 來讀
                 </Button>
               }

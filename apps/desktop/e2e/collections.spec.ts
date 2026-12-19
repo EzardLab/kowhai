@@ -37,7 +37,7 @@ test("a Zotero RDF export puts the library's papers into its folders in the side
   await expect(window.getByTestId("library-rows").locator(":scope > *")).toHaveCount(3);
   await expect(folder("Machine learning")).toHaveAttribute("aria-current", "page");
   await expect(window.getByTestId("nav-all-papers")).not.toHaveAttribute("aria-current", "page");
-  await expect(window.getByTestId("app-crumb")).toHaveText("書庫 / Machine learning");
+  await expect(window.getByTestId("library-title")).toHaveText("Machine learning");
 
   await window.getByRole("button", { name: "展開 Thermal hydraulics" }).click();
   await expect(collections).toHaveCount(4);

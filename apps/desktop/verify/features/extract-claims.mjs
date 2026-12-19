@@ -46,7 +46,6 @@ export async function extractClaimsFeature({ evidence }) {
     app = await electron.launch({ args: [appDir, `--user-data-dir=${join(root, "profile")}`], cwd: appDir, env });
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(pdf);
     const textShown = await window
       .frameLocator('[data-testid="reader-frame"]')

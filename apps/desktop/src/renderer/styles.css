@@ -60,23 +60,10 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
-.app-bar-name {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.app-bar-crumb {
-  overflow: hidden;
-  color: var(--ink-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .app-bar-end {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--space-3);
   margin-left: auto;
 }
@@ -759,8 +746,7 @@ body {
   }
 }
 
-.library-empty,
-.reader-empty {
+.library-empty {
   display: flex;
   flex: 1;
   align-items: center;
@@ -806,6 +792,7 @@ body {
 }
 
 .reader-screen {
+  position: relative;
   flex-direction: column;
 }
 
@@ -820,27 +807,112 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
-.reader-pick {
-  display: inline-flex;
+.reader-tabs {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.reader-tab {
+  display: flex;
+  flex: 0 1 220px;
   align-items: center;
-  cursor: pointer;
-}
-
-input:focus-visible + .reader-pick {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.reader-bar-hint {
+  min-width: 88px;
+  border-radius: var(--radius-md);
   color: var(--ink-muted);
 }
 
-.reader-bar-name {
-  min-width: 0;
-  overflow: hidden;
+.reader-tab:hover {
+  background: var(--surface-hover);
+}
+
+.reader-tab-home {
+  flex: none;
+}
+
+.reader-tab-home .reader-tab-name {
+  padding-right: var(--space-3);
+}
+
+.reader-tab[data-active="true"] {
+  background: var(--surface-selected);
+  color: var(--ink);
   font-weight: 600;
+}
+
+.reader-tab-name,
+.reader-tab-close {
+  height: var(--control-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.reader-tab-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  overflow: hidden;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reader-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+
+.reader-tab-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.reader-tab-name:focus-visible,
+.reader-tab-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.reader-messages {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.reader-pane[data-active="false"] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.reader-waiting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
 }
 
 .reader-error {
@@ -885,66 +957,6 @@ input:focus-visible + .reader-pick {
 
 .reader-jump-text {
   flex: 1 1 240px;
-}
-
-.reader-empty {
-  flex-direction: column;
-  overflow: auto;
-  background: var(--surface-sunken);
-}
-
-.reader-shelf {
-  display: grid;
-  gap: var(--space-2);
-  width: min(420px, 100%);
-  padding: 0 var(--space-6) var(--space-6);
-}
-
-.reader-shelf-title {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: inherit;
-  font-weight: 500;
-}
-
-.reader-shelf-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reader-shelf-paper {
-  display: grid;
-  width: 100%;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--ink);
-  text-align: left;
-  font: inherit;
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.reader-shelf-paper:hover,
-.reader-shelf-paper:focus-visible {
-  border-color: var(--ink-muted);
-}
-
-.reader-shelf-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.reader-shelf-meta,
-.reader-shelf-more {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 0.85em;
 }
 
 .reader-body {

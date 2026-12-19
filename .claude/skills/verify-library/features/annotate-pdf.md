@@ -1,6 +1,6 @@
 # Save, recolour, comment and delete highlights
 
-The reader screen (閱讀器 in the icon rail). Highlights and underlines made in zotero/reader are saved to the library through Electron main, so they are still there after the app restarts. Each card in the "標註" panel has a "前往" button, five colour swatches, a "刪除" button and a comment box.
+The reader: a paper's tab in the top bar. Highlights and underlines made in zotero/reader are saved to the library through Electron main, so they are still there after the app restarts. Each card in the "標註" panel has a "前往" button, five colour swatches, a "刪除" button and a comment box.
 
 ## Sub-features
 
@@ -15,7 +15,7 @@ The reader screen (閱讀器 in the icon rail). Highlights and underlines made i
 
 ## How to get to it (user POV)
 
-Open 閱讀器, pick a PDF, highlight a line with the reader's highlight tool. Press 前往 to jump back to it, type a comment in the box under its card, pick a colour or press 刪除. Quit Kowhai, start it again, open the same PDF: the highlight and its colour are back.
+Press 開啟 PDF, pick a PDF, highlight a line with the reader's highlight tool. Press 前往 to jump back to it, type a comment in the box under its card, pick a colour or press 刪除. Quit Kowhai, start it again, open the same PDF: the highlight and its colour are back.
 
 ## Driving it with Playwright Electron
 

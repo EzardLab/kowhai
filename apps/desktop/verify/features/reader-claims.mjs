@@ -56,7 +56,6 @@ export async function readerClaimsFeature({ evidence }) {
     const window = await app.firstWindow();
     await wideWindow(app, window);
     await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(paperFile);
 
     const cards = window.getByTestId("reader-claim");

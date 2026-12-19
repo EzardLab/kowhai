@@ -6,7 +6,6 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 const fixture = (name: string) => join(test.info().project.testDir, "fixtures", name);
 
 async function openPaper(window: Page) {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
   return shownPaper(window);
 }

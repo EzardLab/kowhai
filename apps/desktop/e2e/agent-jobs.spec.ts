@@ -84,7 +84,6 @@ test("the person stops a job that a conversation started, and a second one is re
 
 test("a conversation asks for a paper's claims", async () => {
   const { app, window } = await launch({ FAKE_CLAUDE_MODE: "replay", FAKE_CLAUDE_REPLAY: join(runner, "fixtures/claims/synthetic-loop-twin/stream.jsonl") });
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
   const reader = window.frameLocator('[data-testid="reader-frame"]');
   await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });

@@ -37,7 +37,6 @@ async function launch(userDataDir, width, height) {
 const reader = (window) => window.frameLocator('[data-testid="reader-frame"]');
 
 async function open(window) {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(paperFile);
   return paperShown(window);
 }

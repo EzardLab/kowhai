@@ -131,7 +131,6 @@ test("a PDF opened in the reader on one profile reaches the other through the sy
   const name = `${createHash("sha256").update(bytes).digest("hex")}.pdf`;
 
   const a = await launch(dirA, shared);
-  await a.window.getByTestId("nav-reader").click();
   await a.window.getByTestId("open-pdf").setInputFiles(fixture);
   await expect(a.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect.poll(() => existsSync(join(dirA, "papers", name))).toBe(true);
@@ -145,13 +144,9 @@ test("a PDF opened in the reader on one profile reaches the other through the sy
   await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
   expect(readFileSync(join(dirB, "papers", name)).equals(bytes)).toBe(true);
 
-  await b.window.getByTestId("nav-reader").click();
-  await expect(b.window.getByTestId("reader-empty")).toBeVisible();
-  const shelf = b.window.getByTestId("reader-shelf-paper");
-  await expect(shelf).toHaveCount(1);
-  await expect(shelf).toContainText("sample-paper");
-  await b.window.screenshot({ path: test.info().outputPath("reader-shelf.png") });
-  await shelf.click();
+  await b.window.getByTestId("nav-library").click();
+  await b.window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
+  await b.window.getByTestId("paper-read").click();
   await expect(b.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await b.app.close();
 });
@@ -164,7 +159,6 @@ test("the library opens a PDF that was synced from the other profile", async () 
   const name = `${createHash("sha256").update(readFileSync(fixture)).digest("hex")}.pdf`;
 
   const a = await launch(dirA, shared);
-  await a.window.getByTestId("nav-reader").click();
   await a.window.getByTestId("open-pdf").setInputFiles(fixture);
   await expect(a.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await a.window.getByTestId("nav-sync").click();
@@ -177,7 +171,7 @@ test("the library opens a PDF that was synced from the other profile", async () 
   rmSync(join(dirB, "papers", name));
 
   await b.window.getByTestId("nav-library").click();
-  await b.window.getByRole("button", { name: /sample-paper/u }).click();
+  await b.window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
   await b.window.getByTestId("paper-read").click();
   await expect(b.window.getByTestId("reader-notice")).toContainText("還沒同步到這台電腦");
   await expect(b.window.getByTestId("reader-frame")).toHaveCount(0);
@@ -186,7 +180,7 @@ test("the library opens a PDF that was synced from the other profile", async () 
   await syncNow(b.window);
   await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
   await b.window.getByTestId("nav-library").click();
-  await b.window.getByRole("button", { name: /sample-paper/u }).click();
+  await b.window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
   await b.window.getByTestId("paper-read").click();
   await expect(b.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect(b.window.getByTestId("reader-frame")).toBeVisible();

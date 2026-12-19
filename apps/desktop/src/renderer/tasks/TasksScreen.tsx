@@ -66,6 +66,7 @@ export function TasksScreen({ onOpenReader }: { readonly onOpenReader: () => voi
             confirm={review.confirm}
             reject={review.reject}
             onOpenPage={(claim) => {
+              askedPlaces.request({ kind: "paper", paperId: paper.id });
               onOpenReader();
               readerJumps.request({ paperId: paper.id, paperTitle: paper.title, page: claim.page - 1 });
             }}

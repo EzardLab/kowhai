@@ -64,7 +64,6 @@ export async function scrollbarsFeature({ evidence }) {
     await window.mouse.up();
     const dragged = await list.evaluate((element) => element.scrollTop);
 
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/eight-page-paper.pdf"));
     const viewer = window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
     await viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });

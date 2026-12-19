@@ -26,11 +26,10 @@ export async function agentPanelFeature({ evidence }) {
       await window.keyboard.press("Enter");
     };
     const shots = [];
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("nav-import").click();
     await window.getByTestId("import-file").setInputFiles(join(appDir, "../../packages/importer/test/fixtures/zotero/library.json"));
     await window.getByTestId("import-summary").filter({ hasText: "新增 20 篇" }).waitFor({ timeout: 15_000 });
-    await window.getByTestId("nav-reader").click();
+    await window.getByTestId("nav-library").click();
     await window.getByTestId("agent-panel-toggle").click();
     const empty = await window.getByTestId("agent-panel-empty").isVisible();
     shots.push(await evidence.screenshot(window, "agent-panel-empty.png"));
@@ -55,7 +54,7 @@ export async function agentPanelFeature({ evidence }) {
     await waiting.getByTestId("classify-accept").click();
     await window.getByTestId("classify-empty").waitFor({ timeout: 10_000 });
     const afterAccept = await folderNames();
-    await window.getByTestId("nav-reader").click();
+    await window.getByTestId("nav-library").click();
     await window.getByTestId("agent-new-codex").click();
     const codexReady = await sees("codex ready");
     await say("second opinion");

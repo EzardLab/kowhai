@@ -7,7 +7,6 @@ const fixture = (name: string) => join(test.info().project.testDir, "fixtures", 
 const shortcut = process.platform === "darwin" ? "Meta+Shift+KeyF" : "Control+Shift+KeyF";
 
 async function openPaper(window: Page) {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
   return shownPaper(window);
 }

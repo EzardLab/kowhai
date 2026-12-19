@@ -15,7 +15,6 @@ export interface RailGroups {
 
 export const railIcons = {
   library: "M5 4h4v16H5zM10 4h4v16h-4zM15.5 5.2l3.4-.9 3.1 15.3-3.4.9z",
-  reader: "M2 5.5c3.3-1.2 6.6-.9 10 1v13c-3.4-1.9-6.7-2.2-10-1zM22 5.5c-3.3-1.2-6.6-.9-10 1v13c3.4-1.9 6.7-2.2 10-1z",
   sync: "M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6-1.2A4.6 4.6 0 0 0 7 18.5z",
   view: "M4 4h16v16H4zM4 9h16",
 } as const;
@@ -34,7 +33,6 @@ export function railGroups(views: readonly AppView[]): RailGroups {
   return {
     main: [
       { id: "library", label: "書庫", icon: railIcons.library },
-      { id: "reader", label: "閱讀器", icon: railIcons.reader },
       ...inSection("library"),
     ],
     paused: inSection("work"),

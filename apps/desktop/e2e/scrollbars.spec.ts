@@ -14,7 +14,6 @@ test("the PDF and its sidebar frame get the app's slim scrollbar", async () => {
   try {
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures", "eight-page-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
     const viewer = reader.frameLocator('iframe[src*="viewer.html"]');

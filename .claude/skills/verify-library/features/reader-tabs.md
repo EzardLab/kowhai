@@ -1,0 +1,34 @@
+# Read several papers in tabs
+
+The top bar is a row of tabs, as in Zotero: the library first, then one tab for each open paper. Switching tabs keeps every paper where it was.
+
+## Sub-features
+
+- The first tab (`home-tab`) is the library and cannot be closed. The icon rail changes what it shows, and its name follows: 書庫, 筆記, 任務.
+- 開啟 PDF, 開始閱讀 and a quote jump open a paper in a new tab, or go to its tab when it is already open (`apps/desktop/src/renderer/hooks/use-reader-tabs.ts`, `reader/reader-tabs.ts`).
+- × or a middle click closes a tab, and its neighbour opens. Closing the last one goes back to the first tab.
+- The tabs come back after a restart, unloaded until you go to them (`localStorage` key `kowhai.reader.tabs`).
+- Why a paper did not open (`reader-notice`, `reader-error`) shows in a line under the top bar, on every screen.
+- The three papers used most recently stay loaded. Older tabs keep their place in the bar (`data-loaded="false"`) and load again, at the page they were left on, when you go to them.
+- Each tab has its own `PaperPane`: PDF frame, 標註 panel, errors and view mode. Reading mode and the 標註 panel being open are shared by every tab.
+
+## How to get to it (user POV)
+
+Open a paper from the library, click the 書庫 tab and open another one. Click the tabs to go between them.
+
+## Driving it with Playwright Electron
+
+`pnpm verify --feature reader-tabs`. The driver uses its own profile:
+
+1. Opens the eight-page paper, goes to page 5, opens `sample-paper.pdf` and goes back: page 5. Screenshot `reader-tabs-two`.
+2. Opens two copies of the sample paper: `sample-paper.pdf` is unloaded. Screenshot `reader-tabs-four`.
+3. Goes to both unloaded tabs: they load again, the eight-page paper on page 5.
+4. Clicks the first tab (screenshot `reader-tabs-library`), opens the eight-page paper from the library: its tab, not a fifth one. Then closes every tab: the library.
+
+End state that proves it: six passing checks and the three screenshots.
+
+## Gotchas
+
+- `reader-frame`, `reader-panel`, `reader-body` and `open-pdf-name` belong to the tab on screen. Loaded tabs behind it use `reader-frame-idle`, `reader-panel-idle` and `reader-body-idle`. Ids inside the 標註 panel, such as `annotation-event`, repeat in every loaded tab, so look for them inside `reader-pane`.
+- Tabs behind the open one are hidden with `visibility`, not `display`, so zotero/reader keeps its size and scroll position.
+- After a restart only the paper that was on screen loads ([last-place.md](last-place.md)).

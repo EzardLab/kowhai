@@ -32,7 +32,6 @@ test("starts again on the screen, paper, page, folder and window size it was clo
       BrowserWindow.getAllWindows()[0]?.setBounds({ x: 10, y: 60, width: 1000, height: 640 });
     });
     await expect.poll(async () => (await windowBounds(first.app))?.width).toBe(1000);
-    await first.window.getByTestId("nav-reader").click();
     await first.window.getByTestId("open-pdf").setInputFiles(paperFile());
     const reader = first.window.frameLocator('[data-testid="reader-frame"]');
     await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });
@@ -59,11 +58,11 @@ test("starts again on the screen, paper, page, folder and window size it was clo
 
     const third = await start();
     await expect(third.window.getByTestId("library-screen")).toBeVisible();
-    await expect(third.window.getByTestId("app-crumb")).toHaveText("書庫 / 未分類");
+    await expect(third.window.getByTestId("library-title")).toHaveText("未分類");
     await expect(third.window.getByTestId("folder-column")).toHaveCount(0);
     await expect(third.window.getByTestId("reader-frame")).toHaveCount(0);
     await third.window.screenshot({ path: test.info().outputPath("last-place-library.png") });
-    await third.window.getByTestId("nav-reader").click();
+    await third.window.getByTestId("reader-tab").getByRole("tab").click();
     await expect(third.window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
     await expect(third.window.getByTestId("reader-page")).toHaveAttribute("data-page", "3", { timeout: 30_000 });
     await expect(third.window.getByTestId("reader-error")).toHaveCount(0);
@@ -73,7 +72,7 @@ test("starts again on the screen, paper, page, folder and window size it was clo
     await expect(hurried.window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
     await hurried.window.getByTestId("nav-sync").click();
     await expect(hurried.window.getByTestId("sync-screen")).toBeVisible();
-    await hurried.window.getByTestId("nav-reader").click();
+    await hurried.window.getByTestId("reader-tab").getByRole("tab").click();
     await expect(hurried.window.getByTestId("reader-page")).toHaveAttribute("data-page", "3", { timeout: 30_000 });
     await expect(hurried.window.getByTestId("reader-error")).toHaveCount(0);
     await hurried.app.close();
@@ -84,7 +83,7 @@ test("starts again on the screen, paper, page, folder and window size it was clo
     }
     const fourth = await start();
     await expect(fourth.window.getByTestId("reader-notice")).toContainText("還沒同步到這台電腦");
-    await expect(fourth.window.getByTestId("reader-empty")).toBeVisible();
+    await expect(fourth.window.getByTestId("reader-waiting")).toBeVisible();
     await fourth.app.close();
   } finally {
     await Promise.all(apps.map((app) => app.close().catch(() => undefined)));

@@ -1,4 +1,3 @@
-import { readerJumps } from "../reader/reader-jump";
 import { readerOpens } from "../reader/reader-open";
 import { placeMemoryIn, startingPoint } from "./place";
 
@@ -11,12 +10,5 @@ export function returnToLastPlace(): void {
   }
   if (start.paperId !== null) {
     readerOpens.request({ paperId: start.paperId });
-  }
-}
-
-export function reopenLastPaper(): void {
-  const { paperId } = lastPlace.current();
-  if (paperId !== null && readerOpens.pending() === null && readerJumps.pending() === null) {
-    readerOpens.request({ paperId });
   }
 }

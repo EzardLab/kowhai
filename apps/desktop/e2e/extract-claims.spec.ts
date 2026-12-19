@@ -35,7 +35,6 @@ test("asks the AI for a paper's claims from the library, and they wait in 任務
   try {
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
     await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });

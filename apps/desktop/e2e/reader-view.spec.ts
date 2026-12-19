@@ -6,7 +6,6 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 async function openPdf(userDataDir: string, file: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures", file));
   await expect(window.getByTestId("open-pdf-name")).toHaveText(file);
   return { app, window };
