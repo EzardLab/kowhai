@@ -44,6 +44,9 @@ export const paperSchema = z.object({
   fromCandidate: idSchema.optional(),
 });
 
+export const readingStatuses = ["unread", "reading", "read"] as const;
+export const readingStatusSchema = z.enum(readingStatuses);
+
 export const paperCollectionFieldsSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(100),
