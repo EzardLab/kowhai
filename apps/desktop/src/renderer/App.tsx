@@ -126,6 +126,7 @@ export function App() {
       reader.select(next);
     }
   });
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pickPdf = () => {
     fileInput.current?.click();
@@ -263,6 +264,7 @@ export function App() {
             <span data-testid="platform">{window.kowhai.platform}</span> · v<span data-testid="app-version">{window.kowhai.version}</span>
           </span>
         </div>
+        <div ref={setToolSlot} className="reader-bar" hidden={!onReader} />
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
       <div className="app-body">
@@ -326,7 +328,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen reader={reader} hidden={!onReader} authorName="我" onReadingChange={onReadingChange} onTabShortcut={pressTabShortcut} />
+          <ReaderScreen reader={reader} hidden={!onReader} authorName="我" toolSlot={toolSlot} onReadingChange={onReadingChange} onTabShortcut={pressTabShortcut} />
         </main>
         {agentPanel === "unopened" ? null : (
           <AgentPanel

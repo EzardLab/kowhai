@@ -94,6 +94,7 @@ test("the library is the first tab: papers open from it, closing the last one go
     await window.getByTestId("home-tab").getByRole("tab").click();
     await expect(window.getByTestId("library-screen")).toBeVisible();
     await expect(window.getByTestId("reader-screen")).toBeHidden();
+    await expect(window.getByTestId("reader-panel-toggle")).toBeHidden();
     await window.screenshot({ path: test.info().outputPath("home-tab.png") });
     await window.getByTestId("library-search").fill("eight");
     await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();

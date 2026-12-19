@@ -53,6 +53,8 @@ test("reading mode hides the icon rail for the PDF, works from inside the PDF an
   const railWidth = (await window.getByTestId("app-nav").boundingBox())?.width ?? 0;
   expect(railWidth).toBeGreaterThan(40);
 
+  const frameTop = (await window.getByTestId("reader-frame").boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+  expect(frameTop).toBeLessThanOrEqual(45);
   const toggle = window.getByTestId("reader-panel-toggle");
   const toggleBefore = await toggle.boundingBox();
   const readingBefore = await window.getByTestId("reader-reading-mode").boundingBox();
@@ -101,6 +103,8 @@ test("a narrow window keeps the icon rail, hides the panel, keeps the reader too
   await expect(window.getByTestId("reader-panel")).toBeHidden();
   await expect.poll(() => toolbarOverflow(window)).toBe(0);
   await expect.poll(() => pdfWidth(window)).toBeGreaterThan(900);
+  await expect(window.getByTestId("reader-tab")).toBeInViewport({ ratio: 1 });
+  await expect(window.getByTestId("reader-panel-toggle")).toBeInViewport({ ratio: 1 });
   await window.screenshot({ path: test.info().outputPath("narrow-1000.png") });
 
   const beforePanel = await pdfWidth(window);

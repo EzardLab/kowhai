@@ -14,6 +14,7 @@ import {
 } from "@kowhai/reader-bridge";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useRef, useState, type SyntheticEvent } from "react";
+import { createPortal } from "react-dom";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
@@ -85,6 +86,7 @@ export interface PaperPaneProps {
   readonly authorName: string;
   readonly narrow: boolean;
   readonly frame: ReaderFrame;
+  readonly toolSlot: HTMLElement | null;
   readonly panelView: PanelView;
   readonly onPanelView: (view: PanelView) => void;
   readonly onTogglePanel: () => void;
@@ -92,7 +94,7 @@ export interface PaperPaneProps {
   readonly onTabShortcut: (shortcut: TabShortcut) => void;
 }
 
-export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, panelView, onPanelView, onTogglePanel, onToggleReading, onTabShortcut }: PaperPaneProps) {
+export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, toolSlot, panelView, onPanelView, onTogglePanel, onToggleReading, onTabShortcut }: PaperPaneProps) {
   const { paperId } = pdf.paper;
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>(() => pdf.paper.annotations.map(toStored));
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -244,7 +246,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
   const tools = (
     <>
       {page === null ? null : (
-        <span className="reader-bar-page" data-testid="reader-page" data-page={String(page + 1)}>
+        <span className="visually-hidden" data-testid="reader-page" data-page={String(page + 1)}>
           {pageLabel(page)}
         </span>
       )}
@@ -278,7 +280,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
 
   return (
     <div className="reader-pane" data-testid={active ? "reader-pane" : "reader-pane-idle"} data-active={String(active)} data-paper={paperId}>
-      <div className="reader-bar">{active ? tools : null}</div>
+      {active && toolSlot !== null ? createPortal(tools, toolSlot) : null}
       {error === null ? null : (
         <div className="reader-messages">
           <span className="reader-error" data-testid="reader-error" role="alert">
