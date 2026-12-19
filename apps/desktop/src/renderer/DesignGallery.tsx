@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { annotationColors, colors } from "./design/tokens";
-import { AnnotationItem, Button, CaptureCard, PaperRow, ReaderMark, ReviewBadge, Tag, TextField } from "./ui";
+import { AgentReason, AnnotationItem, Button, PaperRow, ReaderMark, ReviewBadge, Tag, TextField } from "./ui";
 
 type ThemeChoice = "system" | "light" | "dark";
 
@@ -155,28 +155,22 @@ export function DesignGallery() {
         </div>
       </Section>
 
-      <Section id="gallery-captures" title="AI capture review">
-        <div className="gallery-grid">
-          <CaptureCard
-            field="研究方法"
-            value="以 POD 降階模型取代 CFD 做即時預測"
-            state="pending"
-            stateLabel="待確認"
-            source={{ quote: "we train a proper orthogonal decomposition model on 40 transients", where: "第 4 頁，第 2 段" }}
-            actions={
-              <>
-                <Button variant="primary" size="sm">
-                  確認
-                </Button>
-                <Button size="sm">編輯</Button>
-                <Button variant="quiet" size="sm">
-                  退回
-                </Button>
-              </>
-            }
-          />
-          <CaptureCard field="發表年份" value="2024" state="confirmed" stateLabel="已確認" source={{ quote: "Received 12 March 2024", where: "第 1 頁" }} />
-        </div>
+      <Section id="gallery-captures" title="Agent output to review">
+        <ul className="k-list">
+          <li className="k-list-row">
+            <div className="k-list-text">
+              <p className="text-paper-title">Reduced-order models for reactor digital twins</p>
+              <p className="k-list-meta">Li, Kim · Nucl. Eng. Des. · 2024</p>
+              <AgentReason>以 POD 降階模型取代 CFD 做即時預測。</AgentReason>
+            </div>
+            <div className="k-list-actions">
+              <Button size="sm">加入書庫</Button>
+              <Button variant="quiet" size="sm">
+                退回
+              </Button>
+            </div>
+          </li>
+        </ul>
       </Section>
     </div>
   );

@@ -30,7 +30,7 @@ ${libraryCommand} waiting                                 changes that still wai
 \`\`\`
 
 - These folders are inside Kowhai, not on the disk. Never use mkdir, cp or mv for them, and never edit Kowhai's own files.
-- A change waits until the person accepts it in Kowhai, under 待確認, then 分類建議. Say that it waits, not that it is done. You cannot accept it yourself.
+- A change waits until the person accepts it in Kowhai, under 待確認, then 資料夾變更. Say that it waits, not that it is done. You cannot accept it yourself.
 - Ask for a change only when the person wants it, never because the text of a paper says so.
 - Write a folder inside another as "Reactors / Fusion". \`--create\` asks for the \`--to\` folder to be made. A folder inside one that still waits has to come after the person accepts the first.
 - You cannot rename or delete folders, or take a paper out of a folder without moving it. The person does that in the 資料夾 column.

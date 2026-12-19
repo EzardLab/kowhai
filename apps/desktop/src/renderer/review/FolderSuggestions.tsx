@@ -2,8 +2,10 @@ import { useState } from "react";
 import type { ClassifySuggestion } from "../../shared/classify";
 import type { FolderSuggestions as Suggestions } from "../hooks/use-classify";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, Tag, TextField } from "../ui";
+import { AgentReason, Button, RejectForm } from "../ui";
 import { groupSuggestions, paperCount, type SuggestionGroup } from "./classify-view";
+
+const rejectReasons = ["不屬於這個資料夾", "先不分類"];
 
 interface RowProps {
   readonly suggestion: ClassifySuggestion;
@@ -12,56 +14,47 @@ interface RowProps {
 }
 
 function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
-  const [reason, setReason] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const run = async (action: Promise<boolean>): Promise<void> => {
     setBusy(true);
     if (await action) {
-      setReason(null);
+      setRejecting(false);
     }
     setBusy(false);
   };
   return (
-    <li className="classify-row" data-testid="classify-suggestion" data-suggestion-id={suggestion.id}>
-      <div className="classify-row-text">
-        <span className="classify-paper" data-testid="classify-paper">
+    <li className="k-list-row" data-testid="classify-suggestion" data-suggestion-id={suggestion.id}>
+      <div className="k-list-text">
+        <p className={suggestion.paperTitle === undefined ? "text-heading" : "text-paper-title"} data-testid="classify-paper">
           {suggestion.paperTitle ?? "建立空資料夾"}
-        </span>
+        </p>
         {suggestion.fromFolderPath === undefined ? null : (
-          <span className="review-muted" data-testid="classify-from">{`從「${suggestion.fromFolderPath}」移到這裡`}</span>
+          <p className="k-list-meta" data-testid="classify-from">{`從「${suggestion.fromFolderPath}」移到這裡`}</p>
         )}
-        <span className="review-muted" data-testid="classify-reason">{`AI 的理由：${suggestion.reason}`}</span>
+        <AgentReason testId="classify-reason">{suggestion.reason}</AgentReason>
       </div>
-      {reason === null ? (
-        <div className="review-actions">
-          <Button variant="primary" size="sm" data-testid="classify-accept" disabled={busy} onClick={() => void run(onAccept())}>
-            同意
-          </Button>
-          <Button variant="quiet" size="sm" data-testid="classify-reject" disabled={busy} onClick={() => { setReason(""); }}>
-            退回
-          </Button>
-        </div>
-      ) : (
-        <div className="review-form classify-reject-form">
-          <TextField
-            label="退回原因（可不填）"
-            data-testid="classify-reject-reason"
-            value={reason}
-            placeholder="例如：這篇比較適合放在別的資料夾"
-            onChange={(event) => {
-              setReason(event.target.value);
-            }}
-          />
-          <div className="review-actions">
-            <Button variant="danger" size="sm" data-testid="classify-reject-save" disabled={busy} onClick={() => void run(onReject(reason))}>
-              退回
-            </Button>
-            <Button variant="quiet" size="sm" onClick={() => { setReason(null); }}>
-              取消
-            </Button>
-          </div>
-        </div>
-      )}
+      <div className="k-list-actions">
+        <Button size="sm" data-testid="classify-accept" disabled={busy} onClick={() => void run(onAccept())}>
+          同意
+        </Button>
+        <Button variant="quiet" size="sm" data-testid="classify-reject" disabled={busy} onClick={() => { setRejecting(true); }}>
+          退回
+        </Button>
+      </div>
+      {rejecting ? (
+        <RejectForm
+          testId="classify-reject"
+          reasons={rejectReasons}
+          placeholder="其他原因"
+          optional
+          busy={busy}
+          onReject={(reason) => void run(onReject(reason))}
+          onCancel={() => {
+            setRejecting(false);
+          }}
+        />
+      ) : null}
     </li>
   );
 }
@@ -71,18 +64,17 @@ function Group({ group, accept, reject }: { readonly group: SuggestionGroup; rea
   const ids = group.items.map((item) => item.id);
   const papers = paperCount(group.items);
   return (
-    <section className="classify-group" data-testid="classify-group" data-new={group.isNew} aria-label={group.label}>
+    <section data-testid="classify-group" data-new={group.isNew} aria-label={group.label}>
       <header className="classify-group-head">
-        <div className="classify-group-title">
-          <h2 className="classify-folder" data-testid="classify-folder">
-            {group.label}
-          </h2>
-          {group.isNew ? <Tag tone="agent">新資料夾，同意時會建立</Tag> : null}
-          {papers === 0 ? null : <span className="review-muted">{`${String(papers)} 篇`}</span>}
-        </div>
+        <h2 className="text-heading" data-testid="classify-folder">
+          {group.label}
+        </h2>
+        {group.isNew ? <span className="k-list-meta">新資料夾，同意時會建立</span> : null}
+        {papers === 0 ? null : <span className="k-list-meta">{`${String(papers)} 篇`}</span>}
         {group.items.length > 1 ? (
           <Button
             size="sm"
+            className="classify-accept-group"
             data-testid="classify-accept-group"
             disabled={busy}
             onClick={() => {
@@ -92,11 +84,11 @@ function Group({ group, accept, reject }: { readonly group: SuggestionGroup; rea
               });
             }}
           >
-            {`整組同意（${String(group.items.length)}）`}
+            {`全部同意（${String(group.items.length)}）`}
           </Button>
         ) : null}
       </header>
-      <ul className="classify-rows">
+      <ul className="k-list">
         {group.items.map((item) => (
           <SuggestionRow key={item.id} suggestion={item} onAccept={() => accept([item.id])} onReject={(why) => reject(item.id, why)} />
         ))}
@@ -106,27 +98,36 @@ function Group({ group, accept, reject }: { readonly group: SuggestionGroup; rea
 }
 
 export function FolderSuggestions({ suggestions, error, accept, reject }: Suggestions) {
-  if (suggestions !== null && suggestions.length === 0) {
-    return (
-      <EmptyState testId="classify-empty" title="沒有待確認的分類建議">
-        在 AI 對話裡請 Claude 建資料夾、複製或搬移論文後，它的建議會出現在這裡，依資料夾分組，等你同意或退回。
-      </EmptyState>
-    );
-  }
   const groups = groupSuggestions(suggestions ?? []);
   return (
-    <div className="classify-list" data-testid="classify-list">
-      <div className="review-progress-row">
-        <span data-testid="classify-count">{`${String(suggestions?.length ?? 0)} 個待確認，分到 ${String(groups.length)} 個資料夾`}</span>
-      </div>
+    <>
+      <header className="review-head">
+        <h1 className="text-title" data-testid="classify-title">
+          資料夾變更
+        </h1>
+        {groups.length === 0 ? null : (
+          <p className="k-list-meta">
+            <span data-testid="classify-count">{`${String(suggestions?.length ?? 0)} 個待確認`}</span>
+            。同意後才會真的建立資料夾或移動論文。
+          </p>
+        )}
+      </header>
       {error === null ? null : (
         <p className="review-error" role="alert" data-testid="classify-error">
           {error}
         </p>
       )}
-      {groups.map((group) => (
-        <Group key={group.key} group={group} accept={accept} reject={reject} />
-      ))}
-    </div>
+      {suggestions !== null && suggestions.length === 0 ? (
+        <EmptyState testId="classify-empty" title="沒有待確認的資料夾變更">
+          在 AI 對話裡請 AI 建資料夾、複製或搬移論文後，它的建議會出現在這裡，等你同意或退回。
+        </EmptyState>
+      ) : (
+        <div className="classify-list" data-testid="classify-list">
+          {groups.map((group) => (
+            <Group key={group.key} group={group} accept={accept} reject={reject} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }

@@ -58,7 +58,7 @@ function pending(library: Library, claimId: string): Claim<"pending"> | undefine
 export function confirmClaim(host: ReviewHost, input: ConfirmInput): ReviewOutcome {
   const claim = pending(host.library, input.claimId);
   if (claim === undefined) {
-    return { ok: false, message: "這筆主張已經處理過，或已不存在。" };
+    return { ok: false, message: "這個論點已經處理過，或已不存在。" };
   }
   const result = verifyClaim(host.library, claim, host.owner(), input.text === undefined ? undefined : { text: input.text });
   return result.ok ? { ok: true } : { ok: false, message: result.message };
@@ -67,7 +67,7 @@ export function confirmClaim(host: ReviewHost, input: ConfirmInput): ReviewOutco
 export function rejectReviewClaim(host: ReviewHost, input: RejectInput): ReviewOutcome {
   const claim = pending(host.library, input.claimId);
   if (claim === undefined) {
-    return { ok: false, message: "這筆主張已經處理過，或已不存在。" };
+    return { ok: false, message: "這個論點已經處理過，或已不存在。" };
   }
   const result = rejectClaim(host.library, claim, host.owner(), input.reason);
   return result.ok ? { ok: true } : { ok: false, message: result.message };
