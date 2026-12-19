@@ -180,7 +180,6 @@ test("the library opens a PDF that was synced from the other profile", async () 
   await syncNow(b.window);
   await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
   await b.window.getByTestId("nav-library").click();
-  await b.window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
   await b.window.getByTestId("paper-read").click();
   await expect(b.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect(b.window.getByTestId("reader-frame")).toBeVisible();

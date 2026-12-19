@@ -71,7 +71,12 @@ test("lists, selects and searches the sample library", async () => {
 
   await window.getByTestId("nav-sync").click();
   await window.getByTestId("nav-library").click();
-  await expect(window.getByTestId("library-rows").getByTestId("library-row")).toHaveCount(5);
+  await expect(window.getByTestId("library-search")).toHaveValue("nothing like this");
+  await expect(window.getByTestId("library-no-match")).toBeVisible();
+  await window.getByTestId("library-search").fill("");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last()).toHaveAttribute("aria-expanded", "true");
+  await expect(detail).toHaveCount(1);
 
   await app.close();
 });

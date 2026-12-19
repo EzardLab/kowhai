@@ -4,6 +4,7 @@ import { PaperNote } from "../notes/PaperNote";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { extractButton, extractionLine } from "./claims-extraction";
+import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
@@ -26,6 +27,8 @@ function saveSort(sort: PaperSort): void {
 }
 
 export interface LibraryScreenProps {
+  readonly view: LibraryView;
+  readonly onView: (view: LibraryView) => void;
   readonly papers: readonly LibraryPaper[];
   readonly collectionName?: string;
   readonly emptyText?: string;
@@ -169,9 +172,8 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader }: LibraryScreenProps) {
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader }: LibraryScreenProps) {
+  const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
@@ -210,7 +212,7 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
               value={query}
               data-testid="library-search"
               onChange={(event) => {
-                setQuery(event.target.value);
+                onView({ ...view, query: event.target.value });
               }}
             />
           )}
@@ -250,7 +252,7 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
               saveSort(next);
             }}
             onSelect={(paper) => {
-              setSelectedId(paper.id === selectedId ? null : paper.id);
+              onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
             }}
           />
         )}
