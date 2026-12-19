@@ -46,8 +46,8 @@ export function handledClaims(paper: ReviewPaper): readonly ReviewClaim[] {
   return byPage(paper.claims.filter((claim) => claim.state !== "pending"));
 }
 
-export function pickClaim(pending: readonly ReviewClaim[], claimId: string | null): ReviewClaim | undefined {
-  return pending.find((claim) => claim.id === claimId) ?? pending[0];
+export function pickClaim(pending: readonly ReviewClaim[], claimId: string | null, afterId: string | null = null): ReviewClaim | undefined {
+  return pending.find((claim) => claim.id === claimId) ?? pending.find((claim) => claim.id === afterId) ?? pending[0];
 }
 
 export function claimBeside(pending: readonly ReviewClaim[], claimId: string, step: 1 | -1): ReviewClaim | undefined {

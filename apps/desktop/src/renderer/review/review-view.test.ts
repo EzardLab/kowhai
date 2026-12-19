@@ -32,6 +32,13 @@ describe("review view helpers", () => {
     expect(pickClaim([], "a")).toBeUndefined();
   });
 
+  it("selects the claim that follows as soon as the handled one stops waiting", () => {
+    const waiting = pendingClaims(open);
+    expect(pickClaim(waiting, "d", "e")?.id).toBe("d");
+    expect(pickClaim(waiting, "c", "e")?.id).toBe("e");
+    expect(pickClaim(waiting, "c", "gone")?.id).toBe("d");
+  });
+
   it("moves between waiting claims and goes to the next one after handling", () => {
     const waiting = pendingClaims(open);
     expect([claimBeside(waiting, "d", 1)?.id, claimBeside(waiting, "d", -1)?.id]).toEqual(["e", undefined]);

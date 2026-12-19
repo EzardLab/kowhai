@@ -104,3 +104,35 @@ test("reviews claims with the keyboard, rejects with a ready reason and opens th
   await expect(window.getByTestId("reader-notice")).toContainText("Attention Is All You Need");
   await app.close();
 });
+
+test("takes keys for the next claim while the last one is still being saved", async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-review-slow-"));
+  copyFileSync(join(test.info().project.testDir, "fixtures/review-library.kowhai"), join(userDataDir, "library.kowhai"));
+  const { app, window } = await launch(userDataDir);
+  await app.evaluate(({ ipcMain }) => {
+    const handlers: unknown = Reflect.get(ipcMain, "_invokeHandlers");
+    const confirm: unknown = handlers instanceof Map ? handlers.get("review:confirm") : undefined;
+    if (typeof confirm !== "function") {
+      throw new Error("Electron keeps its handlers somewhere else now");
+    }
+    ipcMain.removeHandler("review:confirm");
+    ipcMain.handle("review:confirm", async (...args: readonly unknown[]): Promise<unknown> => {
+      const saved: unknown = await Reflect.apply(confirm, undefined, args);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return saved;
+    });
+  });
+  const transformer = await claimCard(window, "Transformer 只用注意力機制");
+  const heads = await claimCard(window, "多頭注意力");
+
+  await transformer(window).focus();
+  await window.keyboard.press("Enter");
+  await expect(heads(window)).toHaveAttribute("data-selected", "true");
+  await window.keyboard.press("r");
+  const reason = heads(window).getByTestId("review-reject-reason");
+  await expect(reason).toBeFocused({ timeout: 1_000 });
+  await reason.fill("還在寫");
+  await window.waitForTimeout(2_500);
+  await expect(reason).toHaveValue("還在寫");
+  await app.close();
+});
