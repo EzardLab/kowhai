@@ -79,8 +79,10 @@ describe("runClaimsJob", () => {
   it("finishes the job as cancelled when the run is cancelled", async () => {
     const { library, member, paperId } = setup();
     const extract = (): Promise<ExtractClaimsResult> => Promise.resolve({ ok: false, error: { kind: "cancelled" } });
-    const result = await runClaimsJob(library, { paperId, requestedBy: member.id, title: "t", pages: ["x"], timeoutMs: 1, extract });
+    const started: string[] = [];
+    const result = await runClaimsJob(library, { paperId, requestedBy: member.id, title: "t", pages: ["x"], timeoutMs: 1, extract, onJobStarted: (jobId) => { started.push(jobId); } });
     expect(result).toMatchObject({ ok: false, job: { outcome: "cancelled" } });
+    expect(started).toEqual(listJobs(library).map((job) => job.id));
   });
 
   it("starts no job for an unknown paper or member", async () => {
