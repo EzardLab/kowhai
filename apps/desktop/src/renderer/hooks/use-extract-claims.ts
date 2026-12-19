@@ -20,16 +20,25 @@ export function useExtractClaims(): ExtractClaimsState {
 
   useEffect(() => {
     let active = true;
-    window.kowhai.claims
-      .running()
-      .then((paperId) => {
-        if (active) {
-          setRunning(paperId);
-        }
-      })
-      .catch(() => undefined);
+    const load = (): void => {
+      window.kowhai.claims
+        .running()
+        .then((paperId) => {
+          if (active) {
+            setRunning(paperId);
+          }
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const stop = window.kowhai.library.onChanged((change) => {
+      if (change.parts.includes("jobs")) {
+        load();
+      }
+    });
     return () => {
       active = false;
+      stop();
     };
   }, []);
 

@@ -202,7 +202,7 @@ export class FindPapersService {
     return this.jobId;
   }
 
-  async start(topic: string): Promise<FindPapersReport> {
+  async start(topic: string, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
     if (this.controller !== undefined) {
       return { ok: false, reason: "busy", message: "已經在找論文了，請等它完成或先停止。" };
     }
@@ -219,6 +219,7 @@ export class FindPapersService {
         signal: controller.signal,
         onJobStarted: (jobId) => {
           this.jobId = jobId;
+          onJobStarted?.(jobId);
         },
         env: this.deps.env,
         ...(override === undefined || override === "" ? {} : { claudePath: override }),

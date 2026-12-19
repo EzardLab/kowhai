@@ -28,7 +28,8 @@ import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
-import { serveTasks } from "./tasks-calls";
+import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
+import { tasksCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -175,14 +176,30 @@ function serveSync(host: LibraryHost): void {
   });
 }
 
+interface AgentJobs {
+  readonly findPapers: FindPapersService;
+  readonly claims: ClaimsService;
+}
+
 interface OpenLibrary {
   readonly host: LibraryHost;
+  readonly jobs: AgentJobs;
   readonly account: GoogleAccount;
   readonly lock: LibraryLock;
   readonly agents: AgentSocketServer | undefined;
 }
 
-async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | undefined> {
+function agentJobs(host: LibraryHost): AgentJobs {
+  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
+  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
+  app.on("will-quit", () => {
+    findPapers.cancel();
+    claims.cancel();
+  });
+  return { findPapers, claims };
+}
+
+async function startAgentSocket(host: LibraryHost, { findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -192,6 +209,9 @@ async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | 
         libraryAgentCall(host, agentClassifyCalls[0]),
         libraryAgentCall(host, agentClassifyCalls[1]),
         libraryAgentCall(host, folderChangesCall),
+        libraryAgentCall(host, findPapersJobCall(findPapers)),
+        libraryAgentCall(host, extractClaimsJobCall(claims)),
+        libraryAgentCall(host, tasksCall([findPapers, claims])),
       ]),
     });
   } catch (error) {
@@ -200,7 +220,7 @@ async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | 
   }
 }
 
-function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
+function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void {
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
   ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
@@ -218,13 +238,9 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   serveLibraryCall(ipcMain, host, collectionCall);
   serveReview(ipcMain, host);
   serveClassify(ipcMain, host);
-  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
-  serveFindPapers(ipcMain, host, findPapers);
-  app.on("will-quit", () => findPapers.cancel());
-  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
-  serveClaims(ipcMain, host, claims);
-  app.on("will-quit", () => claims.cancel());
-  serveTasks(ipcMain, host, [findPapers, claims]);
+  serveFindPapers(ipcMain, host, jobs.findPapers);
+  serveClaims(ipcMain, host, jobs.claims);
+  serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims]));
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
@@ -328,8 +344,9 @@ app
       app.dock?.setIcon(loadAppIcon());
     }
     const { host, account, lock } = await openLibrary();
-    const agents = await startAgentSocket(host);
-    serveLibrary({ host, account, lock, agents });
+    const jobs = agentJobs(host);
+    const agents = await startAgentSocket(host, jobs);
+    serveLibrary({ host, jobs, account, lock, agents });
     serveVersions(host);
     serveTerminals();
     createWindow();

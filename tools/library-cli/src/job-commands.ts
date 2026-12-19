@@ -1,0 +1,111 @@
+import { readJobStartReply, readLibrary, readTasks, type CliTask } from "./boundaries/app-messages.ts";
+import { findPaperId, type CallApp } from "./change-folders.ts";
+import type { CommandResult } from "./library-commands.ts";
+import { oneLine } from "./read-library.ts";
+
+export type JobCommand =
+  | { readonly kind: "find-papers"; readonly topic: string }
+  | { readonly kind: "extract-claims"; readonly paper: string }
+  | { readonly kind: "tasks" };
+
+export type JobArgs = { readonly ok: true; readonly command: JobCommand } | { readonly ok: false; readonly message: string };
+
+const names: readonly string[] = ["find-papers", "extract-claims", "tasks"];
+const maxTopic = 500;
+const shownTasks = 15;
+
+const stateNames: ReadonlyMap<string, string> = new Map([
+  ["succeeded", "finished"],
+  ["cancelled", "stopped"],
+  ["unfinished", "never finished (Kowhai closed, or another computer runs it)"],
+]);
+
+export function isJobCommand(word: string | undefined): boolean {
+  return word !== undefined && names.includes(word);
+}
+
+export function jobUsage(program: string): string {
+  return [
+    "Start a job that Kowhai runs for a few minutes. It shows under 任務, and what it finds waits for the person:",
+    `       ${program} find-papers "<topic>"      search the web for papers on a topic`,
+    `       ${program} extract-claims <paper>     list the main claims of a paper that has a PDF`,
+    `       ${program} tasks                      the latest jobs and how they ended`,
+  ].join("\n");
+}
+
+export function parseJobArgs(args: readonly string[]): JobArgs {
+  const [kind = "", ...rest] = args;
+  const option = rest.find((word) => word.startsWith("--"));
+  if (option !== undefined) {
+    return { ok: false, message: `${kind} has no option ${option}.` };
+  }
+  if (kind === "tasks") {
+    return rest.length === 0 ? { ok: true, command: { kind } } : { ok: false, message: "tasks takes nothing after it." };
+  }
+  if (kind === "extract-claims") {
+    const [paper = "", ...others] = rest;
+    return paper === "" || others.length > 0 ? { ok: false, message: "extract-claims needs one paper." } : { ok: true, command: { kind, paper } };
+  }
+  const topic = rest.join(" ").replace(/\s+/gu, " ").trim();
+  return kind === "find-papers" && topic !== "" && topic.length <= maxTopic
+    ? { ok: true, command: { kind, topic } }
+    : { ok: false, message: `find-papers needs a topic of 1 to ${String(maxTopic)} characters.` };
+}
+
+function taskLine(task: CliTask): string {
+  const state = stateNames.get(task.state) ?? task.state;
+  const result = task.state === "succeeded" ? `${String(task.proposed)} proposed, ${String(task.waiting)} waiting for the person` : (task.problem ?? "");
+  return [state, task.kind, task.subject, task.startedAt, result]
+    .filter((part) => part !== "")
+    .map(oneLine)
+    .join(" · ");
+}
+
+async function listTasks(call: CallApp): Promise<CommandResult> {
+  const answer = await call("tasks:list");
+  if (!answer.ok) {
+    return { ok: false, text: answer.message };
+  }
+  const tasks = readTasks(answer.value);
+  if (tasks === undefined) {
+    return { ok: false, text: "Kowhai sent a task list this command does not understand." };
+  }
+  if (tasks.length === 0) {
+    return { ok: true, text: "No jobs yet." };
+  }
+  const left = tasks.length - shownTasks;
+  return { ok: true, text: [...tasks.slice(0, shownTasks).map(taskLine), ...(left > 0 ? [`${String(left)} older jobs are under 任務.`] : [])].join("\n") };
+}
+
+async function startJob(channel: string, input: string, call: CallApp): Promise<CommandResult> {
+  const answer = await call(channel, input);
+  if (!answer.ok) {
+    return { ok: false, text: answer.message };
+  }
+  const reply = readJobStartReply(answer.value);
+  if (reply === undefined) {
+    return { ok: false, text: "Kowhai sent an answer this command does not understand." };
+  }
+  return reply.ok
+    ? { ok: true, text: "Started, not finished. It takes a few minutes and shows in Kowhai under 任務.\nWhat it finds waits for the person to accept." }
+    : { ok: false, text: `Not started. ${oneLine(reply.message)}` };
+}
+
+export async function runJobCommand(command: JobCommand, call: CallApp): Promise<CommandResult> {
+  if (command.kind === "tasks") {
+    return listTasks(call);
+  }
+  if (command.kind === "find-papers") {
+    return startJob("jobs:find-papers", command.topic, call);
+  }
+  const listed = await call("library:list-papers");
+  if (!listed.ok) {
+    return { ok: false, text: listed.message };
+  }
+  const library = readLibrary(listed.value);
+  if (library === undefined) {
+    return { ok: false, text: "Kowhai sent a paper list this command does not understand." };
+  }
+  const paper = findPaperId(library, command.paper);
+  return paper.ok ? startJob("jobs:extract-claims", paper.value, call) : { ok: false, text: paper.message };
+}

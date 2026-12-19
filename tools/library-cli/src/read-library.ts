@@ -65,7 +65,7 @@ function plain(text: string): string {
   return text.replace(/\r\n?/gu, "\n").replace(/[\p{Cc}\p{Bidi_Control}]/gu, (found) => (found === "\n" || found === "\t" ? found : ""));
 }
 
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return plain(text).replace(/\s+/gu, " ").trim();
 }
 
