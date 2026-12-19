@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { classes } from "../ui/classes";
+import { DragHandle } from "../ui/DragHandle";
 import {
   formatColumnWidths,
   minColumnWidth,
@@ -14,7 +15,6 @@ import {
 import type { PaperSort } from "./papers";
 
 const widthsStorageKey = "kowhai.library.columns";
-const keyboardStep = 10;
 
 const columns: readonly { readonly key: ColumnKey; readonly label: string; readonly border?: ResizableColumn }[] = [
   { key: "title", label: "標題" },
@@ -61,13 +61,6 @@ function measureColumns(handle: HTMLElement): MeasuredWidths {
   return { title: width("title"), pdf: width("pdf"), author: width("author"), year: width("year"), venue: width("venue") };
 }
 
-interface Drag {
-  readonly fromX: number;
-  readonly widths: ColumnWidths;
-  readonly measured: MeasuredWidths;
-  readonly latest: ColumnWidths | null;
-}
-
 function ColumnHandle({
   column,
   label,
@@ -79,53 +72,26 @@ function ColumnHandle({
   readonly widths: ColumnWidths;
   readonly onResize: (widths: ColumnWidths) => void;
 }) {
-  const dragRef = useRef<Drag | null>(null);
   return (
-    <span
+    <DragHandle
       className="library-column-handle"
-      role="separator"
-      tabIndex={0}
-      aria-orientation="vertical"
-      aria-label={`調整${label}欄左邊的欄界`}
-      aria-valuemin={minColumnWidth}
-      aria-valuenow={widths[column]}
-      title="拖動調整欄寬，按兩下恢復預設寬度"
-      data-testid={`library-resize-${column}`}
-      onPointerDown={(event) => {
-        if (event.button !== 0) {
-          return;
-        }
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragRef.current = { fromX: event.clientX, widths, measured: measureColumns(event.currentTarget), latest: null };
+      label={`調整${label}欄左邊的欄界`}
+      hint="拖動調整欄寬，按兩下恢復預設寬度"
+      testId={`library-resize-${column}`}
+      smallest={minColumnWidth}
+      value={widths[column]}
+      grab={(handle) => {
+        const measured = measureColumns(handle);
+        return (by) => {
+          const next = moveBorder(widths, measured, column, by);
+          onResize(next);
+          return next;
+        };
       }}
-      onPointerMove={(event) => {
-        const drag = dragRef.current;
-        if (drag === null || (drag.latest === null && event.clientX === drag.fromX)) {
-          return;
-        }
-        const latest = moveBorder(drag.widths, drag.measured, column, event.clientX - drag.fromX);
-        dragRef.current = { ...drag, latest };
-        onResize(latest);
-      }}
-      onLostPointerCapture={() => {
-        const latest = dragRef.current?.latest ?? null;
-        dragRef.current = null;
-        if (latest !== null) {
-          saveWidths(latest);
-        }
-      }}
-      onDoubleClick={() => {
+      onRelease={saveWidths}
+      onReset={() => {
         onResize({});
         saveWidths({});
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-          return;
-        }
-        event.preventDefault();
-        const next = moveBorder(widths, measureColumns(event.currentTarget), column, event.key === "ArrowLeft" ? -keyboardStep : keyboardStep);
-        onResize(next);
-        saveWidths(next);
       }}
     />
   );

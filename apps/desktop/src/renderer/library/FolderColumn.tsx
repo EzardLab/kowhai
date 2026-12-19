@@ -1,5 +1,6 @@
 import type { LibraryCollectionRecord } from "../../shared/bridge";
 import { NavItem } from "../shell/NavItem";
+import { PanelHandle } from "../shell/PanelHandle";
 import { IconButton } from "../ui";
 import { CollectionNav, type ChangeCollection } from "./CollectionNav";
 import type { LibraryFolder } from "./library-folder";
@@ -57,6 +58,7 @@ export function FolderColumn({ variant, collections, paperCount, unfiledCount, f
           {...(onChange === undefined ? {} : { onChange })}
         />
       </div>
+      {variant === "column" ? <PanelHandle panel="folders" /> : null}
     </section>
   );
 }

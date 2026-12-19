@@ -25,6 +25,7 @@ import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
 import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { libraryColumnsFeature } from "./features/library-columns.mjs";
+import { sidePanelsFeature } from "./features/side-panels.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
@@ -680,6 +681,7 @@ const features = {
   "zotero-pdfs": zoteroPdfsFeature,
   "two-column-nav": twoColumnNavFeature,
   "library-columns": libraryColumnsFeature,
+  "side-panels": sidePanelsFeature,
   "sync-progress": syncProgressFeature,
   "agent-socket": agentSocketFeature,
   "folder-suggestions": folderSuggestionsFeature,

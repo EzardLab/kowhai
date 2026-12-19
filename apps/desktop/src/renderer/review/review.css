@@ -6,8 +6,12 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-width: 0;
+  min-width: 240px;
   min-height: 0;
+}
+
+.review-screen .review-panel {
+  width: var(--panel-review-quote, var(--panel-width));
 }
 
 .review-papers {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLibraryDoc } from "../hooks/use-library-doc";
 import { readerJumps } from "../reader/reader-jump";
 import { EmptyState } from "../shell/EmptyState";
+import { PanelHandle } from "../shell/PanelHandle";
 import { Button } from "../ui";
 import { classes } from "../ui/classes";
 import { NoPaperChosen, NotePane } from "./NotePane";
@@ -62,6 +63,7 @@ export function NotesScreen({ onOpenLibrary, onOpenReader }: NotesScreenProps) {
             </button>
           ))}
         </div>
+        <PanelHandle panel="notes-papers" />
       </nav>
       {papers.length === 0 ? (
         <div className="notes-empty">
