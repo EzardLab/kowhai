@@ -498,6 +498,14 @@ body {
   overflow: auto;
 }
 
+.reader-claims {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 50%;
+  border-top: 1px solid var(--line);
+}
+
 .panel-empty {
   margin: 0;
   color: var(--ink-muted);

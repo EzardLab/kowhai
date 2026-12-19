@@ -241,6 +241,19 @@ describe("connectAnnotatedReader", () => {
     expect(modes).toEqual([{ spread: 1, scroll: 0 }]);
   });
 
+  it("shows a claim's mark without ever saving it as an annotation", async () => {
+    const { annotated, reader, rows, errors } = connect();
+    const claim = { id: "c1", page: 1, quote: { exact: "agents read papers", prefix: "", suffix: "" }, color: "#4f7a40", comment: "A claim", authorName: "AI", createdAt: "2026-12-19T00:00:00.000Z" };
+    expect(annotated.showClaim("c1")).toBe(false);
+    expect(await annotated.showClaims([claim])).toEqual(new Set());
+    expect(annotated.showClaim("c1")).toBe(true);
+    const [readerId] = reader.shown;
+    reader.opened.request?.onAnnotationsSaved([drawn(readerId ?? "")]);
+    await annotated.session.settled();
+    expect([...rows.keys()]).toEqual(["core-1"]);
+    expect(errors).toEqual([]);
+  });
+
   it("does nothing for an id it does not know", () => {
     const { annotated, reader } = connect();
     expect(annotated.show("core-404")).toBe(false);
