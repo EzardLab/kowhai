@@ -4,7 +4,7 @@ The reader can hand the whole window to the PDF. "閱讀模式" hides the app's 
 
 ## Sub-features
 
-- `reader-reading-mode` in the reader bar, and the shortcut Ctrl+Shift+F (⌘⇧F on macOS), which also works while the PDF has focus (`watchReaderKeys` in `packages/reader-bridge/src/boundaries/reader-view.ts`, `readerShortcut` in `shortcuts.ts`). `aria-pressed` says whether reading mode is on. It is kept in `kowhai.reader.layout` as `readingMode`.
+- `reader-reading-mode` in the reader bar (right end of the top bar), and the shortcut Ctrl+Shift+F (⌘⇧F on macOS), which also works while the PDF has focus (`watchReaderKeys` in `packages/reader-bridge/src/boundaries/reader-view.ts`, `readerShortcut` in `shortcuts.ts`). `aria-pressed` says whether reading mode is on. It is kept in `kowhai.reader.layout` as `readingMode`.
 - While reading, the icon rail (`app-nav`) is hidden and zotero/reader's sidebar is closed; turning it off reopens the sidebar if it was open.
 - `reader-body` carries `data-narrow="true"` under 1200 px (`narrowReaderQuery` in `apps/desktop/src/renderer/reader/reader-frame.ts`). There `reader-panel` starts hidden and the icon rail stays; `reader-panel-toggle` shows the panel over the PDF (`data-floats="true"`) without shrinking the page. The panel choice is not saved and resets when the window crosses 1200 px. `reader-reading-mode` works as in wide windows and is saved.
 

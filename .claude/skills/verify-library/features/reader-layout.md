@@ -4,7 +4,7 @@ The reader can give most of the window to the PDF: the "標註" panel and zotero
 
 ## Sub-features
 
-- `reader-panel-toggle` in the reader bar: "收起標註欄" hides `reader-panel`; "顯示標註欄 · N" (N annotations) shows it again. `aria-pressed` says whether the panel is shown.
+- `reader-panel-toggle` in the reader bar (right end of the top bar): "收起標註欄" hides `reader-panel`; "顯示標註欄 · N" (N annotations) shows it again. `aria-pressed` says whether the panel is shown.
 - zotero/reader's sidebar (Toggle Sidebar, its thumbnails and outline views, its width) reports its changes through `sidebarCallbacks` in `packages/reader-bridge/src/layout.ts`; the next paper opens with the same sidebar.
 - Both are kept in `localStorage` under `kowhai.reader.layout` (`apps/desktop/src/renderer/reader/layout-memory.ts`), on this computer only. A fresh profile starts with the sidebar closed on thumbnails and the panel shown. The sidebar has no annotations view: `readerCss` in `packages/reader-bridge/src/reader-css.ts` hides `#viewAnnotations`, because the 標註 panel already lists every annotation. A saved layout that pointed at annotations opens closed on thumbnails.
 - The panel beside the PDF uses the `reader-panel-width` token (288 px), so the reader's toolbar fits a 1200 px window without a sideways scroll bar.

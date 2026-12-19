@@ -11,11 +11,12 @@ export interface ReaderScreenProps {
   readonly reader: ReaderTabsControl;
   readonly hidden: boolean;
   readonly authorName: string;
+  readonly toolSlot: HTMLElement | null;
   readonly onReadingChange: (reading: boolean) => void;
   readonly onTabShortcut: (shortcut: TabShortcut) => void;
 }
 
-export function ReaderScreen({ reader, hidden, authorName, onReadingChange, onTabShortcut }: ReaderScreenProps) {
+export function ReaderScreen({ reader, hidden, authorName, toolSlot, onReadingChange, onTabShortcut }: ReaderScreenProps) {
   const { tabs, active, opening } = reader;
   const [panelOpen, setPanelOpen] = useState(() => readerLayout.current().panelOpen);
   const [panelView, setPanelView] = useState<PanelView>("marks");
@@ -54,6 +55,7 @@ export function ReaderScreen({ reader, hidden, authorName, onReadingChange, onTa
             authorName={authorName}
             narrow={narrow}
             frame={frame}
+            toolSlot={toolSlot}
             panelView={panelView}
             onPanelView={setPanelView}
             onTogglePanel={togglePanel}
