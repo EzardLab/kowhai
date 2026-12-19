@@ -24,6 +24,7 @@ import { PanelHandle } from "../shell/PanelHandle";
 import { AnnotationItem, Button, IconButton, Tag, type IconName } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
+import { ReaderClaims } from "./ReaderClaims";
 import { ReaderShelf } from "./ReaderShelf";
 import { annotationSwatches, inReadingOrder, sha256Hex, storeFor, toStored } from "./reader-store";
 import { layoutMemoryIn } from "./layout-memory";
@@ -550,6 +551,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
               )}
               <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRelocate={relocate} onRemove={remove} />
             </div>
+            <ReaderClaims paperId={pdf.paper.paperId} reader={reader} ready={ready} onError={report} />
           </aside>
         </div>
       )}
