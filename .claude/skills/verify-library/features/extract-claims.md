@@ -22,5 +22,5 @@ End state that proves it: five passing checks, the report "AI 提出 7 則論點
 
 ## Gotchas
 
-- The synthetic quotes are not on the eight-page PDF, so the report also says they did not match, and the cards show 引文不符.
+- The synthetic quotes are not on the eight-page PDF, so the report also says they did not match, and each row says why.
 - The shim is a `.cmd` file on Windows, like the agent self-test.

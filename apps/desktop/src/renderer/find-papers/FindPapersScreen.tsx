@@ -1,110 +1,86 @@
 import { useState, type SubmitEvent } from "react";
 import type { FindPapersReport, PaperCandidateView } from "../../shared/find-papers";
-import { Button, CaptureCard, Tag, TextField } from "../ui";
-import { citationLine, groupCandidates, identifierLine, outcomeLabel, reportHeadline, skippedRows, stateLabel } from "./find-papers-view";
 import { useFindPapers } from "../hooks/use-find-papers";
+import { AgentReason, Button, RejectForm, ReviewBadge } from "../ui";
+import { citationLine, groupCandidates, identifierLine, outcomeLabel, reportHeadline, skippedRows, stateLabel } from "./find-papers-view";
 
-interface CandidateCardProps {
+const rejectReasons = ["跟主題無關", "已經讀過", "品質不夠"];
+
+interface CandidateRowProps {
   readonly candidate: PaperCandidateView;
   readonly onConfirm: () => Promise<boolean>;
   readonly onReject: (reason: string) => Promise<boolean>;
 }
 
-function CandidateActions({ candidate, onConfirm, onReject }: CandidateCardProps) {
-  const [reason, setReason] = useState<string | null>(null);
+function CandidateRow({ candidate, onConfirm, onReject }: CandidateRowProps) {
+  const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const citation = citationLine(candidate);
+  const identifiers = identifierLine(candidate);
   const run = async (action: Promise<boolean>): Promise<void> => {
     setBusy(true);
     if (await action) {
-      setReason(null);
+      setRejecting(false);
     }
     setBusy(false);
   };
-  if (candidate.state === "rejected") {
-    return <p className="find-muted" data-testid="find-reject-reason-shown">{`退回原因：${candidate.rejectReason ?? ""}`}</p>;
-  }
-  if (candidate.state === "verified") {
-    return null;
-  }
-  if (reason !== null) {
-    return (
-      <div className="find-form">
-        <TextField
-          label="退回原因"
-          data-testid="find-reject-reason"
-          value={reason}
-          placeholder="例如：跟主題無關"
-          onChange={(event) => {
-            setReason(event.target.value);
+  return (
+    <li className="k-list-row" data-testid="find-candidate" data-candidate-id={candidate.id} data-state={candidate.state}>
+      <div className="k-list-text">
+        <p className="text-paper-title" data-testid="find-candidate-title">
+          {candidate.title}
+        </p>
+        {citation === "" ? null : <p className="k-list-meta">{citation}</p>}
+        {identifiers === "" ? null : <p className="k-list-meta text-mono">{identifiers}</p>}
+        <AgentReason testId="find-candidate-reason">{candidate.reason}</AgentReason>
+        {candidate.state === "rejected" ? (
+          <p className="k-list-meta" data-testid="find-reject-reason-shown">{`退回原因：${candidate.rejectReason ?? ""}`}</p>
+        ) : null}
+      </div>
+      <div className="k-list-actions">
+        {candidate.state === "pending" ? (
+          <>
+            <Button size="sm" data-testid="find-confirm" disabled={busy} onClick={() => void run(onConfirm())}>
+              加入書庫
+            </Button>
+            <Button variant="quiet" size="sm" data-testid="find-reject" disabled={busy} onClick={() => { setRejecting(true); }}>
+              退回
+            </Button>
+          </>
+        ) : (
+          <ReviewBadge state={candidate.state === "verified" ? "confirmed" : "rejected"}>{stateLabel(candidate)}</ReviewBadge>
+        )}
+      </div>
+      {rejecting && candidate.state === "pending" ? (
+        <RejectForm
+          testId="find-reject"
+          reasons={rejectReasons}
+          placeholder="其他原因"
+          busy={busy}
+          onReject={(reason) => void run(onReject(reason))}
+          onCancel={() => {
+            setRejecting(false);
           }}
         />
-        <div className="find-actions">
-          <Button variant="danger" size="sm" data-testid="find-reject-save" disabled={busy || reason.trim() === ""} onClick={() => void run(onReject(reason))}>
-            退回
-          </Button>
-          <Button variant="quiet" size="sm" onClick={() => { setReason(null); }}>
-            取消
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="find-actions">
-      <Button variant="primary" size="sm" data-testid="find-confirm" disabled={busy} onClick={() => void run(onConfirm())}>
-        加入書庫
-      </Button>
-      <Button variant="quiet" size="sm" data-testid="find-reject" onClick={() => { setReason(""); }}>
-        退回
-      </Button>
-    </div>
+      ) : null}
+    </li>
   );
 }
 
-function CandidateCard(props: CandidateCardProps) {
-  const { candidate } = props;
-  const citation = citationLine(candidate);
-  const identifiers = identifierLine(candidate);
-  return (
-    <div className="find-card" data-testid="find-candidate" data-candidate-id={candidate.id} data-state={candidate.state}>
-      <CaptureCard
-        field={identifiers === "" ? "論文" : identifiers}
-        value={
-          <>
-            <span className="find-title" data-testid="find-candidate-title">{candidate.title}</span>
-            {citation === "" ? null : <span className="find-muted find-citation">{citation}</span>}
-            <span className="find-why" data-testid="find-candidate-reason">
-              <Tag tone="agent">AI</Tag>
-              <span>{candidate.reason}</span>
-            </span>
-          </>
-        }
-        state={candidate.state === "verified" ? "confirmed" : candidate.state}
-        stateLabel={stateLabel(candidate)}
-        actions={<CandidateActions {...props} />}
-      />
-    </div>
-  );
-}
-
-function Report({ report }: { readonly report: FindPapersReport }) {
+function Skipped({ report }: { readonly report: FindPapersReport }) {
   const skipped = skippedRows(report);
-  return (
-    <div className="find-report" data-testid="find-report" data-ok={report.ok}>
-      <p className={report.ok ? "find-report-line" : "find-error"} data-testid="find-report-line">
-        {reportHeadline(report)}
-      </p>
-      {skipped.length === 0 ? null : (
-        <ul className="find-skipped" data-testid="find-skipped">
-          {skipped.map((row, index) => (
-            <li key={`${String(index)}-${row.title}`} data-outcome={row.outcome}>
-              <span>{row.title}</span>
-              <span className="find-muted">{` · ${outcomeLabel(row.outcome)}`}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+  return skipped.length === 0 ? null : (
+    <details className="k-more" data-testid="find-skipped">
+      <summary>{`這次有 ${String(skipped.length)} 篇沒有列入`}</summary>
+      <ul>
+        {skipped.map((row, index) => (
+          <li key={`${String(index)}-${row.title}`} className="find-skipped-row" data-outcome={row.outcome}>
+            <span>{row.title}</span>
+            <span className="k-list-meta">{outcomeLabel(row.outcome)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -120,8 +96,8 @@ export function FindPapersScreen() {
     }
   };
 
-  const card = (candidate: PaperCandidateView) => (
-    <CandidateCard
+  const row = (candidate: PaperCandidateView) => (
+    <CandidateRow
       key={candidate.id}
       candidate={candidate}
       onConfirm={() => confirm(candidate.id)}
@@ -132,53 +108,60 @@ export function FindPapersScreen() {
   return (
     <section className="screen find-screen" aria-label="找論文" data-testid="find-screen">
       <div className="find-main">
-        <div className="screen-head">
-          <p className="text-label">AI 找論文</p>
+        <header className="find-head">
           <h1 className="text-title">找論文</h1>
-          <p className="find-muted">寫下研究主題，AI 會上網找相關論文。論文資料由 DOI 或 arXiv 查詢，每一篇都要你確認後才會加入書庫。</p>
-          <form className="find-topic" onSubmit={onSubmit}>
-            <TextField
-              label="主題"
-              data-testid="find-topic"
-              value={topic}
-              maxLength={500}
-              placeholder="例如：熱流迴路的數位孿生"
-              disabled={running}
-              onChange={(event) => {
-                setTopic(event.target.value);
-              }}
-            />
-            <div className="find-actions">
-              <Button variant="primary" type="submit" data-testid="find-start" disabled={running || topic.trim() === ""}>
-                {running ? "找論文中…" : "開始找"}
-              </Button>
-              {running ? (
-                <Button variant="quiet" data-testid="find-cancel" onClick={() => void cancel()}>
-                  停止
-                </Button>
-              ) : null}
-            </div>
-          </form>
+          <p className="k-list-meta">AI 會上網找論文，並用 DOI 或 arXiv 查出正確資料。你加入的才會進書庫。</p>
+        </header>
+        <form className="find-topic" onSubmit={onSubmit}>
+          <input
+            className="k-field-input"
+            aria-label="研究主題"
+            data-testid="find-topic"
+            value={topic}
+            maxLength={500}
+            placeholder="例如：熱流迴路的數位分身"
+            disabled={running}
+            onChange={(event) => {
+              setTopic(event.target.value);
+            }}
+          />
           {running ? (
-            <p className="find-muted" data-testid="find-running" role="status">
-              AI 正在搜尋與查詢論文，可能要幾分鐘。
-            </p>
-          ) : null}
-          {report === null ? null : <Report report={report} />}
-          {error === null ? null : (
-            <p className="find-error" role="alert" data-testid="find-error">
-              {error}
-            </p>
+            <Button data-testid="find-cancel" onClick={() => void cancel()}>
+              停止
+            </Button>
+          ) : (
+            <Button variant="primary" type="submit" data-testid="find-start" disabled={topic.trim() === ""}>
+              開始找
+            </Button>
           )}
-          <p className="find-count" data-testid="find-count">{`${String(groups.pending.length)} 篇等你確認`}</p>
-        </div>
-        <div className="find-grid" data-testid="find-candidates">
-          {groups.pending.map(card)}
-        </div>
+        </form>
+        {error === null ? null : (
+          <p className="find-error" role="alert" data-testid="find-error">
+            {error}
+          </p>
+        )}
+        {running ? (
+          <p className="find-running" data-testid="find-running" role="status">
+            <span className="find-running-dot" aria-hidden="true" />
+            AI 正在搜尋與查詢論文，可能要幾分鐘。你可以先去別的畫面。
+          </p>
+        ) : null}
+        {report === null ? null : (
+          <p className={report.ok ? "find-report" : "find-error"} data-testid="find-report-line" data-ok={report.ok}>
+            {reportHeadline(report)}
+          </p>
+        )}
+        <h2 className="text-heading find-count" data-testid="find-count">{`${String(groups.pending.length)} 篇等你確認`}</h2>
+        {groups.pending.length === 0 ? null : (
+          <ul className="k-list" data-testid="find-candidates">
+            {groups.pending.map(row)}
+          </ul>
+        )}
+        {report === null ? null : <Skipped report={report} />}
         {groups.done.length === 0 ? null : (
-          <details className="find-done" data-testid="find-done">
+          <details className="k-more" data-testid="find-done">
             <summary>{`處理過的 ${String(groups.done.length)} 篇`}</summary>
-            <div className="find-grid">{groups.done.map(card)}</div>
+            <ul>{groups.done.map(row)}</ul>
           </details>
         )}
       </div>

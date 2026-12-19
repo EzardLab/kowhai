@@ -42,7 +42,7 @@ function toolText(reply: JsonRpcReply): unknown {
   return typeof text === "string" ? text : undefined;
 }
 
-test("Claude Code's MCP connection reads the open library and proposes folders that wait in 分類建議", async () => {
+test("Claude Code's MCP connection reads the open library and proposes folders that wait in 待確認", async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-library-mcp-e2e-"));
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`], env: { ...process.env, KOWHAI_SAMPLE_LIBRARY: "1" } });
   const window = await app.firstWindow();

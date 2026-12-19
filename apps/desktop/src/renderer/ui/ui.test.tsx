@@ -1,13 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AgentReason } from "./AgentReason";
 import { AnnotationItem } from "./AnnotationItem";
 import { Button } from "./Button";
-import { CaptureCard } from "./CaptureCard";
 import { classes } from "./classes";
 import { Icon, iconShapes, isIconName } from "./Icon";
 import { IconButton } from "./IconButton";
 import { PaperRow } from "./PaperRow";
 import { ReaderMark } from "./ReaderMark";
+import { RejectForm } from "./RejectForm";
 import { ReviewBadge } from "./ReviewBadge";
 import { Tag } from "./Tag";
 import { TextField } from "./TextField";
@@ -172,28 +173,21 @@ describe("AnnotationItem", () => {
   });
 });
 
-describe("CaptureCard", () => {
-  it("shows the field, value, state, source and actions", () => {
-    const html = renderToStaticMarkup(
-      <CaptureCard
-        field="Method"
-        value="Reduced-order model"
-        state="pending"
-        stateLabel="待確認"
-        source={{ quote: "we train a POD model", where: "p. 4" }}
-        actions={<Button size="sm">確認</Button>}
-      />,
-    );
-    expect(html).toContain('aria-label="Method"');
-    expect(html).toContain('data-state="pending"');
-    expect(html).toContain("k-capture-pending");
-    expect(html).toContain("we train a POD model");
-    expect(html).toContain("k-capture-actions");
+describe("AgentReason", () => {
+  it("marks the reason as the agent's", () => {
+    const html = renderToStaticMarkup(<AgentReason testId="why">Fits the topic</AgentReason>);
+    expect(html).toContain("k-tag-agent");
+    expect(html).toContain('<span data-testid="why">Fits the topic</span>');
   });
+});
 
-  it("leaves out the source and actions when not given", () => {
-    const html = renderToStaticMarkup(<CaptureCard field="Year" value="2024" state="confirmed" stateLabel="已確認" />);
-    expect(html).not.toContain("k-capture-source");
-    expect(html).not.toContain("k-capture-actions");
+describe("RejectForm", () => {
+  const form = (optional: boolean) =>
+    renderToStaticMarkup(<RejectForm testId="x-reject" reasons={["A", "B"]} placeholder="" optional={optional} busy={false} onReject={() => undefined} onCancel={() => undefined} />);
+
+  it("offers the common reasons and needs one unless it is optional", () => {
+    expect(form(false).match(/data-testid="x-reject-quick"/g)).toHaveLength(2);
+    expect(form(false)).toContain('disabled=""');
+    expect(form(true)).not.toContain('disabled=""');
   });
 });

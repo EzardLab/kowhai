@@ -1,301 +1,161 @@
 import { useState } from "react";
-import type { ReviewClaim, ReviewPaper } from "../../shared/review";
+import type { ReviewPaper } from "../../shared/review";
 import { useClassify } from "../hooks/use-classify";
 import { useReview } from "../hooks/use-review";
+import { readerJumps } from "../reader/reader-jump";
 import { EmptyState } from "../shell/EmptyState";
-import { Button, CaptureCard, Tag, TextField } from "../ui";
+import { ClaimList } from "./ClaimList";
 import { FolderSuggestions } from "./FolderSuggestions";
-import { badgeLabel, badgeState, pickClaim, pickPaper, quoteNote, reviewProgress } from "./review-view";
+import { nextPlace, reviewProgress, shownPlace, type ReviewPlace } from "./review-view";
 
-type Mode = { readonly kind: "idle" } | { readonly kind: "edit"; readonly text: string } | { readonly kind: "reject"; readonly reason: string };
-
-const idle: Mode = { kind: "idle" };
-
-interface ClaimCardProps {
-  readonly claim: ReviewClaim;
-  readonly selected: boolean;
-  readonly onSelect: () => void;
-  readonly onConfirm: (text?: string) => Promise<boolean>;
-  readonly onReject: (reason: string) => Promise<boolean>;
+interface QueueItemProps {
+  readonly label: string;
+  readonly count: number;
+  readonly current: boolean;
+  readonly testId: string;
+  readonly onPick: () => void;
 }
 
-function ClaimActions({ claim, onConfirm, onReject }: Omit<ClaimCardProps, "selected" | "onSelect">) {
-  const [mode, setMode] = useState<Mode>(idle);
-  const [busy, setBusy] = useState(false);
-  const run = async (action: Promise<boolean>): Promise<void> => {
-    setBusy(true);
-    if (await action) {
-      setMode(idle);
-    }
-    setBusy(false);
-  };
-  if (claim.state === "rejected") {
-    return <p className="review-reason" data-testid="review-reason">{`退回原因：${claim.reason ?? ""}`}</p>;
-  }
-  if (claim.state === "verified") {
-    return claim.originalText === undefined ? null : (
-      <p className="review-reason" data-testid="review-original">{`AI 原本寫：${claim.originalText}`}</p>
-    );
-  }
-  if (mode.kind === "edit") {
-    return (
-      <div className="review-form">
-        <label className="k-field-label" htmlFor={`edit-${claim.id}`}>
-          改寫主張
-        </label>
-        <textarea
-          id={`edit-${claim.id}`}
-          className="k-field-input review-textarea"
-          data-testid="review-edit-text"
-          value={mode.text}
-          onChange={(event) => {
-            setMode({ kind: "edit", text: event.target.value });
-          }}
-        />
-        <div className="review-actions">
-          <Button variant="primary" size="sm" data-testid="review-edit-save" disabled={busy || mode.text.trim() === ""} onClick={() => void run(onConfirm(mode.text))}>
-            改好並確認
-          </Button>
-          <Button variant="quiet" size="sm" onClick={() => { setMode(idle); }}>
-            取消
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  if (mode.kind === "reject") {
-    return (
-      <div className="review-form">
-        <TextField
-          label="退回原因"
-          data-testid="review-reject-reason"
-          value={mode.reason}
-          placeholder="例如：原文沒有這樣說"
-          onChange={(event) => {
-            setMode({ kind: "reject", reason: event.target.value });
-          }}
-        />
-        <div className="review-actions">
-          <Button variant="danger" size="sm" data-testid="review-reject-save" disabled={busy || mode.reason.trim() === ""} onClick={() => void run(onReject(mode.reason))}>
-            退回
-          </Button>
-          <Button variant="quiet" size="sm" onClick={() => { setMode(idle); }}>
-            取消
-          </Button>
-        </div>
-      </div>
-    );
-  }
+function QueueItem({ label, count, current, testId, onPick }: QueueItemProps) {
   return (
-    <div className="review-actions">
-      <Button variant="primary" size="sm" data-testid="review-confirm" disabled={busy} onClick={() => void run(onConfirm())}>
-        確認
-      </Button>
-      <Button size="sm" data-testid="review-edit" onClick={() => { setMode({ kind: "edit", text: claim.text }); }}>
-        編輯
-      </Button>
-      <Button variant="quiet" size="sm" data-testid="review-reject" onClick={() => { setMode({ kind: "reject", reason: "" }); }}>
-        退回
-      </Button>
-    </div>
+    <li>
+      <button type="button" className="review-queue-item" aria-current={current ? "true" : undefined} data-testid={testId} title={label} onClick={onPick}>
+        <span className="review-queue-label">{label}</span>
+        <span className="review-queue-count">{count}</span>
+      </button>
+    </li>
   );
 }
 
-function ClaimCard({ claim, selected, onSelect, onConfirm, onReject }: ClaimCardProps) {
-  const flagged = claim.quoteCheck !== "matched";
-  return (
-    <div
-      className="review-card"
-      data-testid="review-claim"
-      data-claim-id={claim.id}
-      data-state={claim.state}
-      data-selected={selected}
-      onFocusCapture={onSelect}
-      onClick={onSelect}
-    >
-      <CaptureCard
-        field={`第 ${String(claim.page)} 頁`}
-        value={
-          <>
-            <span className="review-claim-text" data-testid="review-claim-text">{claim.text}</span>
-            {flagged ? (
-              <span className="review-flag" data-testid="review-quote-flag">
-                <Tag tone="danger">引文不符</Tag>
-              </span>
-            ) : null}
-          </>
-        }
-        state={badgeState(claim)}
-        stateLabel={badgeLabel(claim)}
-        actions={<ClaimActions claim={claim} onConfirm={onConfirm} onReject={onReject} />}
-      />
-    </div>
-  );
+interface QueueProps {
+  readonly papers: readonly ReviewPaper[];
+  readonly pendingFolders: number;
+  readonly place: ReviewPlace | null;
+  readonly onPick: (place: ReviewPlace) => void;
 }
 
-function QuotePanel({ claim }: { readonly claim: ReviewClaim | undefined }) {
-  if (claim === undefined) {
-    return <p className="panel-empty">選一筆主張，這裡會顯示它引用的原文。</p>;
-  }
-  const note = quoteNote(claim.quoteCheck);
+function Queue({ papers, pendingFolders, place, onPick }: QueueProps) {
   return (
-    <div className="review-quote" data-testid="review-quote" data-check={claim.quoteCheck}>
-      <p className="text-label">{`第 ${String(claim.page)} 頁`}</p>
-      <blockquote className="review-quote-text">
-        {claim.quote.prefix === "" ? null : <span className="review-quote-context">{`…${claim.quote.prefix}`}</span>}
-        <mark className="review-quote-exact" data-testid="review-quote-exact">
-          {claim.quote.exact}
-        </mark>
-        {claim.quote.suffix === "" ? null : <span className="review-quote-context">{claim.quote.suffix}</span>}
-      </blockquote>
-      {note === undefined ? null : (
-        <p className="review-quote-note" data-testid="review-quote-note">
-          {note}
-        </p>
+    <nav className="review-queue" aria-label="待確認的項目" data-testid="review-queue">
+      {papers.length === 0 ? null : (
+        <div>
+          <h2 className="text-label">論文裡的論點</h2>
+          <ul>
+            {papers.map((paper) => (
+              <QueueItem
+                key={paper.id}
+                label={paper.title}
+                count={reviewProgress(paper).pending}
+                current={place?.kind === "paper" && place.paperId === paper.id}
+                testId="review-paper-tab"
+                onPick={() => {
+                  onPick({ kind: "paper", paperId: paper.id });
+                }}
+              />
+            ))}
+          </ul>
+        </div>
       )}
-    </div>
+      <div>
+        <h2 className="text-label">整理書庫</h2>
+        <ul>
+          <QueueItem
+            label="資料夾變更"
+            count={pendingFolders}
+            current={place?.kind === "folders"}
+            testId="review-tab-folders"
+            onPick={() => {
+              onPick({ kind: "folders" });
+            }}
+          />
+        </ul>
+      </div>
+    </nav>
   );
 }
 
-function PaperPicker({ papers, current, onPick }: { readonly papers: readonly ReviewPaper[]; readonly current: ReviewPaper; readonly onPick: (id: string) => void }) {
-  if (papers.length < 2) {
-    return null;
-  }
-  return (
-    <div className="review-papers" role="tablist" aria-label="論文">
-      {papers.map((paper) => (
-        <Button
-          key={paper.id}
-          role="tab"
-          size="sm"
-          variant={paper.id === current.id ? "primary" : "quiet"}
-          aria-selected={paper.id === current.id}
-          data-testid="review-paper-tab"
-          onClick={() => {
-            onPick(paper.id);
-          }}
-        >
-          {`${paper.title}（${String(reviewProgress(paper).pending)}）`}
-        </Button>
-      ))}
-    </div>
+function ErrorLine({ error }: { readonly error: string | null }) {
+  return error === null ? null : (
+    <p className="review-error" role="alert" data-testid="review-error">
+      {error}
+    </p>
   );
 }
 
-type Tab = "claims" | "folders";
-
-function ReviewTabs({ tab, claims, folders, onPick }: { readonly tab: Tab; readonly claims: number; readonly folders: number; readonly onPick: (tab: Tab) => void }) {
-  const tabs: readonly { readonly id: Tab; readonly label: string; readonly count: number }[] = [
-    { id: "claims", label: "主張", count: claims },
-    { id: "folders", label: "分類建議", count: folders },
-  ];
-  return (
-    <div className="review-tabs" role="tablist" aria-label="待確認的種類">
-      {tabs.map((each) => (
-        <Button
-          key={each.id}
-          role="tab"
-          size="sm"
-          variant={each.id === tab ? "primary" : "quiet"}
-          aria-selected={each.id === tab}
-          data-testid={`review-tab-${each.id}`}
-          onClick={() => {
-            onPick(each.id);
-          }}
-        >
-          {each.count > 0 ? `${each.label}（${String(each.count)}）` : each.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-export function ReviewScreen() {
+export function ReviewScreen({ onOpenReader }: { readonly onOpenReader: () => void }) {
   const { papers, error, confirm, reject } = useReview();
-  const folderSuggestions = useClassify();
-  const [chosenTab, setTab] = useState<Tab | null>(null);
-  const [paperId, setPaperId] = useState<string | null>(null);
-  const [claimId, setClaimId] = useState<string | null>(null);
-  const paper = pickPaper(papers ?? [], paperId);
-  const selected = pickClaim(paper, claimId);
-  const pendingClaims = (papers ?? []).reduce((sum, each) => sum + reviewProgress(each).pending, 0);
-  const pendingFolders = folderSuggestions.suggestions?.length ?? 0;
-  const tab: Tab = chosenTab ?? (pendingClaims === 0 && pendingFolders > 0 ? "folders" : "claims");
-  const tabs = <ReviewTabs tab={tab} claims={pendingClaims} folders={pendingFolders} onPick={setTab} />;
+  const folders = useClassify();
+  const [chosen, setChosen] = useState<ReviewPlace | null>(null);
+  const known = papers ?? [];
+  const pendingFolders = folders.suggestions?.length ?? 0;
+  const place = shownPlace(chosen, known, pendingFolders);
+  const paper = place?.kind === "paper" ? known.find((each) => each.id === place.paperId) : undefined;
+  const next = nextPlace(known, pendingFolders);
+  const staying = <T,>(action: () => T): T => {
+    setChosen(place);
+    return action();
+  };
 
-  if (tab === "folders") {
-    return (
-      <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
-        <div className="review-main">
-          <div className="screen-head">
-            {tabs}
-            <p className="text-label">AI 的分類建議</p>
-            <h1 className="text-title" data-testid="classify-title">
-              把論文放進資料夾
+  const content = () => {
+    if (place?.kind === "folders") {
+      return (
+        <FolderSuggestions
+          suggestions={folders.suggestions}
+          error={folders.error}
+          accept={(ids) => staying(() => folders.accept(ids))}
+          reject={(id, reason) => staying(() => folders.reject(id, reason))}
+        />
+      );
+    }
+    if (paper !== undefined) {
+      return (
+        <>
+          <header className="review-head">
+            <h1 className="text-title review-paper-title" data-testid="review-title">
+              {paper.title}
             </h1>
-          </div>
-          <FolderSuggestions {...folderSuggestions} />
-        </div>
-      </section>
-    );
-  }
-
-  if (papers !== null && paper === undefined) {
+            <p className="k-list-meta">
+              <span data-testid="review-count">{`${String(reviewProgress(paper).pending)} 個待確認`}</span>
+              {`，共 ${String(paper.claims.length)} 個論點`}
+            </p>
+          </header>
+          <ErrorLine error={error} />
+          <ClaimList
+            key={paper.id}
+            paper={paper}
+            confirm={(id, text) => staying(() => confirm(id, text))}
+            reject={(id, reason) => staying(() => reject(id, reason))}
+            onOpenPage={(claim) => {
+              onOpenReader();
+              readerJumps.request({ paperId: paper.id, paperTitle: paper.title, page: claim.page - 1 });
+            }}
+            onNext={
+              next === null
+                ? null
+                : () => {
+                    setChosen(next);
+                  }
+            }
+          />
+        </>
+      );
+    }
+    if (papers === null) {
+      return error === null ? <p className="k-list-meta">載入中…</p> : <ErrorLine error={error} />;
+    }
     return (
-      <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
-        <div className="review-main">
-          <div className="screen-head">{tabs}</div>
-          <EmptyState testId="review-empty" title="沒有要確認的 AI 擷取">
-            請 AI 讀一篇論文後，它找到的主張會出現在這裡，等你逐筆確認、改寫或退回。
-          </EmptyState>
-        </div>
-      </section>
+      <EmptyState testId="review-empty" title="沒有要確認的項目">
+        在書庫打開一篇論文，按「請 AI 擷取論點」，找到的論點會出現在這裡，等你逐一確認、改寫或退回。
+      </EmptyState>
     );
-  }
+  };
 
-  const progress = paper === undefined ? { pending: 0, done: 0, total: 0 } : reviewProgress(paper);
   return (
     <section className="screen review-screen" aria-label="待確認" data-testid="review-screen">
-      <div className="review-main">
-        <div className="screen-head">
-          {tabs}
-          <p className="text-label">AI 擷取的主張</p>
-          <h1 className="text-title" data-testid="review-title">
-            {paper?.title ?? "載入中…"}
-          </h1>
-          {paper === undefined ? null : <PaperPicker papers={papers ?? []} current={paper} onPick={(id) => { setPaperId(id); setClaimId(null); }} />}
-          <div className="review-progress-row">
-            <span data-testid="review-count">{`${String(progress.pending)} 個待確認`}</span>
-            <progress className="review-progress" data-testid="review-progress" max={Math.max(progress.total, 1)} value={progress.done} />
-            <span className="review-muted">{`${String(progress.done)} / ${String(progress.total)}`}</span>
-          </div>
-          {error === null ? null : (
-            <p className="review-error" role="alert" data-testid="review-error">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="review-grid" data-testid="review-cards">
-          {paper?.claims.map((claim) => (
-            <ClaimCard
-              key={claim.id}
-              claim={claim}
-              selected={claim.id === selected?.id}
-              onSelect={() => {
-                setClaimId(claim.id);
-              }}
-              onConfirm={(text) => confirm(claim.id, text)}
-              onReject={(reason) => reject(claim.id, reason)}
-            />
-          ))}
-        </div>
+      <div className="review-layout">
+        <Queue papers={known} pendingFolders={pendingFolders} place={place} onPick={setChosen} />
+        <div className="review-main">{content()}</div>
       </div>
-      <aside className="panel review-panel" aria-label="原文">
-        <div className="panel-head">
-          <span className="text-label">原文</span>
-        </div>
-        <QuotePanel claim={selected} />
-      </aside>
     </section>
   );
 }

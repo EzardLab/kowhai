@@ -9,7 +9,7 @@ A page inside the app that shows the design tokens and every base component, so 
 - `gallery-buttons`, `gallery-fields`, `gallery-tags` show `Button`, `TextField` (with hint and error) and `Tag`, `ReaderMark`, `ReviewBadge`.
 - `gallery-papers` shows `PaperRow`. Clicking a row selects it (`aria-pressed="true"`) and clears the others.
 - `gallery-annotations` shows `AnnotationItem` in each annotation colour, from a person and from the agent, with a pending one.
-- `gallery-captures` shows `CaptureCard` for fields the agent captured: pending, confirmed and rejected.
+- `gallery-captures` shows agent output that waits for a person: a list row with the paper, the reason marked AI, and its buttons.
 
 ## How to get to it (user POV)
 

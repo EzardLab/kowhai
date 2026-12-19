@@ -3,6 +3,7 @@ import type { RailEntry, RailGroups } from "./rail";
 export interface RailState {
   readonly tip?: string;
   readonly dot?: string;
+  readonly count?: number;
 }
 
 function RailIcon({ path }: { readonly path: string }) {
@@ -39,6 +40,11 @@ function RailButton({
     >
       <RailIcon path={entry.icon} />
       {state?.dot === undefined ? null : <span className="rail-dot" data-state={state.dot} aria-hidden="true" />}
+      {state?.count === undefined ? null : (
+        <span className="rail-count" data-testid={`nav-count-${entry.id}`} aria-hidden="true">
+          {state.count > 99 ? "99+" : state.count}
+        </span>
+      )}
       <span className="rail-tip" aria-hidden="true">
         <span className="rail-tip-label">{entry.label}</span>
         {tip === undefined ? null : <span className="rail-tip-detail">{tip}</span>}

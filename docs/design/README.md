@@ -4,7 +4,7 @@ Colours, type, spacing and components for the Kowhai desktop app. The values liv
 
 ## Ideas
 
-- **Two flowers, two readers.** Kōwhai gold (`person`) marks what the person did. The agent's flower is ivory on dark and deep green on light (`agent`). Every piece of agent output that waits for a person sits on `agent-soft` with a dashed `agent-line` border until someone confirms it.
+- **Two flowers, two readers.** Kōwhai gold (`person`) marks what the person did. The agent's flower is ivory on dark and deep green on light (`agent`). Agent output that waits for a person always says so. Among other content (annotation cards, badges, counts) it sits on `agent-soft` with a dashed `agent-line` border until someone confirms it. On the screens where everything waits (待確認, 找論文) the items are a plain list (`k-list`): words quoted from a paper have a dashed `agent-line` underline, and the agent's reason has an AI tag (`AgentReason`).
 - **Paper, not chrome.** Warm off-white `surface-page`, hairline `line` dividers and almost no shadow. Only menus and popovers use `shadow-popover`.
 - **Brand green for actions.** The primary button is `brand` (deep green on light, leaf green on dark). Gold is never a button colour, so gold always means the person.
 - **Readable Chinese.** Body text is 14 px on 22 px leading. The sans stack lists Traditional Chinese faces before any Simplified fallback, so Chinese text never picks Simplified glyphs. Paper titles and quotes use the serif stack.
