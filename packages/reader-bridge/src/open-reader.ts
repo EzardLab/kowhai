@@ -1,7 +1,7 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { anchorQuote, type PageLayout } from "./anchor";
 import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-text";
-import { readerViewControls, setSidebarOpen, watchReaderKeys, watchViewContextMenus } from "./boundaries/reader-view";
+import { readerViewControls, setSidebarOpen, watchReaderKeys, watchViewContextMenus, whenInitialized } from "./boundaries/reader-view";
 import { styleReader } from "./boundaries/reader-style";
 import { readerCss } from "./reader-css";
 import { readerShortcut, type ReaderShortcut } from "./shortcuts";
@@ -22,6 +22,7 @@ export interface OpenReaderRequest {
   readonly location?: ReaderLocation;
   readonly viewState?: SavedViewState;
   readonly sidebar?: SidebarLayout;
+  readonly onReady?: () => void;
   readonly onPageChange?: (page: number) => void;
   readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
@@ -132,6 +133,13 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     },
     onConfirm: (title: string, text: string) => frame.ownerDocument.defaultView?.confirm(`${title}\n\n${text}`) ?? false,
   });
+  whenInitialized(reader)
+    .then(() => {
+      if (frame.isConnected) {
+        request.onReady?.();
+      }
+    })
+    .catch(request.onError);
   const controls = readerViewControls(reader);
   styleReader(frame, readerCss);
   watchViewContextMenus(frame, reader, request.onError);
@@ -211,6 +219,7 @@ export interface OpenAnnotatedReaderRequest {
   readonly startAt?: { readonly storedId?: string; readonly page: number };
   readonly viewState?: SavedViewState;
   readonly sidebar?: SidebarLayout;
+  readonly onReady?: () => void;
   readonly onPageChange?: (page: number) => void;
   readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
@@ -248,6 +257,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     annotations: request.stored.map((annotation) => storedToReader(annotation, request.authorNameOf(annotation.authorId))),
     ...(request.startAt === undefined ? {} : { location: startLocation(request.stored, request.startAt) }),
     ...(request.viewState === undefined ? {} : { viewState: request.viewState }),
+    ...(request.onReady === undefined ? {} : { onReady: request.onReady }),
     ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
     ...(request.onViewStateChange === undefined ? {} : { onViewStateChange: request.onViewStateChange }),
     ...(request.onViewModeChange === undefined ? {} : { onViewModeChange: request.onViewModeChange }),

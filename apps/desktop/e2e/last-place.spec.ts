@@ -69,6 +69,15 @@ test("starts again on the screen, paper, page, folder and window size it was clo
     await expect(third.window.getByTestId("reader-error")).toHaveCount(0);
     await third.app.close();
 
+    const hurried = await start();
+    await expect(hurried.window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+    await hurried.window.getByTestId("nav-sync").click();
+    await expect(hurried.window.getByTestId("sync-screen")).toBeVisible();
+    await hurried.window.getByTestId("nav-reader").click();
+    await expect(hurried.window.getByTestId("reader-page")).toHaveAttribute("data-page", "3", { timeout: 30_000 });
+    await expect(hurried.window.getByTestId("reader-error")).toHaveCount(0);
+    await hurried.app.close();
+
     const papers = join(userDataDir, "papers");
     for (const name of await readdir(papers)) {
       await rm(join(papers, name));

@@ -29,4 +29,5 @@ End state that proves it: six passing checks and the three screenshots.
 
 - A driver that restarts the app with the same profile starts on the screen it closed on, not in the library.
 - An address with a hash (`#/library?sample`, `#design`) wins over the saved screen. A reload with an empty hash goes to the saved screen.
+- zotero/reader only starts while the reader is on screen. Leaving the reader before it is ready drops its frame, and coming back starts it again.
 - The window's place is saved on close, so a crash keeps the one before.

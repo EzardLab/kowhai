@@ -130,7 +130,7 @@ const features = {
     await window.getByTestId("library-search").fill("鉛");
     const filtered = await rows.count();
     await window.evaluate(() => {
-      globalThis.location.hash = "";
+      globalThis.location.hash = "#/library";
       globalThis.location.reload();
     });
     await window.getByTestId("library-empty").waitFor({ state: "visible", timeout: 15_000 });

@@ -260,6 +260,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
   const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
   const latestOpening = useRef(0);
+  const [ready, setReady] = useState(false);
   const openingSidebar = useReadingMode({
     reading,
     onReadingChange,
@@ -279,7 +280,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
     onShortcut: toggleReading,
   });
   const jump = useReaderJump(readerJumps, (wanted) => {
-    if (pdf === null || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
+    if (pdf === null || !ready || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
       return false;
     }
     reader.current.jumpTo(wanted.annotationId, wanted.page);
@@ -292,6 +293,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
 
   const showPdf = (opened: OpenedPdf) => {
     reader.current = null;
+    setReady(false);
     setAnnotations(opened.paper.annotations.map(toStored));
     setNeedsRelocation(new Set());
     setNotFound(new Set());
@@ -378,6 +380,9 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
         sidebar: { sidebarOpen, sidebarWidth, sidebarView },
         onSidebarChange: readerLayout.update,
         shortcuts: { platform, onShortcut: toggleReading },
+        onReady: () => {
+          setReady(true);
+        },
         onPageChange: setPage,
         onViewStateChange: (view) => {
           readerViews.remember(paperId, view);
@@ -520,13 +525,15 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
         </div>
       ) : (
         <div className="reader-body" data-testid="reader-body" data-narrow={String(narrow)}>
-          <iframe
-            key={`${pdf.name}-${pdf.openedAt}`}
-            data-testid="reader-frame"
-            title="PDF 閱讀器"
-            src={zoteroReaderPage}
-            onLoad={startReader}
-          />
+          {hidden && !ready ? null : (
+            <iframe
+              key={`${pdf.name}-${pdf.openedAt}`}
+              data-testid="reader-frame"
+              title="PDF 閱讀器"
+              src={zoteroReaderPage}
+              onLoad={startReader}
+            />
+          )}
           <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
