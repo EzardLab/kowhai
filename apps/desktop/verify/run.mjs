@@ -13,6 +13,7 @@ import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
+import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
@@ -685,6 +686,7 @@ const features = {
   "agent-socket": agentSocketFeature,
   "folder-suggestions": folderSuggestionsFeature,
   "library-mcp": libraryMcpFeature,
+  scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
   "open-drive": openDriveFeature,
 };
