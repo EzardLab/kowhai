@@ -141,7 +141,7 @@ export async function changeFolders(command: ChangeCommand, call: CallApp): Prom
   const lines = [
     ...(reply.proposed === 0
       ? ["Nothing was asked for."]
-      : [`Waiting: ${String(reply.proposed)}. Nothing has changed yet.`, "The person accepts or rejects in Kowhai: 待確認, then 資料夾變更."]),
+      : [`Waiting: ${String(reply.proposed)}. Nothing has changed yet.`, "The person accepts or rejects in Kowhai: 任務, then 資料夾變更."]),
     ...(skipped.length === 0 ? [] : ["Left out:", ...skipped]),
   ];
   return { ok: reply.proposed > 0, text: lines.join("\n") };

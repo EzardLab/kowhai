@@ -28,7 +28,7 @@ test("a member reviews an agent's folder suggestions grouped by folder: rejects 
     throw new Error("The sample library is missing its papers");
   }
 
-  await window.getByTestId("nav-review").click();
+  await window.getByTestId("nav-tasks").click();
   await window.getByTestId("review-tab-folders").click();
   await expect(window.getByTestId("classify-empty")).toBeVisible();
 

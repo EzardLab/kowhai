@@ -42,10 +42,6 @@ export function railGroups(views: readonly AppView[]): RailGroups {
   };
 }
 
-export function waitingState(count: number): { readonly tip?: string; readonly count?: number } {
-  return count === 0 ? {} : { tip: `${String(count)} 個等你確認`, count };
-}
-
 export type LibraryPress = "go" | "toggle-column" | "toggle-popover";
 
 export function libraryPress({ onLibrary, narrow }: { readonly onLibrary: boolean; readonly narrow: boolean }): LibraryPress {

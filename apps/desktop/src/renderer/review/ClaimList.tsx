@@ -93,19 +93,22 @@ export interface ClaimListProps {
 export function ClaimList({ paper, confirm, reject, onOpenPage, onNext }: ClaimListProps) {
   const [claimId, setClaimId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [afterId, setAfterId] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const pending = pendingClaims(paper);
   const handled = handledClaims(paper);
-  const selected = pickClaim(pending, claimId);
+  const selected = pickClaim(pending, claimId, afterId);
+  const busy = pending.some((claim) => claim.id === savingId);
+  const formOpen = pending.some((claim) => claim.id === mode?.claimId);
 
   const handle = async (claim: ReviewClaim, action: Promise<boolean>): Promise<void> => {
-    const next = claimAfterHandling(pending, claim.id);
-    setBusy(true);
+    setClaimId(claim.id);
+    setAfterId(claimAfterHandling(pending, claim.id));
+    setSavingId(claim.id);
     if (await action) {
-      setMode(null);
-      setClaimId(next);
+      setMode((current) => (current?.claimId === claim.id ? null : current));
     }
-    setBusy(false);
+    setSavingId((current) => (current === claim.id ? null : current));
   };
   const edit = (claim: ReviewClaim): void => {
     setClaimId(claim.id);
@@ -144,7 +147,7 @@ export function ClaimList({ paper, confirm, reject, onOpenPage, onNext }: ClaimL
         startReject(selected);
     }
   };
-  useReviewKeys(mode === null && !busy && selected !== undefined, onKey);
+  useReviewKeys(!formOpen && !busy && selected !== undefined, onKey);
 
   return (
     <>

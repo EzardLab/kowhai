@@ -483,7 +483,7 @@ const features = {
     const launchReview = async () => {
       const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
       const window = await app.firstWindow();
-      await window.getByTestId("nav-review").click();
+      await window.getByTestId("nav-tasks").click();
       await window.getByTestId("review-claim").first().waitFor({ state: "visible", timeout: 15_000 });
       return { app, window };
     };

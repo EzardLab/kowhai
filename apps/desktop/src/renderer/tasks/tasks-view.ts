@@ -52,9 +52,14 @@ export function filterOptions(tasks: readonly TaskRecord[]): readonly FilterOpti
   ];
 }
 
-export function railTasks(tasks: readonly TaskRecord[]): { readonly tip?: string; readonly count?: number } {
-  const count = tasks.filter((task) => task.state === "running").length;
-  return count === 0 ? {} : { tip: `${String(count)} 個進行中`, count };
+export function listTitle(filter: TaskFilter): string {
+  return filter === "all" ? "所有任務" : stateNames[filter];
+}
+
+export function railTasks(tasks: readonly TaskRecord[], waiting: number): { readonly tip?: string; readonly count?: number } {
+  const running = tasks.filter((task) => task.state === "running").length;
+  const notes = [...(waiting === 0 ? [] : [`${String(waiting)} 個等你確認`]), ...(running === 0 ? [] : [`${String(running)} 個進行中`])];
+  return { ...(notes.length === 0 ? {} : { tip: notes.join("，") }), ...(waiting === 0 ? {} : { count: waiting }) };
 }
 
 function pad(value: number): string {
@@ -111,10 +116,6 @@ export function resultLine(task: TaskRecord): string {
       return `AI 提出 ${String(task.proposed)} ${units[task.kind]}，${waiting}。`;
     }
   }
-}
-
-export function reviewScreen(kind: TaskKind): string {
-  return kind === "find-papers" ? "find-papers" : "review";
 }
 
 function duration(from: number, to: number): string {

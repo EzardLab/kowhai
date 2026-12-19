@@ -6,8 +6,8 @@ import { _electron as electron, expect, test, type ElectronApplication, type Loc
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
-  await window.getByTestId("nav-review").click();
-  await expect(window.getByTestId("review-screen")).toBeVisible();
+  await window.getByTestId("nav-tasks").click();
+  await expect(window.getByTestId("tasks-screen")).toBeVisible();
   return { app, window };
 }
 
@@ -19,9 +19,9 @@ async function claimCard(window: Page, text: string): Promise<(page: Page) => Lo
   return (page) => page.locator(`[data-testid="review-claim"][data-claim-id="${id}"]`);
 }
 
-test("shows the empty state when no agent claims wait", async () => {
+test("opens on every task when nothing waits", async () => {
   const { app, window } = await launch(mkdtempSync(join(tmpdir(), "kowhai-review-empty-")));
-  await expect(window.getByTestId("review-empty")).toBeVisible();
+  await expect(window.getByTestId("tasks-empty")).toBeVisible();
   await app.close();
 });
 
@@ -36,7 +36,7 @@ test("confirms, edits and rejects agent claims, and keeps the result after a res
   await expect(window.getByTestId("review-claim")).toHaveCount(4);
   await expect(window.getByTestId("review-quote-note")).toHaveCount(2);
   await expect(window.getByTestId("review-page")).toHaveText(["第 2 頁", "第 5 頁", "第 8 頁", "第 8 頁"]);
-  await expect(window.getByTestId("nav-count-review")).toHaveText("4");
+  await expect(window.getByTestId("nav-count-tasks")).toHaveText("4");
   const transformer = await claimCard(window, "Transformer 只用注意力機制");
   const bleu = await claimCard(window, "28.4 BLEU");
   const training = await claimCard(window, "P100");
@@ -49,7 +49,7 @@ test("confirms, edits and rejects agent claims, and keeps the result after a res
   await transformer(window).getByTestId("review-confirm").click();
   await expect(transformer(window)).toHaveAttribute("data-state", "verified");
   await expect(window.getByTestId("review-count")).toHaveText("3 個待確認");
-  await expect(window.getByTestId("nav-count-review")).toHaveText("3");
+  await expect(window.getByTestId("nav-count-tasks")).toHaveText("3");
   await expect(heads(window)).toHaveAttribute("data-selected", "true");
 
   await bleu(window).getByTestId("review-edit").click();
@@ -102,5 +102,37 @@ test("reviews claims with the keyboard, rejects with a ready reason and opens th
   await window.getByTestId("review-open-page").first().click();
   await expect(window.getByTestId("app-root")).toHaveAttribute("data-screen", "reader");
   await expect(window.getByTestId("reader-notice")).toContainText("Attention Is All You Need");
+  await app.close();
+});
+
+test("takes keys for the next claim while the last one is still being saved", async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-review-slow-"));
+  copyFileSync(join(test.info().project.testDir, "fixtures/review-library.kowhai"), join(userDataDir, "library.kowhai"));
+  const { app, window } = await launch(userDataDir);
+  await app.evaluate(({ ipcMain }) => {
+    const handlers: unknown = Reflect.get(ipcMain, "_invokeHandlers");
+    const confirm: unknown = handlers instanceof Map ? handlers.get("review:confirm") : undefined;
+    if (typeof confirm !== "function") {
+      throw new Error("Electron keeps its handlers somewhere else now");
+    }
+    ipcMain.removeHandler("review:confirm");
+    ipcMain.handle("review:confirm", async (...args: readonly unknown[]): Promise<unknown> => {
+      const saved: unknown = await Reflect.apply(confirm, undefined, args);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return saved;
+    });
+  });
+  const transformer = await claimCard(window, "Transformer 只用注意力機制");
+  const heads = await claimCard(window, "多頭注意力");
+
+  await transformer(window).focus();
+  await window.keyboard.press("Enter");
+  await expect(heads(window)).toHaveAttribute("data-selected", "true");
+  await window.keyboard.press("r");
+  const reason = heads(window).getByTestId("review-reject-reason");
+  await expect(reason).toBeFocused({ timeout: 1_000 });
+  await reason.fill("還在寫");
+  await window.waitForTimeout(2_500);
+  await expect(reason).toHaveValue("還在寫");
   await app.close();
 });

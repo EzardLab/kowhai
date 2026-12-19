@@ -25,7 +25,7 @@ function baseEnv(): Record<string, string> {
   return Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
 }
 
-test("asks the AI for a paper's claims from the library, and they wait in 待確認", async () => {
+test("asks the AI for a paper's claims from the library, and they wait in 任務", async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-e2e-claims-"));
   const seenFile = join(userDataDir, "seen.json");
   const app = await electron.launch({
@@ -49,7 +49,7 @@ test("asks the AI for a paper's claims from the library, and they wait in 待確
 
     const report = window.getByTestId("paper-claims-report");
     await expect(report).toHaveAttribute("data-ok", "true", { timeout: 30_000 });
-    await expect(report).toContainText("AI 提出 7 則論點，等你在「待確認」確認。");
+    await expect(report).toContainText("AI 提出 7 則論點，等你在「任務」確認。");
     await expect(window.getByTestId("paper-extract-claims")).toBeEnabled();
 
     const seen = readFileSync(seenFile, "utf8");
@@ -58,9 +58,13 @@ test("asks the AI for a paper's claims from the library, and they wait in 待確
     expect(seen).not.toContain("page-009.txt");
 
     await window.getByTestId("paper-claims-review").click();
-    await expect(window.getByTestId("review-screen")).toBeVisible();
+    await expect(window.getByTestId("tasks-screen")).toBeVisible();
     await expect(window.getByTestId("review-claim")).toHaveCount(7);
     await expect(window.getByTestId("review-count")).toHaveText("7 個待確認");
+
+    await window.locator('[data-testid="tasks-filter"][data-filter="all"]').click();
+    await window.getByTestId("task-review").click();
+    await expect(window.getByTestId("review-claim")).toHaveCount(7);
   } finally {
     await app.close();
   }

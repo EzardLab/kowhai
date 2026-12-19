@@ -10,6 +10,7 @@ const screenPaths: ReadonlyMap<string, Screen> = new Map([
   ["/library", "library"],
   ["/reader", "reader"],
   ["/sync", "sync"],
+  ["/review", "tasks"],
   ["design", "design"],
 ]);
 

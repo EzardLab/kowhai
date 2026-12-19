@@ -42,7 +42,7 @@ function toolText(reply: JsonRpcReply): unknown {
   return typeof text === "string" ? text : undefined;
 }
 
-test("Claude Code's MCP connection reads the open library and proposes folders that wait in 待確認", async () => {
+test("Claude Code's MCP connection reads the open library and proposes folders that wait in 任務", async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), "kowhai-library-mcp-e2e-"));
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`], env: { ...process.env, KOWHAI_SAMPLE_LIBRARY: "1" } });
   const window = await app.firstWindow();
@@ -77,7 +77,7 @@ test("Claude Code's MCP connection reads the open library and proposes folders t
     });
     expect(proposed.result).toMatchObject({ isError: false });
 
-    await window.getByTestId("nav-review").click();
+    await window.getByTestId("nav-tasks").click();
     await window.getByTestId("review-tab-folders").click();
     await expect(window.getByTestId("classify-reason")).toHaveText("Proposed over MCP");
     const pending = await mcp.request("tools/call", { name: "pending_folder_suggestions", arguments: {} });

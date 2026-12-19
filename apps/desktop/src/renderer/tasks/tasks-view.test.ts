@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "../../shared/tasks";
-import { filterOptions, groupTasks, railTasks, resultLine, reviewScreen, timeLine } from "./tasks-view";
+import { filterOptions, groupTasks, railTasks, resultLine, timeLine } from "./tasks-view";
 
 const now = new Date(2026, 11, 19, 14, 34);
 
@@ -45,9 +45,10 @@ describe("task list", () => {
     expect(filterOptions(tasks).map((option) => `${option.label} ${String(option.count)}`)).toEqual(["全部 4", "進行中 1", "已完成 2", "失敗 1", "已停止 0", "沒有完成 0"]);
   });
 
-  it("marks the rail icon only while something runs", () => {
-    expect(railTasks(tasks)).toEqual({ tip: "1 個進行中", count: 1 });
-    expect(railTasks([task({})])).toEqual({});
+  it("counts what waits on the rail icon and tells what runs in its tip", () => {
+    expect(railTasks(tasks, 4)).toEqual({ tip: "4 個等你確認，1 個進行中", count: 4 });
+    expect(railTasks(tasks, 0)).toEqual({ tip: "1 個進行中" });
+    expect(railTasks([task({})], 0)).toEqual({});
   });
 });
 
@@ -65,10 +66,5 @@ describe("task text", () => {
     expect(timeLine(task({ finishedAt: at(19, 9, 8, 10) }), now)).toBe("09:05 · 花了 3 分鐘");
     expect(timeLine(task({ state: "running", startedAt: at(19, 14, 30) }), now)).toBe("14:30 開始 · 已 4 分鐘");
     expect(timeLine(task({ state: "unfinished" }), now)).toBe("09:05 開始");
-  });
-
-  it("sends found papers to 找論文 and everything else to 待確認", () => {
-    expect(reviewScreen("find-papers")).toBe("find-papers");
-    expect(reviewScreen("classify")).toBe("review");
   });
 });

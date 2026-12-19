@@ -32,10 +32,10 @@ export interface LibraryScreenProps {
   readonly onOpenReader: () => void;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims?: ExtractClaimsState;
-  readonly onOpenReview?: () => void;
+  readonly onOpenReview?: (paperId: string) => void;
 }
 
-function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: LibraryPaper; readonly claims: ExtractClaimsState; readonly onOpenReview: (() => void) | undefined }) {
+function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: LibraryPaper; readonly claims: ExtractClaimsState; readonly onOpenReview: ((paperId: string) => void) | undefined }) {
   const button = extractButton({ hasPdf: paper.hasPdf, running: claims.running, paperId: paper.id });
   const report = claims.report?.paperId === paper.id ? claims.report : null;
   return (
@@ -84,8 +84,8 @@ function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: Librar
       )}
       {report?.ok === true && report.proposed > 0 && onOpenReview !== undefined ? (
         <div className="paper-detail-row">
-          <Button variant="primary" size="sm" data-testid="paper-claims-review" onClick={onOpenReview}>
-            到「待確認」
+          <Button variant="primary" size="sm" data-testid="paper-claims-review" onClick={() => { onOpenReview(paper.id); }}>
+            去確認
           </Button>
         </div>
       ) : null}
@@ -107,7 +107,7 @@ function PaperDetail({
   readonly paper: LibraryPaper;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims: ExtractClaimsState | undefined;
-  readonly onOpenReview: (() => void) | undefined;
+  readonly onOpenReview: ((paperId: string) => void) | undefined;
 }) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)

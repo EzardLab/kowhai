@@ -150,7 +150,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
           <div className="panel-body" data-testid="note-claims">
             {claims.confirmed.length === 0 ? (
               <p className="panel-empty" data-testid="note-claims-empty">
-                還沒有確認過的 AI 論點。AI 讀完論文後，在「待確認」確認過的論點會出現在這裡，可以引用到筆記中。
+                還沒有確認過的 AI 論點。AI 讀完論文後，在「任務」確認過的論點會出現在這裡，可以引用到筆記中。
               </p>
             ) : (
               claims.confirmed.map((claim) => (
@@ -177,7 +177,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
             )}
             {claims.waiting === 0 ? null : (
               <p className="panel-empty" data-testid="note-claims-waiting">
-                {`還有 ${String(claims.waiting)} 則論點在「待確認」，確認後才能引用。`}
+                {`還有 ${String(claims.waiting)} 則論點在「任務」等你確認，確認後才能引用。`}
               </p>
             )}
           </div>

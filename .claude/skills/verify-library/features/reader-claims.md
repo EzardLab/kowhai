@@ -8,7 +8,7 @@ When a paper is open in 閱讀器, the claims the AI proposed for it are underli
 - In the panel, under 標註: "AI 論點 · N" (`reader-claim-count`) and one `reader-claim` card per claim (`data-state`, `data-marked`). Hidden when the paper has no claims. Rejected claims are left out everywhere.
 - `reader-claim-go` (前往) selects the mark, or goes to the claim's page when it has none.
 - A claim whose words can't be found in the PDF has no mark and says "引文不符".
-- Confirming or rejecting a claim in 待確認 updates the open reader.
+- Confirming or rejecting a claim in 任務 updates the open reader.
 
 ## How to get to it (user POV)
 

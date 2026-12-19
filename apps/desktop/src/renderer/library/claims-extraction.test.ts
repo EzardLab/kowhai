@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { extractButton, extractionLine } from "./claims-extraction";
 
 describe("extractionLine", () => {
-  it("says how many claims wait in 待確認 and warns about quotes that did not match", () => {
-    expect(extractionLine({ ok: true, paperId: "p", proposed: 7, flagged: 0 })).toBe("AI 提出 7 則論點，等你在「待確認」確認。");
-    expect(extractionLine({ ok: true, paperId: "p", proposed: 7, flagged: 2 })).toBe("AI 提出 7 則論點，等你在「待確認」確認。其中 2 則的引文和原文對不上，請特別留意。");
+  it("says how many claims wait in 任務 and warns about quotes that did not match", () => {
+    expect(extractionLine({ ok: true, paperId: "p", proposed: 7, flagged: 0 })).toBe("AI 提出 7 則論點，等你在「任務」確認。");
+    expect(extractionLine({ ok: true, paperId: "p", proposed: 7, flagged: 2 })).toBe("AI 提出 7 則論點，等你在「任務」確認。其中 2 則的引文和原文對不上，請特別留意。");
   });
 
   it("says when the AI found nothing, and passes a failure's message through", () => {
