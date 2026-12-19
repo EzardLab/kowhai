@@ -60,20 +60,18 @@ function targetOf(suggestion: AnyCollectionSuggestion, paths: ReadonlyMap<string
 
 export function pendingSuggestions(host: ClassifyHost): readonly ClassifySuggestion[] {
   const paths = folderPaths(listPaperCollections(host.library));
-  return listCollectionSuggestions(host.library, { state: "pending" }).flatMap((suggestion) =>
-    suggestion.paperId === undefined
-      ? []
-      : [
-          {
-            id: suggestion.id,
-            paperId: suggestion.paperId,
-            paperTitle: paperTitle(host.library, suggestion.paperId),
-            target: targetOf(suggestion, paths),
-            reason: suggestion.reason,
-            jobId: suggestion.jobId,
-          },
-        ],
-  );
+  return listCollectionSuggestions(host.library, { state: "pending" }).map((suggestion) => {
+    const { paperId, fromCollectionId } = suggestion;
+    const fromFolderPath = fromCollectionId === undefined ? undefined : paths.get(fromCollectionId);
+    return {
+      id: suggestion.id,
+      ...(paperId === undefined ? {} : { paperId, paperTitle: paperTitle(host.library, paperId) }),
+      ...(fromFolderPath === undefined ? {} : { fromFolderPath }),
+      target: targetOf(suggestion, paths),
+      reason: suggestion.reason,
+      jobId: suggestion.jobId,
+    };
+  });
 }
 
 type Mapped = { readonly ok: true; readonly proposal: ProposedSuggestion } | { readonly ok: false; readonly reason: ClassifySkip };
