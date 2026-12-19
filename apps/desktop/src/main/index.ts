@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
-import { LocalFolderStore, LocalPaperFiles, googleAuthorizeUrl } from "@kowhai/sync";
+import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
@@ -78,9 +78,9 @@ const systemCipher: SecretCipher = {
   },
 };
 
-async function openGoogleSignInPage(url: string): Promise<void> {
-  if (!url.startsWith(`${googleAuthorizeUrl}?`)) {
-    throw new Error("Refusing to open a sign-in page that is not Google's");
+async function openGooglePage(url: string): Promise<void> {
+  if (!url.startsWith(`${googleAuthorizeUrl}?`) && !url.startsWith(driveFolderPage)) {
+    throw new Error("Refusing to open a page that is not Google's sign-in or a Drive folder");
   }
   await shell.openExternal(url);
 }
@@ -119,7 +119,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
     tokens: new GoogleTokenStore(dataDir, systemCipher),
     binding: new AccountBindingFile(dataDir),
     host,
-    openUrl: openGoogleSignInPage,
+    openUrl: openGooglePage,
     unavailableMessage: useFolder
       ? "Syncing through a test folder instead of Google Drive."
       : "This build has no Google sign-in client.",
@@ -177,6 +177,7 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
   ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
+  ipcMain.handle(ipcChannels.googleOpenDrive, () => account.openDrive());
   ipcMain.handle(ipcChannels.libraryGetNote, () => host.note);
   ipcMain.handle(ipcChannels.librarySetNote, (_event, note: unknown) => {
     if (typeof note !== "string") {

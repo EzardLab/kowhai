@@ -25,6 +25,7 @@ import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
 import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
+import { openDriveFeature } from "./features/open-drive.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
@@ -683,6 +684,7 @@ const features = {
   "folder-suggestions": folderSuggestionsFeature,
   "library-mcp": libraryMcpFeature,
   "icon-buttons": iconButtonsFeature,
+  "open-drive": openDriveFeature,
 };
 
 async function loadSeed() {

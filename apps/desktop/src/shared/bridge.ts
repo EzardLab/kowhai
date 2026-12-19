@@ -125,6 +125,7 @@ export interface GoogleBridge {
   readonly status: () => Promise<GoogleAccountStatus>;
   readonly signIn: () => Promise<GoogleAccountStatus>;
   readonly signOut: () => Promise<GoogleAccountStatus>;
+  readonly openDrive: () => Promise<GoogleAccountStatus>;
 }
 
 export interface KowhaiBridge {
@@ -163,6 +164,7 @@ export const ipcChannels = {
   googleStatus: "google:status",
   googleSignIn: "google:sign-in",
   googleSignOut: "google:sign-out",
+  googleOpenDrive: "google:open-drive",
 } as const;
 
 function hasString(value: object, key: string): boolean {

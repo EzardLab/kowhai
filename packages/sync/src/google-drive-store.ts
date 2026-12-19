@@ -18,6 +18,7 @@ import { RemoteStoreError, type RemoteFile, type RemoteStore } from "./remote-st
 
 export const driveFileScope = "https://www.googleapis.com/auth/drive.file";
 export const defaultDriveApiBase = "https://www.googleapis.com";
+export const driveFolderPage = "https://drive.google.com/drive/folders/";
 
 const folderMimeType = "application/vnd.google-apps.folder";
 const shortcutMimeType = "application/vnd.google-apps.shortcut";
@@ -328,6 +329,16 @@ export class GoogleDriveStore implements RemoteStore, RemotePaperFiles {
       body: content,
     });
     return checked(parseDriveFile(text), "updated file");
+  }
+
+  async folderPage(email: string): Promise<string> {
+    const known = await this.#folder();
+    const id = (await this.get(known)) === undefined ? await this.#folder() : known;
+    const url = new URL(`${driveFolderPage}${encodeURIComponent(id)}`);
+    if (email !== "") {
+      url.searchParams.set("authuser", email);
+    }
+    return url.href;
   }
 
   #folder(): Promise<string> {
