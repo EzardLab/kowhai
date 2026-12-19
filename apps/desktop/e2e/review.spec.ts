@@ -101,13 +101,13 @@ test("reviews claims with the keyboard, rejects with a ready reason and opens th
 
   await window.getByTestId("review-open-page").first().click();
   await expect(window.getByTestId("reader-notice")).toContainText("Attention Is All You Need");
-  await expect(window.getByTestId("app-root")).toHaveAttribute("data-screen", "review");
+  await expect(window.getByTestId("app-root")).toHaveAttribute("data-screen", "tasks");
 
   await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await window.getByTestId("home-tab").getByRole("tab").click();
   await window.getByTestId("review-open-page").first().click();
   await expect(window.getByTestId("reader-notice")).toContainText("Attention Is All You Need");
-  await expect(window.getByTestId("app-root")).toHaveAttribute("data-screen", "review");
+  await expect(window.getByTestId("app-root")).toHaveAttribute("data-screen", "tasks");
   await app.close();
 });
