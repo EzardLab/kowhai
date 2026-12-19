@@ -43,9 +43,9 @@ export async function lastPlaceFeature({ evidence }) {
     current = await launch(userDataDir);
     const startsInLibrary = (await screenOf(current.window)) === "library";
     await current.app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setBounds({ x: 60, y: 60, width: 1120, height: 700 });
+      BrowserWindow.getAllWindows()[0]?.setBounds({ x: 10, y: 60, width: 1000, height: 640 });
     });
-    const sized = await waitFor(async () => (await bounds(current.app)).width === 1120);
+    const sized = await waitFor(async () => (await bounds(current.app)).width === 1000);
     await current.window.getByTestId("nav-reader").click();
     await current.window.getByTestId("open-pdf").setInputFiles(paperFile);
     const reader = current.window.frameLocator('[data-testid="reader-frame"]');

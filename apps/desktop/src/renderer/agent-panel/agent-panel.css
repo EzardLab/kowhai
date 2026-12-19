@@ -1,8 +1,10 @@
 .agent-panel {
+  position: relative;
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-direction: column;
-  width: clamp(360px, 38vw, 640px);
+  width: var(--panel-agent, clamp(360px, 38vw, 640px));
+  min-width: 320px;
   box-sizing: border-box;
   background: var(--surface-raised);
   border-left: 1px solid var(--line);

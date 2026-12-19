@@ -18,7 +18,7 @@ Open a PDF, go to page 3, quit and start Kowhai again: the same page is on scree
 
 `pnpm verify --feature last-place`. The driver uses its own profile:
 
-1. Sets the window to 1120 x 700, opens `apps/desktop/e2e/fixtures/eight-page-paper.pdf` and goes to page 3. Screenshot `last-place-left`.
+1. Sets the window to 1000 x 640, opens `apps/desktop/e2e/fixtures/eight-page-paper.pdf` and goes to page 3. Screenshot `last-place-left`.
 2. Restarts: `app-root` has `data-screen="reader"`, `open-pdf-name` and `reader-page` show the paper on page 3, and the window has the same size. Screenshot `last-place-reader`.
 3. Picks 未分類, closes the folder column and restarts: `app-crumb` shows 書庫 / 未分類 and there is no `folder-column`. Screenshot `last-place-library`.
 4. Clicks 閱讀器: the paper opens on page 3.

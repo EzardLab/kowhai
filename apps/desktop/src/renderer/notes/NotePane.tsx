@@ -3,6 +3,7 @@ import { Collaboration } from "@tiptap/extension-collaboration";
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { EmptyState } from "../shell/EmptyState";
+import { PanelHandle } from "../shell/PanelHandle";
 import { AnnotationItem, Button, IconButton, type IconName } from "../ui";
 import { AnnotationQuote } from "./annotation-quote";
 import { ClaimQuote } from "./claim-quote";
@@ -105,6 +106,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
         </div>
       </div>
       <aside className="panel note-panel" aria-label="可以引用的標註和論點">
+        <PanelHandle panel="notes-quotes" />
         <section className="note-panel-section" aria-label="這篇論文的標註">
           <div className="panel-head">
             <span className="text-label">標註</span>
