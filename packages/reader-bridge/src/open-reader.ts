@@ -23,6 +23,7 @@ export interface OpenReaderRequest {
   readonly viewState?: SavedViewState;
   readonly sidebar?: SidebarLayout;
   readonly onReady?: () => void;
+  readonly css?: string;
   readonly onPageChange?: (page: number) => void;
   readonly onViewStateChange?: (state: SavedViewState) => void;
   readonly onViewModeChange?: (mode: ViewMode) => void;
@@ -141,7 +142,7 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     })
     .catch(request.onError);
   const controls = readerViewControls(reader);
-  styleReader(frame, readerCss);
+  styleReader(frame, readerCss, request.css ?? "");
   watchViewContextMenus(frame, reader, request.onError);
   const shortcuts = request.shortcuts;
   if (shortcuts !== undefined) {
@@ -216,6 +217,7 @@ export interface OpenAnnotatedReaderRequest {
   readonly authorNameOf: (authorId: string) => string;
   readonly stored: readonly StoredAnnotation[];
   readonly store: AnnotationStore;
+  readonly css?: string;
   readonly startAt?: { readonly storedId?: string; readonly page: number };
   readonly viewState?: SavedViewState;
   readonly sidebar?: SidebarLayout;
@@ -261,6 +263,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.onPageChange === undefined ? {} : { onPageChange: request.onPageChange }),
     ...(request.onViewStateChange === undefined ? {} : { onViewStateChange: request.onViewStateChange }),
     ...(request.onViewModeChange === undefined ? {} : { onViewModeChange: request.onViewModeChange }),
+    ...(request.css === undefined ? {} : { css: request.css }),
     ...(request.sidebar === undefined ? {} : { sidebar: request.sidebar }),
     ...(request.onSidebarChange === undefined ? {} : { onSidebarChange: request.onSidebarChange }),
     ...(request.shortcuts === undefined ? {} : { shortcuts: request.shortcuts }),

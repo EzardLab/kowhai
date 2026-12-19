@@ -136,7 +136,7 @@ function framesIn(node: Node): readonly HTMLIFrameElement[] {
   return element.nodeName === "IFRAME" ? [element as HTMLIFrameElement, ...nested] : nested;
 }
 
-function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTMLIFrameElement, doc: Document) => void): void {
+export function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTMLIFrameElement, doc: Document) => void): void {
   const doc = frame.contentDocument;
   if (doc === null) {
     return;

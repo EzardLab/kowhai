@@ -109,6 +109,13 @@
   font-family: var(--font-mono);
 }
 
+.agent-terminal-screen .xterm .xterm-scrollable-element > .scrollbar > .slider {
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: padding-box;
+}
+
 .agent-terminal-over {
   display: flex;
   flex: none;

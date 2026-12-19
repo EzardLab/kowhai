@@ -6,6 +6,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 |---|---|---|
 | Open the app | `open-app` | [open-app.md](open-app.md) |
 | App shell and navigation | `app-shell` | [app-shell.md](app-shell.md) |
+| Library column widths | `library-columns` | [library-columns.md](library-columns.md) |
 | Read a PDF and highlight it | `read-pdf` | [read-pdf.md](read-pdf.md) |
 | Save, recolour and delete highlights | `annotate-pdf` | [annotate-pdf.md](annotate-pdf.md) |
 | Keep text boxes, image areas and ink | `annotate-shapes` | [annotate-shapes.md](annotate-shapes.md) |
@@ -22,6 +23,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |
 | Ask the AI for a paper's claims | `extract-claims` | [extract-claims.md](extract-claims.md) |
+| Scrollbars | `scrollbars` | [scrollbars.md](scrollbars.md) |
 | Import papers | `import` | [import.md](import.md) |
 | Zotero folders (資料夾) | `zotero-folders` | [zotero-folders.md](zotero-folders.md) |
 | PDFs from a Zotero export with files | `zotero-pdfs` | [zotero-pdfs.md](zotero-pdfs.md) |

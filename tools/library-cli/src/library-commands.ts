@@ -252,12 +252,18 @@ async function library(deps: CommandDeps): Promise<CliLibrary | CommandResult> {
 function suggestionRows(
   suggestions: readonly CliSuggestion[],
 ): Record<string, unknown>[] {
-  return suggestions.map((item) => ({
-    id: item.id,
-    paper: item.paperTitle,
-    folder: item.newFolder ? `${item.folder} (new)` : item.folder,
-    reason: item.reason,
-  }));
+  return suggestions.map((item) => {
+    const folder = item.newFolder ? `${item.folder} (new)` : item.folder;
+    return {
+      id: item.id,
+      paper: item.paperTitle ?? "(empty folder)",
+      folder:
+        item.fromFolder === undefined
+          ? folder
+          : `${item.fromFolder} -> ${folder}`,
+      reason: item.reason,
+    };
+  });
 }
 
 const proposalHelp =

@@ -16,6 +16,7 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
+import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
@@ -185,7 +186,12 @@ async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | 
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
       pid: process.pid,
-      calls: new Map([libraryAgentCall(host, listPapersCall), libraryAgentCall(host, agentClassifyCalls[0]), libraryAgentCall(host, agentClassifyCalls[1])]),
+      calls: new Map([
+        libraryAgentCall(host, listPapersCall),
+        libraryAgentCall(host, agentClassifyCalls[0]),
+        libraryAgentCall(host, agentClassifyCalls[1]),
+        libraryAgentCall(host, folderChangesCall),
+      ]),
     });
   } catch (error) {
     console.error("Agents cannot reach the library this session", error);

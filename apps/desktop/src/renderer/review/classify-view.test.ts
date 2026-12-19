@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClassifySuggestion } from "../../shared/classify";
-import { groupSuggestions } from "./classify-view";
+import { groupSuggestions, paperCount } from "./classify-view";
 
 const suggestion = (id: string, target: ClassifySuggestion["target"], paperTitle = `Paper ${id}`): ClassifySuggestion => ({ id, paperId: `p-${id}`, paperTitle, target, reason: `reason ${id}`, jobId: "j1" });
 
@@ -21,6 +21,12 @@ describe("folder suggestion groups", () => {
       ["Safety", true, ["6"]],
     ]);
     expect(new Set(groups.map((group) => group.key)).size).toBe(4);
+  });
+
+  it("puts an empty folder and a paper for it in one group, and counts only papers", () => {
+    const target = { kind: "new", name: "Plasma" } as const;
+    const groups = groupSuggestions([{ id: "0", target, reason: "r", jobId: "j1" }, suggestion("1", target)]);
+    expect(groups.map((group) => [group.items.length, paperCount(group.items)])).toEqual([[2, 1]]);
   });
 
   it("gives no groups for no suggestions", () => {

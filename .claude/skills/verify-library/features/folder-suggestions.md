@@ -7,6 +7,7 @@ When Claude Code proposes folders for papers through `library-cli classify propo
 - 待確認 has two tabs, 主張 and 分類建議, each with its pending count. It opens on 分類建議 when no claim waits and a folder suggestion does.
 - Suggestions are grouped by target folder: existing folders first (shown by their full path), then folders that do not exist yet, marked 新資料夾，同意時會建立. Each row shows the paper title and the agent's reason.
 - 同意 files the paper (creating the folder first when it is new). 退回 opens an optional reason and removes the suggestion. A group with more than one paper has 整組同意（N）, which accepts them one after another.
+- A row can also read 建立空資料夾 (no paper) or 從「folder」移到這裡 (`classify-from`, a move). Those come from `kowhai-library` in the AI 對話 panel; `pnpm verify --feature agent-panel` drives the first.
 - The list updates by itself when an agent proposes more while the screen is open.
 
 ## How to get to it (user POV)
