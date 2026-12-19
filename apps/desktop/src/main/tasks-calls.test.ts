@@ -1,0 +1,82 @@
+import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, rejectClaim, startJob, type Library, type Member, type NewJob, type Result } from "@kowhai/core";
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import { isTaskList } from "../shared/tasks";
+import { listTasks, taskProblem } from "./tasks-calls";
+
+function must<T>(result: Result<T>): T {
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+  return result.value;
+}
+
+function setup(): { readonly library: Library; readonly owner: Member; readonly paperId: string; readonly start: (job: NewJob) => string } {
+  let id = 0;
+  let second = 0;
+  const library = openLibrary(new Y.Doc(), {
+    newId: () => `id-${String((id += 1)).padStart(3, "0")}`,
+    now: () => new Date(Date.UTC(2026, 11, 19, 9, 0, (second += 1))).toISOString(),
+  });
+  const owner = must(ensureMember(library, { id: "owner", name: "Owner", color: "#F2B705" }));
+  const paperId = must(addPaper(library, owner.id, { csl: { type: "article-journal", title: "Loop twin" } })).id;
+  return { library, owner, paperId, start: (job) => must(startJob(library, owner.id, job)).id };
+}
+
+describe("listTasks", () => {
+  it("lists every job newest first with its status", () => {
+    const { library, paperId, start } = setup();
+    const cutOff = start({ kind: "find-papers", paperIds: [], topic: "cut off" });
+    const done = start({ kind: "classify", paperIds: [paperId] });
+    must(finishJob(library, done, { outcome: "succeeded" }));
+    const failed = start({ kind: "extract-claims", paperIds: [paperId] });
+    must(finishJob(library, failed, { outcome: "failed", summary: "timeout" }));
+    const stopped = start({ kind: "find-papers", paperIds: [], topic: "stopped" });
+    must(finishJob(library, stopped, { outcome: "cancelled" }));
+    const live = start({ kind: "find-papers", paperIds: [], topic: "loop twins" });
+
+    const tasks = listTasks(library, [{ runningJob: live }, { runningJob: undefined }]);
+    expect(tasks.map((task) => [task.id, task.state])).toEqual([
+      [live, "running"],
+      [stopped, "cancelled"],
+      [failed, "failed"],
+      [done, "succeeded"],
+      [cutOff, "unfinished"],
+    ]);
+    expect(tasks[0]?.subject).toBe("loop twins");
+    expect(tasks[2]).toMatchObject({ subject: "Loop twin", problem: "超過時間沒有完成，已停止。" });
+    expect(isTaskList(tasks)).toBe(true);
+  });
+
+  it("counts what a job proposed and how much of it still waits for a person", () => {
+    const { library, owner, paperId, start } = setup();
+    const job = start({ kind: "extract-claims", paperIds: [paperId] });
+    const claim = { page: 0, quote: { exact: "q", prefix: "", suffix: "" }, quoteCheck: "matched" as const };
+    const [first] = must(proposeClaims(library, { jobId: job, paperId, claims: [{ ...claim, text: "one" }, { ...claim, text: "two" }] }));
+    must(finishJob(library, job, { outcome: "succeeded" }));
+    if (first === undefined) {
+      throw new Error("Expected a claim");
+    }
+    must(rejectClaim(library, first, owner, "not useful"));
+    expect(listTasks(library, [])[0]).toMatchObject({ proposed: 2, waiting: 1 });
+  });
+});
+
+describe("taskProblem", () => {
+  it("explains a stored failure, and shows an unknown one as it is", () => {
+    expect(taskProblem("bad-papers: papers: expected array")).toContain("回覆格式不對");
+    expect(taskProblem("claude-error: Please log in: /login")).toBe("Claude Code 回報錯誤：Please log in: /login");
+    expect(taskProblem("No paper p1")).toBe("No paper p1");
+    expect(taskProblem(undefined)).toBe("沒有留下失敗的原因。");
+  });
+});
+
+describe("isTaskList", () => {
+  it("refuses an unknown status or a bad count", () => {
+    const task = { id: "a", kind: "classify", state: "succeeded", subject: "", startedAt: "2026-12-19T09:00:00.000Z", proposed: 0, waiting: 0 };
+    expect(isTaskList([task])).toBe(true);
+    expect(isTaskList([{ ...task, state: "paused" }])).toBe(false);
+    expect(isTaskList([{ ...task, waiting: -1 }])).toBe(false);
+    expect(isTaskList(null)).toBe(false);
+  });
+});

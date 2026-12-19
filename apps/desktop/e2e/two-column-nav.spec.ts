@@ -21,7 +21,7 @@ test("the icon rail moves between sections and the folders column shows only on 
   const rail = window.getByTestId("app-nav");
   const column = window.getByTestId("folder-column");
   await expect(rail.getByRole("button", { name: "書庫" })).toHaveAttribute("aria-current", "page");
-  await expect(rail.getByTestId("rail-paused").getByRole("button")).toHaveText(["待確認", "找論文"]);
+  await expect(rail.getByTestId("rail-paused").getByRole("button")).toHaveText(["待確認", "找論文", "任務"]);
   expect((await rail.boundingBox())?.width).toBe(48);
   await expect(column).toBeVisible();
   await expect(window.getByTestId("nav-all-papers")).toContainText("5");

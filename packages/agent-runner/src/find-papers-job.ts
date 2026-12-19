@@ -40,6 +40,7 @@ export interface FindPapersJobInput extends Omit<FindPapersOptions, "topic"> {
   readonly requestedBy: string;
   readonly lookup: PaperLookup;
   readonly find?: (options: FindPapersOptions) => Promise<FindPapersResult>;
+  readonly onJobStarted?: (jobId: string) => void;
 }
 
 export type FindPapersJobError = FindPapersError | { readonly kind: "library"; readonly code: string; readonly message: string };
@@ -157,12 +158,13 @@ async function sortFound(library: Library, lookup: PaperLookup, found: readonly 
 }
 
 export async function runFindPapersJob(library: Library, input: FindPapersJobInput): Promise<FindPapersJobResult> {
-  const { requestedBy, lookup, find = findPapers, onEvent, ...options } = input;
+  const { requestedBy, lookup, find = findPapers, onEvent, onJobStarted, ...options } = input;
   const started = startJob(library, requestedBy, { kind: "find-papers", paperIds: [], topic: cleanTopic(options.topic) });
   if (!started.ok) {
     return { ok: false, job: undefined, error: libraryError(started) };
   }
   const jobId = started.value.id;
+  onJobStarted?.(jobId);
   let model: string | undefined;
   const result = await find({
     ...options,

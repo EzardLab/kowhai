@@ -17,6 +17,7 @@ import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
+import { tasksFeature } from "./features/tasks.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
@@ -550,6 +551,7 @@ const features = {
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
   "find-papers": findPapersFeature,
+  tasks: tasksFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,

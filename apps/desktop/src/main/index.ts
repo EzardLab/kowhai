@@ -28,6 +28,7 @@ import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
+import { serveTasks } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -223,6 +224,7 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
   serveClaims(ipcMain, host, claims);
   app.on("will-quit", () => claims.cancel());
+  serveTasks(ipcMain, host, [findPapers, claims]);
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));

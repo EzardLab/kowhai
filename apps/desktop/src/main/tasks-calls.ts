@@ -1,0 +1,99 @@
+import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, type Job, type Library } from "@kowhai/core";
+import { tasksChannel, type TaskRecord, type TaskState } from "../shared/tasks";
+import { serveLibraryCall, type IpcHandle } from "./library-calls";
+import type { LibraryHost } from "./library-host";
+
+export interface JobRunner {
+  readonly runningJob: string | undefined;
+}
+
+interface Output {
+  readonly jobId: string;
+  readonly state: string;
+}
+
+interface OutputCount {
+  readonly proposed: number;
+  readonly waiting: number;
+}
+
+const problems: ReadonlyMap<string, string> = new Map([
+  ["not-installed", "找不到 Claude Code。請先安裝並登入 Claude Code。"],
+  ["bad-cwd", "無法啟動 Claude Code。"],
+  ["spawn-failed", "無法啟動 Claude Code。"],
+  ["timeout", "超過時間沒有完成，已停止。"],
+  ["exited", "Claude Code 意外結束。"],
+  ["bad-output", "AI 的回覆格式不對，沒有存任何結果。"],
+  ["bad-claims", "AI 的回覆格式不對，沒有存任何結果。"],
+  ["bad-papers", "AI 的回覆格式不對，沒有存任何結果。"],
+  ["no-pages", "這份 PDF 讀不到文字，可能是掃描檔。"],
+  ["no-text", "這份 PDF 讀不到文字，可能是掃描檔。"],
+]);
+
+const claudeError = "claude-error: ";
+
+export function taskProblem(summary: string | undefined): string {
+  if (summary === undefined || summary === "") {
+    return "沒有留下失敗的原因。";
+  }
+  if (summary.startsWith(claudeError)) {
+    return `Claude Code 回報錯誤：${summary.slice(claudeError.length)}`;
+  }
+  return problems.get(summary.split(":", 1)[0] ?? "") ?? summary;
+}
+
+function stateOf(job: Job, running: ReadonlySet<string>): TaskState {
+  if (job.finishedAt !== undefined) {
+    return job.outcome ?? "unfinished";
+  }
+  return running.has(job.id) ? "running" : "unfinished";
+}
+
+function subjectOf(library: Library, job: Job): string {
+  if (job.topic !== undefined) {
+    return job.topic;
+  }
+  const [only, ...others] = job.paperIds;
+  if (only === undefined) {
+    return "";
+  }
+  if (others.length > 0) {
+    return `${String(job.paperIds.length)} 篇論文`;
+  }
+  const title = getPaper(library, only)?.csl.title.trim();
+  return title === undefined ? "已不在書庫的論文" : title === "" ? "未命名論文" : title;
+}
+
+function countOutputs(library: Library): ReadonlyMap<string, OutputCount> {
+  const outputs: readonly Output[] = [...listClaims(library), ...listPaperCandidates(library), ...listCollectionSuggestions(library)];
+  const counts = new Map<string, OutputCount>();
+  for (const { jobId, state } of outputs) {
+    const { proposed, waiting } = counts.get(jobId) ?? { proposed: 0, waiting: 0 };
+    counts.set(jobId, { proposed: proposed + 1, waiting: waiting + (state === "pending" ? 1 : 0) });
+  }
+  return counts;
+}
+
+export function listTasks(library: Library, runners: readonly JobRunner[]): readonly TaskRecord[] {
+  const running = new Set(runners.flatMap(({ runningJob }) => (runningJob === undefined ? [] : [runningJob])));
+  const counts = countOutputs(library);
+  return listJobs(library)
+    .reverse()
+    .map((job) => {
+      const state = stateOf(job, running);
+      return {
+        id: job.id,
+        kind: job.kind,
+        state,
+        subject: subjectOf(library, job),
+        startedAt: job.startedAt,
+        ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
+        ...(counts.get(job.id) ?? { proposed: 0, waiting: 0 }),
+        ...(state === "failed" ? { problem: taskProblem(job.summary) } : {}),
+      };
+    });
+}
+
+export function serveTasks(ipc: IpcHandle, host: LibraryHost, runners: readonly JobRunner[]): void {
+  serveLibraryCall(ipc, host, { channel: tasksChannel, parse: () => true, run: (served) => listTasks(served.library, runners) });
+}
