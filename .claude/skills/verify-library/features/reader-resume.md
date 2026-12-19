@@ -10,14 +10,14 @@ Each paper reopens on the page, zoom, scroll position and page layout you left i
 
 ## How to get to it (user POV)
 
-Open a long PDF, zoom in and go to page 5. Quit the app, start it again and open the same PDF: it is on page 5 at the same zoom.
+Open a long PDF, zoom in and go to page 5. Quit the app and start it again: the PDF is open on page 5 at the same zoom.
 
 ## Driving it with Playwright Electron
 
 `pnpm verify --feature reader-resume`. The driver uses its own profile:
 
 1. Opens `apps/desktop/e2e/fixtures/eight-page-paper.pdf`, clicks the reader's Zoom In twice and Next Page four times; `reader-page` shows 5. Screenshot `reader-resume-left`.
-2. Restarts the app with the same profile and opens the same file: `reader-page` shows 5 and page 5 is as wide as before. Screenshot `reader-resume-reopened`.
+2. Restarts the app with the same profile, which opens the paper by itself ([last-place.md](last-place.md)): `reader-page` shows 5 and page 5 is as wide as before. Screenshot `reader-resume-reopened`.
 3. Opens `sample-paper.pdf` (page 1), then the eight-page paper again (page 5).
 
 End state that proves it: six passing checks and the two screenshots.

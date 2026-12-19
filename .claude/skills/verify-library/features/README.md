@@ -13,6 +13,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Open the Google Drive folder | `open-drive` | [open-drive.md](open-drive.md) |
 | Notes on a paper | `notes` | [notes.md](notes.md) |
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
+| Start where you left off | `last-place` | [last-place.md](last-place.md) |
 | Open a paper's PDF from the library | `open-synced-pdf` | [open-synced-pdf.md](open-synced-pdf.md) |
 | Quote an AI claim in a note | `claim-quote` | [claim-quote.md](claim-quote.md) |
 | Relocate a highlight that lost its place | `relocate-annotation` | [relocate-annotation.md](relocate-annotation.md) |

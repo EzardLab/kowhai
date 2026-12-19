@@ -11,10 +11,13 @@ async function launch(userDataDir: string): Promise<{ readonly app: ElectronAppl
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
   await wideWindow(app, window);
+  return { app, window };
+}
+
+async function chooseSample(window: Page): Promise<void> {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(sample());
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
-  return { app, window };
 }
 
 function viewerOf(window: Page) {
@@ -62,6 +65,7 @@ test("keeps ink, text box and image annotations after the app restarts", async (
   const apps: ElectronApplication[] = [];
   try {
     const opened = await launch(userDataDir);
+    await chooseSample(opened.window);
     apps.push(opened.app);
     const events = opened.window.getByTestId("annotation-event");
     const page = await pointerOnFirstPage(opened.window);

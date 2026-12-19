@@ -53,8 +53,8 @@ test("reopens each paper on the page and zoom where it was left, also after a re
   window = await app.firstWindow();
   await wideWindow(app, window);
 
-  await openInReader(window, fixture("eight-page-paper.pdf"));
-  await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "5");
+  await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+  await expect(window.getByTestId("reader-page")).toHaveAttribute("data-page", "5", { timeout: 30_000 });
   expect(Math.abs((await pageWidth(window, 5)) - zoomedWidth)).toBeLessThan(2);
   await window.screenshot({ path: test.info().outputPath("reader-resume.png") });
 

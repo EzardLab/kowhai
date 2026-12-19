@@ -35,6 +35,10 @@ const reader = (window) => window.frameLocator('[data-testid="reader-frame"]');
 async function open(window) {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(paperFile);
+  return paperShown(window);
+}
+
+function paperShown(window) {
   return waitFor(() => reader(window).frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().isVisible(), 30_000);
 }
 
@@ -80,7 +84,7 @@ export async function readerLayoutFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    const reopened = current.sized && (await open(current.window));
+    const reopened = current.sized && (await paperShown(current.window));
     const stillHidden =
       (await waitFor(async () => !(await current.window.getByTestId("reader-panel").isVisible()))) &&
       !(await reader(current.window).locator(".sidebar-content").isVisible());

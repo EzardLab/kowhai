@@ -57,13 +57,6 @@ test("a PDF opened in the reader opens again after a restart without choosing th
   await wideWindow(app, window);
   const viewer = () => window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
 
-  await window.getByTestId("nav-reader").click();
-  await expect(window.getByTestId("reader-empty")).toBeVisible();
-  const shelf = window.getByTestId("reader-shelf-paper");
-  await expect(shelf).toHaveCount(1);
-  await expect(shelf).toContainText("sample-paper");
-  await window.screenshot({ path: test.info().outputPath("reader-shelf.png") });
-  await shelf.click();
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect(viewer().locator(".textLayer span", { hasText: "People and agents read" }).first()).toBeVisible({ timeout: 30_000 });
   await expect(window.getByTestId("reader-notice")).toHaveCount(0);

@@ -1,9 +1,12 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 
 const slowRunnerWindowShowTimeout = 30_000;
 
 test("opens the app window", async () => {
-  const app = await electron.launch({ args: ["."] });
+  const app = await electron.launch({ args: [".", `--user-data-dir=${mkdtempSync(join(tmpdir(), "kowhai-e2e-open-"))}`] });
   const window = await app.firstWindow();
 
   await expect(window.getByTestId("app-root")).toBeVisible();

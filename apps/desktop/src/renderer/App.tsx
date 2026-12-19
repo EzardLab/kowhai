@@ -9,13 +9,14 @@ import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { useRoute } from "./hooks/use-route";
 import { FolderColumn } from "./library/FolderColumn";
-import { allPapers, folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
+import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { AppRail, type RailState } from "./shell/AppRail";
+import { lastPlace, reopenLastPaper } from "./shell/last-place";
 import { libraryPress, railGroups } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
@@ -53,17 +54,25 @@ export function App() {
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);
   }, []);
+  const onOpened = useCallback((name: string, paperId: string) => {
+    setPdfName(name);
+    lastPlace.update({ paperId });
+  }, []);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
     setSampleLibrary(true);
   }
   const papers = sampleLibrary ? samplePapers : realLibrary.papers;
   const collections = sampleLibrary ? sampleData.collections : realLibrary.collections;
-  const [chosenFolder, setFolder] = useState<LibraryFolder>(allPapers);
+  const [chosenFolder, setFolder] = useState<LibraryFolder>(() => lastPlace.current().folder);
   const folder = shownFolder(collections, chosenFolder);
   const folderName = folderTitle(collections, folder);
   const shownPapers = papersInFolder(papers, collections, folder);
-  const [columnHidden, setColumnHidden] = useState(false);
+  const [columnHidden, setColumnHidden] = useState(() => lastPlace.current().columnHidden);
+  const hideColumn = (hidden: boolean) => {
+    setColumnHidden(hidden);
+    lastPlace.update({ columnHidden: hidden });
+  };
   const [popoverOpen, setPopoverOpen] = useState(false);
   const peekRef = useRef<HTMLDivElement>(null);
   const onLibrary = route.screen === "library";
@@ -77,10 +86,14 @@ export function App() {
   const go = (screen: Screen) => {
     const next: Route = { screen, sample: screen === "library" && sampleLibrary };
     setPopoverOpen(false);
+    lastPlace.update({ screen });
     navigate(next);
   };
   const pressRail = (id: string) => {
     if (id !== "library") {
+      if (id === "reader" && pdfName === null) {
+        reopenLastPaper();
+      }
       go(id);
       return;
     }
@@ -89,7 +102,7 @@ export function App() {
         go("library");
         return;
       case "toggle-column":
-        setColumnHidden(!columnHidden);
+        hideColumn(!columnHidden);
         setPopoverOpen(false);
         return;
       case "toggle-popover":
@@ -98,6 +111,9 @@ export function App() {
   };
   const pick = (next: LibraryFolder) => {
     setFolder(next);
+    if (!sampleLibrary) {
+      lastPlace.update({ folder: next });
+    }
     setPopoverOpen(false);
     go("library");
   };
@@ -183,7 +199,7 @@ export function App() {
             variant="column"
             {...folderProps}
             onCollapse={() => {
-              setColumnHidden(true);
+              hideColumn(true);
             }}
           />
         ) : null}
@@ -213,7 +229,7 @@ export function App() {
                         ? {}
                         : {
                             onPin: () => {
-                              setColumnHidden(false);
+                              hideColumn(false);
                               setPopoverOpen(false);
                             },
                           })}
@@ -237,7 +253,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={setPdfName} onReadingChange={onReadingChange} />
+          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={onOpened} onReadingChange={onReadingChange} />
         </main>
         {agentPanel === "unopened" ? null : (
           <AgentPanel

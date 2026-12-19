@@ -8,6 +8,10 @@ const fixture = (name: string) => join(test.info().project.testDir, "fixtures", 
 async function openPaper(window: Page) {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
+  return shownPaper(window);
+}
+
+async function shownPaper(window: Page) {
   const reader = window.frameLocator('[data-testid="reader-frame"]');
   await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });
   return reader;
@@ -73,7 +77,7 @@ test("hides the annotation panel and the reader sidebar for more room and keeps 
   window = await app.firstWindow();
 
   await sizeWindow(app, window);
-  reader = await openPaper(window);
+  reader = await shownPaper(window);
   await expect(window.getByTestId("reader-panel")).toBeHidden();
   await expect(reader.locator(".sidebar-content")).toBeHidden();
   await expect.poll(async () => Math.abs((await pdfWidth(window)) - roomiest)).toBeLessThan(2);
