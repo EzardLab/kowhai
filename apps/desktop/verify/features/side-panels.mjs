@@ -9,10 +9,15 @@ const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 async function launch(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
-  const window = await app.firstWindow();
-  await wideWindow(app, window);
-  await window.getByTestId("folder-column").waitFor({ state: "visible", timeout: 15_000 });
-  return { app, window };
+  try {
+    const window = await app.firstWindow();
+    await wideWindow(app, window);
+    await window.getByTestId("folder-column").waitFor({ state: "visible", timeout: 15_000 });
+    return { app, window };
+  } catch (error) {
+    await app.close().catch(() => app.process().kill());
+    throw error;
+  }
 }
 
 async function panelWidth(window, id) {
@@ -66,6 +71,8 @@ export async function sidePanelsFeature({ evidence }) {
     const reader = await drag(window, "reader-annotations", -120);
     const readerBack = await drag(window, "reader-annotations", 40);
     shots.push(await evidence.screenshot(window, "side-panels-reader.png"));
+    await window.getByTestId("nav-library").click();
+    await window.getByTestId("folder-column").waitFor({ state: "visible", timeout: 15_000 });
     await current.app.close();
 
     current = await launch(userDataDir);
