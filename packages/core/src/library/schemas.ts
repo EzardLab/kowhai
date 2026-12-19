@@ -167,3 +167,16 @@ export const suggestionFieldsSchema = z
     ({ paperId, fromCollectionId, target }) => paperId !== undefined || (fromCollectionId === undefined && target.kind === "new"),
     "A suggestion without a paper can only make a new collection",
   );
+
+export const removalTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("paper"), paperId: idSchema }),
+  z.object({ kind: z.literal("collection"), collectionId: idSchema }),
+]);
+
+export const removalFieldsSchema = z.object({
+  id: idSchema,
+  jobId: idSchema,
+  target: removalTargetSchema,
+  reason: z.string().trim().min(1).max(500),
+  proposedAt: timestampSchema,
+});

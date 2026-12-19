@@ -1,0 +1,24 @@
+# 0028 An agent can ask to delete papers and folders, and a member approves each one
+
+Date: 2026-12-19. Extends [0023](0023-agent-folder-changes.md), which left deleting to the person. Ezard asked that the agent can start a deletion of a folder or a paper.
+
+## Decision
+
+An agent can ask to delete a paper from the library or a folder, each with a reason. Nothing is deleted until a member approves it, and an agent cannot approve.
+
+Core stores these as removal suggestions, in a part of the library of their own (`removalSuggestions`). `proposeRemovals` adds them, `verifyRemovalSuggestion` approves and deletes in one transaction, `rejectRemovalSuggestion` keeps the item.
+
+## What an approval deletes
+
+- **A paper:** the paper with its highlights, comments, note and claims, and its place in every folder. The same as `removePaper`.
+- **A folder:** the folder and the folders inside it. Its papers stay in the library. The same as deleting it in the 資料夾 column.
+
+## Why each choice
+
+- **Apart from folder suggestions.** Every folder suggestion ends in a folder, and its types say so. An older Kowhai ignores the new part, so it can never take a deletion for something else.
+- **An approval whose paper or folder has already gone succeeds.** The end state is the one that was asked for, and the suggestion does not stay stuck.
+
+## Limits
+
+- The PDF file itself stays in Kowhai's data folder and on Google Drive. Nothing in Kowhai deletes PDF files yet.
+- An older Kowhai that syncs the same library does not show these suggestions.

@@ -28,6 +28,15 @@ export {
 } from "./paper-collections";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
+export {
+  getRemovalSuggestion,
+  isPendingRemovalSuggestion,
+  listRemovalSuggestions,
+  proposeRemovals,
+  rejectRemovalSuggestion,
+  verifyRemovalSuggestion,
+} from "./removal-suggestions";
+export type { ProposedRemoval, RemovalFilter, RemovalProposal, RemovalSkipReason, SkippedRemoval } from "./removal-suggestions";
 export { restoreLibrary } from "./restore";
 export type { RestoreCounts } from "./restore";
 export { openLibrary } from "./store";
