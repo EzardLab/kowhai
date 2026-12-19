@@ -54,6 +54,7 @@ export async function agentPanelFeature({ evidence }) {
     await waiting.getByTestId("classify-accept").click();
     await window.getByTestId("classify-empty").waitFor({ timeout: 10_000 });
     const afterAccept = await folderNames();
+    await window.locator('[data-testid="agent-terminal"]:not([hidden]) .xterm-screen').click();
     await say('run kowhai-library delete-folder Reactors --reason "Not needed"');
     const deletion = window.getByTestId("classify-suggestion").filter({ hasText: "Reactors" });
     const deletionWaits = await deletion.waitFor({ timeout: 10_000 }).then(() => true, () => false);
