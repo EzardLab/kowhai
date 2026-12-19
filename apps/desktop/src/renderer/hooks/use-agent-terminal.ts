@@ -24,6 +24,9 @@ function themeOf(element: Element): ITheme {
     cursorAccent: token("surface-raised"),
     selectionBackground: token("person-soft"),
     selectionForeground: token("ink"),
+    scrollbarSliderBackground: token("line-strong"),
+    scrollbarSliderHoverBackground: token("ink-muted"),
+    scrollbarSliderActiveBackground: token("brand"),
   };
 }
 

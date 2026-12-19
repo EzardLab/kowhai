@@ -3,7 +3,7 @@ import type { ClassifySuggestion } from "../../shared/classify";
 import type { FolderSuggestions as Suggestions } from "../hooks/use-classify";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, Tag, TextField } from "../ui";
-import { groupSuggestions, type SuggestionGroup } from "./classify-view";
+import { groupSuggestions, paperCount, type SuggestionGroup } from "./classify-view";
 
 interface RowProps {
   readonly suggestion: ClassifySuggestion;
@@ -25,8 +25,11 @@ function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
     <li className="classify-row" data-testid="classify-suggestion" data-suggestion-id={suggestion.id}>
       <div className="classify-row-text">
         <span className="classify-paper" data-testid="classify-paper">
-          {suggestion.paperTitle}
+          {suggestion.paperTitle ?? "建立空資料夾"}
         </span>
+        {suggestion.fromFolderPath === undefined ? null : (
+          <span className="review-muted" data-testid="classify-from">{`從「${suggestion.fromFolderPath}」移到這裡`}</span>
+        )}
         <span className="review-muted" data-testid="classify-reason">{`AI 的理由：${suggestion.reason}`}</span>
       </div>
       {reason === null ? (
@@ -66,6 +69,7 @@ function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
 function Group({ group, accept, reject }: { readonly group: SuggestionGroup; readonly accept: Suggestions["accept"]; readonly reject: Suggestions["reject"] }) {
   const [busy, setBusy] = useState(false);
   const ids = group.items.map((item) => item.id);
+  const papers = paperCount(group.items);
   return (
     <section className="classify-group" data-testid="classify-group" data-new={group.isNew} aria-label={group.label}>
       <header className="classify-group-head">
@@ -74,7 +78,7 @@ function Group({ group, accept, reject }: { readonly group: SuggestionGroup; rea
             {group.label}
           </h2>
           {group.isNew ? <Tag tone="agent">新資料夾，同意時會建立</Tag> : null}
-          <span className="review-muted">{`${String(group.items.length)} 篇`}</span>
+          {papers === 0 ? null : <span className="review-muted">{`${String(papers)} 篇`}</span>}
         </div>
         {group.items.length > 1 ? (
           <Button
@@ -105,7 +109,7 @@ export function FolderSuggestions({ suggestions, error, accept, reject }: Sugges
   if (suggestions !== null && suggestions.length === 0) {
     return (
       <EmptyState testId="classify-empty" title="沒有待確認的分類建議">
-        請 Claude Code 用 library-cli 幫論文分類後，它的建議會出現在這裡，依資料夾分組，等你同意或退回。
+        在 AI 對話裡請 Claude 建資料夾、複製或搬移論文後，它的建議會出現在這裡，依資料夾分組，等你同意或退回。
       </EmptyState>
     );
   }

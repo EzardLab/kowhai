@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
-import { LocalFolderStore, LocalPaperFiles, googleAuthorizeUrl } from "@kowhai/sync";
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
+import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
@@ -16,6 +16,7 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
+import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
@@ -31,15 +32,25 @@ import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
+import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
 
 function loadAppIcon(): Electron.NativeImage {
   return nativeImage.createFromPath(appIconPath(app.getAppPath()));
 }
 
+function openingBounds(saved: Electron.Rectangle | undefined): Partial<Electron.Rectangle> {
+  if (saved === undefined) {
+    return { width: 1200, height: 800 };
+  }
+  const workAreas = screen.getAllDisplays().map((display) => display.workArea);
+  return reachableBounds(saved, workAreas, screen.getPrimaryDisplay().workArea);
+}
+
 function createWindow(): void {
+  const dataDir = app.getPath("userData");
+  const place = loadWindowPlace(dataDir);
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    ...openingBounds(place?.bounds),
     show: false,
     title: "Kowhai",
     icon: loadAppIcon(),
@@ -52,7 +63,17 @@ function createWindow(): void {
     },
   });
   window.once("ready-to-show", () => {
+    if (place?.maximized === true) {
+      window.maximize();
+    }
     window.show();
+  });
+  window.on("close", () => {
+    try {
+      saveWindowPlace(dataDir, { bounds: window.getNormalBounds(), maximized: window.isMaximized() });
+    } catch (error) {
+      console.error("Failed to save where the window was", error);
+    }
   });
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
   const loaded = devServerUrl === undefined
@@ -78,9 +99,9 @@ const systemCipher: SecretCipher = {
   },
 };
 
-async function openGoogleSignInPage(url: string): Promise<void> {
-  if (!url.startsWith(`${googleAuthorizeUrl}?`)) {
-    throw new Error("Refusing to open a sign-in page that is not Google's");
+async function openGooglePage(url: string): Promise<void> {
+  if (!url.startsWith(`${googleAuthorizeUrl}?`) && !url.startsWith(driveFolderPage)) {
+    throw new Error("Refusing to open a page that is not Google's sign-in or a Drive folder");
   }
   await shell.openExternal(url);
 }
@@ -119,7 +140,7 @@ async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly acc
     tokens: new GoogleTokenStore(dataDir, systemCipher),
     binding: new AccountBindingFile(dataDir),
     host,
-    openUrl: openGoogleSignInPage,
+    openUrl: openGooglePage,
     unavailableMessage: useFolder
       ? "Syncing through a test folder instead of Google Drive."
       : "This build has no Google sign-in client.",
@@ -165,7 +186,12 @@ async function startAgentSocket(host: LibraryHost): Promise<AgentSocketServer | 
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
       pid: process.pid,
-      calls: new Map([libraryAgentCall(host, listPapersCall), libraryAgentCall(host, agentClassifyCalls[0]), libraryAgentCall(host, agentClassifyCalls[1])]),
+      calls: new Map([
+        libraryAgentCall(host, listPapersCall),
+        libraryAgentCall(host, agentClassifyCalls[0]),
+        libraryAgentCall(host, agentClassifyCalls[1]),
+        libraryAgentCall(host, folderChangesCall),
+      ]),
     });
   } catch (error) {
     console.error("Agents cannot reach the library this session", error);
@@ -177,6 +203,7 @@ function serveLibrary({ host, account, lock, agents }: OpenLibrary): void {
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
   ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
+  ipcMain.handle(ipcChannels.googleOpenDrive, () => account.openDrive());
   ipcMain.handle(ipcChannels.libraryGetNote, () => host.note);
   ipcMain.handle(ipcChannels.librarySetNote, (_event, note: unknown) => {
     if (typeof note !== "string") {

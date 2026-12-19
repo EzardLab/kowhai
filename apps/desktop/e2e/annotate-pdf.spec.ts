@@ -11,10 +11,13 @@ async function launch(userDataDir: string): Promise<{ readonly app: ElectronAppl
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
   await wideWindow(app, window);
+  return { app, window };
+}
+
+async function chooseSample(window: Page): Promise<void> {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(sample());
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
-  return { app, window };
 }
 
 function viewerOf(window: Page) {
@@ -50,6 +53,7 @@ test("keeps highlights, colour changes, comments and deletes after the app resta
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-annotate-"));
   try {
     const opened = await launch(userDataDir);
+    await chooseSample(opened.window);
     const events = opened.window.getByTestId("annotation-event");
     await highlightLine(opened.window, first);
     await expect(events).toHaveCount(1);

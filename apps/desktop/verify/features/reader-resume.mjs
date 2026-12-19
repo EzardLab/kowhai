@@ -71,7 +71,7 @@ export async function readerResumeFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    const reopened = await open(current.window, longPaper);
+    const reopened = await waitFor(() => viewer(current.window).locator(".textLayer span").first().isVisible(), 30_000);
     const backOnFive = await waitFor(async () => (await shownPage(current.window)) === "5");
     const backWidth = await pageWidth(current.window, 5);
     shots.push(await evidence.screenshot(current.window, "reader-resume-reopened.png"));
@@ -85,7 +85,7 @@ export async function readerResumeFeature({ evidence }) {
       checks: [
         { name: "the eight-page paper opens, zooms in and goes to page 5", pass: opened && zoomed && onFive, actual: { opened, startWidth, leftWidth, onFive } },
         { name: "the reader remembers page 5 of that paper", pass: saved },
-        { name: "after a restart the paper opens on page 5 at the same zoom", pass: reopened && backOnFive && Math.abs(backWidth - leftWidth) < 2, actual: { backOnFive, leftWidth, backWidth } },
+        { name: "after a restart the paper opens by itself on page 5 at the same zoom", pass: reopened && backOnFive && Math.abs(backWidth - leftWidth) < 2, actual: { backOnFive, leftWidth, backWidth } },
         { name: "another paper still opens on its first page", pass: otherOpened && otherOnOne },
         { name: "switching back to the eight-page paper returns to page 5", pass: switchedBack },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },

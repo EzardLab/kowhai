@@ -144,7 +144,6 @@ export async function relocateAnnotationFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    await openPaper(current.window);
     const kept = current.window.getByTestId("annotation-event").filter({ hasText: lineOnPageSix });
     const keptOnSix = await waitFor(async () => (await kept.getAttribute("data-page")) === "6", 30_000);
     const keptPlace = await storedRects(current.window, sha256);

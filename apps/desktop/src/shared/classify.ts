@@ -4,8 +4,9 @@ export type ClassifyTarget =
 
 export interface ClassifySuggestion {
   readonly id: string;
-  readonly paperId: string;
-  readonly paperTitle: string;
+  readonly paperId?: string;
+  readonly paperTitle?: string;
+  readonly fromFolderPath?: string;
   readonly target: ClassifyTarget;
   readonly reason: string;
   readonly jobId: string;
@@ -62,20 +63,20 @@ export const classifyChannels = {
 export const maxProposedSuggestions = 500;
 export const maxSuggestionReasonLength = 500;
 
-function isRecord(value: unknown): value is object {
+export function isRecord(value: unknown): value is object {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function stringAt(value: object, key: string): string | undefined {
+export function stringAt(value: object, key: string): string | undefined {
   const field: unknown = Reflect.get(value, key);
   return typeof field === "string" ? field : undefined;
 }
 
-function filled(value: string | undefined): value is string {
+export function filled(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== "";
 }
 
-function readFolder(value: unknown): ProposedFolder | undefined {
+export function readFolder(value: unknown): ProposedFolder | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -138,6 +139,11 @@ export function parseClassifyReject(value: unknown): ClassifyRejectInput | undef
   return filled(suggestionId) && reason !== undefined ? { suggestionId, reason } : undefined;
 }
 
+function isOptionalText(value: object, key: string): boolean {
+  const field: unknown = Reflect.get(value, key);
+  return field === undefined || typeof field === "string";
+}
+
 function isTarget(value: unknown): value is ClassifyTarget {
   if (!isRecord(value)) {
     return false;
@@ -162,7 +168,8 @@ export function isClassifySuggestions(value: unknown): value is readonly Classif
     value.every(
       (item: unknown) =>
         isRecord(item) &&
-        ["id", "paperId", "paperTitle", "reason", "jobId"].every((key) => stringAt(item, key) !== undefined) &&
+        ["id", "reason", "jobId"].every((key) => stringAt(item, key) !== undefined) &&
+        ["paperId", "paperTitle", "fromFolderPath"].every((key) => isOptionalText(item, key)) &&
         isTarget(Reflect.get(item, "target")),
     )
   );

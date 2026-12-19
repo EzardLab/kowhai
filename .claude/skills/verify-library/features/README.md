@@ -12,8 +12,10 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Save, recolour and delete highlights | `annotate-pdf` | [annotate-pdf.md](annotate-pdf.md) |
 | Keep text boxes, image areas and ink | `annotate-shapes` | [annotate-shapes.md](annotate-shapes.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |
+| Open the Google Drive folder | `open-drive` | [open-drive.md](open-drive.md) |
 | Notes on a paper | `notes` | [notes.md](notes.md) |
 | Jump from a quote back to the PDF | `quote-jump` | [quote-jump.md](quote-jump.md) |
+| Start where you left off | `last-place` | [last-place.md](last-place.md) |
 | Open a paper's PDF from the library | `open-synced-pdf` | [open-synced-pdf.md](open-synced-pdf.md) |
 | Quote an AI claim in a note | `claim-quote` | [claim-quote.md](claim-quote.md) |
 | Relocate a highlight that lost its place | `relocate-annotation` | [relocate-annotation.md](relocate-annotation.md) |
@@ -22,6 +24,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Versions and export | `versions` | [versions.md](versions.md) |
 | Review agent claims | `review` | [review.md](review.md) |
 | Ask the AI for a paper's claims | `extract-claims` | [extract-claims.md](extract-claims.md) |
+| Scrollbars | `scrollbars` | [scrollbars.md](scrollbars.md) |
 | Import papers | `import` | [import.md](import.md) |
 | Zotero folders (資料夾) | `zotero-folders` | [zotero-folders.md](zotero-folders.md) |
 | PDFs from a Zotero export with files | `zotero-pdfs` | [zotero-pdfs.md](zotero-pdfs.md) |

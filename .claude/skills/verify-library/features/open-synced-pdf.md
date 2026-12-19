@@ -13,19 +13,19 @@ A paper in the library opens in the reader from the PDF kept on this computer, i
 
 ## How to get to it (user POV)
 
-Open a PDF once, restart, open 閱讀器 and click it under 或從書庫開啟. Or open a PDF on computer A and sync; on computer B, sync, open 全部論文, click the paper, click "開始閱讀".
+Open a PDF on computer A and sync; on computer B, sync, open 全部論文, click the paper, click "開始閱讀".
 
 ## Driving it with Playwright Electron
 
 `pnpm verify --feature open-synced-pdf`. The driver makes a temporary shared sync folder and two profiles:
 
 1. A opens `apps/desktop/e2e/fixtures/sample-paper.pdf` in the reader; the copy appears in A's `papers` folder; A syncs.
-2. A restarts and goes to 閱讀器: `reader-shelf-paper` lists sample-paper; clicking it opens the PDF. Screenshot `open-synced-reader-shelf`.
-3. B syncs: the paper is listed and its PDF is in B's `papers` folder.
+2. A restarts and goes to 閱讀器: sample-paper opens by itself.
+3. B syncs: the paper is listed and its PDF is in B's `papers` folder. B has opened nothing yet, so 閱讀器 is empty and `reader-shelf-paper` lists sample-paper. Screenshot `open-synced-reader-shelf`.
 4. The driver deletes B's copy, then clicks "開始閱讀": `reader-notice` says it has not synced to this computer and no reader frame opens. Screenshot `open-synced-not-here`.
 5. B syncs again (the PDF comes back) and clicks "開始閱讀": the reader shows the PDF's text and the notice is gone. Screenshot `open-synced-opened`.
 
-End state that proves it: six passing checks and the three screenshots.
+End state that proves it: seven passing checks and the three screenshots.
 
 ## Gotchas
 

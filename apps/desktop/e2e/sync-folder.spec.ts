@@ -144,6 +144,15 @@ test("a PDF opened in the reader on one profile reaches the other through the sy
   await syncNow(b.window);
   await expect.poll(() => existsSync(join(dirB, "papers", name))).toBe(true);
   expect(readFileSync(join(dirB, "papers", name)).equals(bytes)).toBe(true);
+
+  await b.window.getByTestId("nav-reader").click();
+  await expect(b.window.getByTestId("reader-empty")).toBeVisible();
+  const shelf = b.window.getByTestId("reader-shelf-paper");
+  await expect(shelf).toHaveCount(1);
+  await expect(shelf).toContainText("sample-paper");
+  await b.window.screenshot({ path: test.info().outputPath("reader-shelf.png") });
+  await shelf.click();
+  await expect(b.window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await b.app.close();
 });
 

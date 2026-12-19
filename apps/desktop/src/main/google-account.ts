@@ -32,6 +32,7 @@ export class GoogleAccount {
   readonly #options: GoogleAccountOptions;
   #status: GoogleAccountStatus;
   #refreshToken: string | undefined;
+  #store: GoogleDriveStore | undefined;
   #signIn: AbortController | undefined;
   #email = "";
   #ready: Promise<void> = Promise.resolve();
@@ -119,6 +120,19 @@ export class GoogleAccount {
     return this.#status;
   }
 
+  async openDrive(): Promise<GoogleAccountStatus> {
+    const store = this.#store;
+    if (store === undefined) {
+      return this.#status;
+    }
+    try {
+      await this.#options.openUrl(await store.folderPage(this.#email));
+      return this.#status;
+    } catch (error) {
+      return { ...this.#status, message: `Kowhai could not open its Google Drive folder. ${describe(error)}` };
+    }
+  }
+
   #currentState(): Omit<GoogleAccountStatus, "message"> {
     return this.#refreshToken === undefined ? { state: "signed-out", email: "" } : { state: "signed-in", email: this.#email };
   }
@@ -165,6 +179,7 @@ export class GoogleAccount {
   #connect(client: GoogleOAuthClient, refreshToken: string, initial: InitialToken | undefined): GoogleDriveStore {
     this.#refreshToken = refreshToken;
     const store = this.#storeFor(client, refreshToken, initial);
+    this.#store = store;
     this.#options.host.useStore("drive", store, store);
     return store;
   }
@@ -194,6 +209,7 @@ export class GoogleAccount {
 
   #disconnect(): void {
     this.#refreshToken = undefined;
+    this.#store = undefined;
     this.#options.host.useStore("off", undefined);
   }
 

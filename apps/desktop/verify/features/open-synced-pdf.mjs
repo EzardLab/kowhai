@@ -63,16 +63,16 @@ export async function openSyncedPdfFeature({ evidence }) {
 
     current = await launch(dirA, shared);
     await current.window.getByTestId("nav-reader").click();
-    const shelf = current.window.getByTestId("reader-shelf-paper");
-    const shelfListed = await waitFor(async () => ((await shelf.first().textContent()) ?? "").includes("sample-paper"));
-    shots.push(await evidence.screenshot(current.window, "open-synced-reader-shelf.png"));
-    await shelf.first().click();
     const reopenedOnA = await waitFor(async () => (await current.window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf");
     await current.app.close();
 
     current = await launch(dirB, shared);
     const syncedB = await syncNow(current.window);
     const arrivedOnB = await waitFor(async () => existsSync(join(dirB, "papers", stored)));
+    await current.window.getByTestId("nav-reader").click();
+    const shelf = current.window.getByTestId("reader-shelf-paper");
+    const shelfListed = await waitFor(async () => ((await shelf.first().textContent()) ?? "").includes("sample-paper"));
+    shots.push(await evidence.screenshot(current.window, "open-synced-reader-shelf.png"));
     await showAllPapers(current.window);
     const listedOnB = await waitFor(() => current.window.getByRole("button", { name: /sample-paper/u }).isVisible());
     await rm(join(dirB, "papers", stored));
@@ -102,8 +102,9 @@ export async function openSyncedPdfFeature({ evidence }) {
     return {
       checks: [
         { name: "A keeps the opened PDF and syncs it", pass: keptOnA && syncedA, actual: { keptOnA, syncedA } },
-        { name: "after a restart, the empty reader lists the paper and opens it again without the file picker", pass: shelfListed && reopenedOnA, actual: { shelfListed, reopenedOnA } },
+        { name: "after a restart, the reader opens the last paper again without the file picker", pass: reopenedOnA },
         { name: "after a sync, B lists the paper and has its PDF in the papers folder", pass: syncedB && arrivedOnB && listedOnB, actual: { syncedB, arrivedOnB, listedOnB } },
+        { name: "B has opened no paper yet, so its empty reader lists the synced one", pass: shelfListed },
         { name: "with the PDF missing on B, 開始閱讀 says it is not synced to this computer and opens nothing", pass: noticeShown && noFrameYet, actual: { noticeShown, noFrameYet } },
         { name: "after the next sync, 開始閱讀 opens the paper's PDF in the reader", pass: syncedAgain && backOnB && nameShown && textShown && noticeGone, actual: { syncedAgain, backOnB, nameShown, textShown, noticeGone } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },

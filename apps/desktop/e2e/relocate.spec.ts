@@ -86,7 +86,6 @@ test("finds a highlight that lost its place by its words and keeps the new place
     await opened.app.close();
 
     const reopened = await launch(userDataDir);
-    await openPaper(reopened.window);
     const kept = reopened.window.getByTestId("annotation-event").filter({ hasText: lineOnPageSix });
     await expect(kept).toHaveAttribute("data-page", "6");
     await expect.poll(async () => (await zoteroMarks(reopened.window)).length, { timeout: 30_000 }).toBe(2);

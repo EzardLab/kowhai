@@ -16,6 +16,10 @@ function groupOf(suggestion: ClassifySuggestion): Omit<SuggestionGroup, "items">
   return { key: `new:${target.parentId ?? ""}:${target.name.trim().toLocaleLowerCase()}`, label, isNew: true };
 }
 
+export function paperCount(items: readonly ClassifySuggestion[]): number {
+  return new Set(items.flatMap((item) => item.paperId ?? [])).size;
+}
+
 export function groupSuggestions(suggestions: readonly ClassifySuggestion[]): SuggestionGroup[] {
   const groups = new Map<string, { readonly head: Omit<SuggestionGroup, "items">; readonly items: ClassifySuggestion[] }>();
   for (const suggestion of suggestions) {
