@@ -128,3 +128,44 @@ test("the library is the first tab: papers open from it, closing the last one go
     await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
+
+test("Ctrl+Tab goes round the tabs and Ctrl+W closes one, also from inside the PDF", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-tab-keys-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  try {
+    const window = await app.firstWindow();
+    await wideWindow(app, window);
+    const name = window.getByTestId("open-pdf-name");
+    const close = process.platform === "darwin" ? "Meta+KeyW" : "Control+KeyW";
+    await openFile(window, "eight-page-paper.pdf");
+    await openFile(window, "sample-paper.pdf");
+
+    const line = window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first();
+    await line.click();
+    await window.keyboard.press("Control+Tab");
+    await expect(window.getByTestId("library-screen")).toBeVisible();
+    await window.keyboard.press("Control+Tab");
+    await expect(name).toHaveText("eight-page-paper.pdf");
+    await window.keyboard.press("Control+Tab");
+    await expect(name).toHaveText("sample-paper.pdf");
+    await window.keyboard.press("Control+Shift+Tab");
+    await expect(name).toHaveText("eight-page-paper.pdf");
+
+    await line.click();
+    await window.keyboard.press("Control+Tab");
+    await expect(name).toHaveText("sample-paper.pdf");
+    await line.click();
+    await window.keyboard.press(close);
+    await expect(window.getByTestId("reader-tab")).toHaveCount(1);
+    await expect(name).toHaveText("eight-page-paper.pdf");
+    await window.keyboard.press(close);
+    await expect(window.getByTestId("reader-tab")).toHaveCount(0);
+    await expect(window.getByTestId("library-screen")).toBeVisible();
+    await window.keyboard.press(close);
+    await expect(window.getByTestId("library-screen")).toBeVisible();
+  } finally {
+    await app.close();
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

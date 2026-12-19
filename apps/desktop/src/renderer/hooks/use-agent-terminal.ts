@@ -30,6 +30,10 @@ function themeOf(element: Element): ITheme {
   };
 }
 
+function isTabSwitch(event: KeyboardEvent): boolean {
+  return event.ctrlKey && event.code === "Tab";
+}
+
 function isCopyOrPaste(terminal: Terminal, event: KeyboardEvent): boolean {
   if (window.kowhai.platform === "darwin" || !event.ctrlKey || event.altKey) {
     return false;
@@ -64,7 +68,7 @@ export function useAgentTerminal(agent: AgentName, shown: boolean): AgentTermina
     terminal.loadAddon(fit);
     terminal.open(host);
     fit.fit();
-    terminal.attachCustomKeyEventHandler((event) => !isCopyOrPaste(terminal, event));
+    terminal.attachCustomKeyEventHandler((event) => !isCopyOrPaste(terminal, event) && !isTabSwitch(event));
 
     let active = true;
     const stopEvents = bridge.onEvent((event) => {

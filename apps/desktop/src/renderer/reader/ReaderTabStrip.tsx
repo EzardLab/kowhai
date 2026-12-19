@@ -1,7 +1,9 @@
+import { closeTabShortcutLabel } from "@kowhai/reader-bridge";
 import { Icon } from "../ui";
 import type { ReaderTabs } from "./reader-tabs";
 
 const middleButton = 1;
+const closeHint = `關閉分頁（${closeTabShortcutLabel(window.kowhai.platform)}）`;
 
 function scrollIntoStrip(tab: HTMLDivElement | null): void {
   tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -58,6 +60,7 @@ export function ReaderTabStrip({ homeLabel, tabs, onReader, onHome, onSelect, on
               className="reader-tab-close"
               data-testid="reader-tab-close"
               aria-label={`關閉 ${tab.name}`}
+              title={closeHint}
               onClick={() => {
                 onClose(tab.paperId);
               }}

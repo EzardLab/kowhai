@@ -1,3 +1,4 @@
+import type { TabShortcut } from "@kowhai/reader-bridge";
 import { useState } from "react";
 import { useMediaQuery } from "../hooks/use-media-query";
 import type { ReaderTabsControl } from "../hooks/use-reader-tabs";
@@ -11,9 +12,10 @@ export interface ReaderScreenProps {
   readonly hidden: boolean;
   readonly authorName: string;
   readonly onReadingChange: (reading: boolean) => void;
+  readonly onTabShortcut: (shortcut: TabShortcut) => void;
 }
 
-export function ReaderScreen({ reader, hidden, authorName, onReadingChange }: ReaderScreenProps) {
+export function ReaderScreen({ reader, hidden, authorName, onReadingChange, onTabShortcut }: ReaderScreenProps) {
   const { tabs, active, opening } = reader;
   const [panelOpen, setPanelOpen] = useState(() => readerLayout.current().panelOpen);
   const [panelView, setPanelView] = useState<PanelView>("marks");
@@ -56,6 +58,7 @@ export function ReaderScreen({ reader, hidden, authorName, onReadingChange }: Re
             onPanelView={setPanelView}
             onTogglePanel={togglePanel}
             onToggleReading={toggleReading}
+            onTabShortcut={onTabShortcut}
           />
         ),
       )}

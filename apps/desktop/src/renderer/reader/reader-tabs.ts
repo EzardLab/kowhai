@@ -72,6 +72,11 @@ export function closeTab(state: ReaderTabs, paperId: string): ReaderTabs {
   return neighbour === undefined ? closed : selectTab(closed, neighbour.paperId);
 }
 
+export function tabBeside(state: ReaderTabs, shownId: string | null, by: 1 | -1): string | null {
+  const order = [null, ...state.tabs.map((tab) => tab.paperId)];
+  return order.at((order.indexOf(shownId) + by) % order.length) ?? null;
+}
+
 export const tabsKey = "kowhai.reader.tabs";
 
 export function formatTabs(state: ReaderTabs): string {
