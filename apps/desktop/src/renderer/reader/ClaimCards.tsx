@@ -5,11 +5,12 @@ import { quoteIsDoubtful, type ShownClaim } from "./reader-claims";
 export interface ClaimCardsProps {
   readonly claims: readonly ShownClaim[];
   readonly missing: ReadonlySet<string>;
+  readonly onFormChange: (claimId: string, open: boolean) => void;
   readonly onShow: (claim: ShownClaim) => void;
   readonly onQuote: ((claim: ShownClaim) => void) | null;
 }
 
-export function ClaimCards({ claims, missing, onShow, onQuote }: ClaimCardsProps) {
+export function ClaimCards({ claims, missing, onFormChange, onShow, onQuote }: ClaimCardsProps) {
   return (
     <ul className="annotation-list" data-testid="reader-claims">
       {claims.map((claim) => {
@@ -44,7 +45,14 @@ export function ClaimCards({ claims, missing, onShow, onQuote }: ClaimCardsProps
               }
             />
             {pending ? (
-              <PendingClaimActions claim={claim}>{go}</PendingClaimActions>
+              <PendingClaimActions
+                claim={claim}
+                onFormChange={(open) => {
+                  onFormChange(claim.id, open);
+                }}
+              >
+                {go}
+              </PendingClaimActions>
             ) : (
               <div className="annotation-actions">
                 {go}

@@ -3,8 +3,9 @@ import type { ReviewClaim, ReviewPaper } from "../../shared/review";
 import { useReviewKeys } from "../hooks/use-review-keys";
 import { Button, RejectForm, ReviewBadge } from "../ui";
 import { ClaimEditForm } from "./ClaimEditForm";
+import { ConfirmMatching } from "./ConfirmMatching";
 import type { ReviewKey } from "./review-keys";
-import { badgeLabel, badgeState, claimAfterHandling, claimBeside, claimRejectReasons, handledClaims, pendingClaims, pickClaim, quoteNote } from "./review-view";
+import { badgeLabel, badgeState, claimAfterHandling, claimBeside, claimRejectReasons, handledClaims, pendingClaims, pickClaim, quoteFound, quoteNote } from "./review-view";
 
 type Mode = { readonly kind: "edit"; readonly claimId: string; readonly text: string } | { readonly kind: "reject"; readonly claimId: string };
 
@@ -114,6 +115,7 @@ export function ClaimList({ paper, confirm, reject, onOpenPage, onNext }: ClaimL
 
   return (
     <>
+      <ConfirmMatching ids={pending.filter((claim) => quoteFound(claim.quoteCheck) && claim.id !== mode?.claimId).map((claim) => claim.id)} />
       {pending.length === 0 ? (
         <div className="review-finished" data-testid="review-finished">
           <p className="text-heading">這篇的論點都處理完了</p>

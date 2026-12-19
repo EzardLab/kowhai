@@ -11,6 +11,7 @@ import { selectedMarkText, zoteroMarks } from "./zotero-marks.mjs";
 import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
+import { confirmMatchingClaimsFeature } from "./features/confirm-matching-claims.mjs";
 import { readerClaimsFeature } from "./features/reader-claims.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
@@ -555,6 +556,7 @@ const features = {
   "quote-jump": quoteJumpFeature,
   "claim-quote": claimQuoteFeature,
   "reader-claims": readerClaimsFeature,
+  "confirm-matching-claims": confirmMatchingClaimsFeature,
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
