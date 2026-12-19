@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMediaQuery } from "../hooks/use-media-query";
 import type { ReaderTabsControl } from "../hooks/use-reader-tabs";
 import { useReadingMode } from "../hooks/use-reading-mode";
+import type { PanelView } from "./PanelTabs";
 import { PaperPane, readerLayout } from "./PaperPane";
 import { closedNarrowChoice, narrowReaderQuery, readerFrame, toggledNarrowChoice } from "./reader-frame";
 
@@ -15,6 +16,7 @@ export interface ReaderScreenProps {
 export function ReaderScreen({ reader, hidden, authorName, onReadingChange }: ReaderScreenProps) {
   const { tabs, active, opening } = reader;
   const [panelOpen, setPanelOpen] = useState(() => readerLayout.current().panelOpen);
+  const [panelView, setPanelView] = useState<PanelView>("marks");
   const [readingMode, setReadingMode] = useState(() => readerLayout.current().readingMode);
   const narrow = useMediaQuery(narrowReaderQuery);
   const [narrowChoice, setNarrowChoice] = useState(closedNarrowChoice);
@@ -50,6 +52,8 @@ export function ReaderScreen({ reader, hidden, authorName, onReadingChange }: Re
             authorName={authorName}
             narrow={narrow}
             frame={frame}
+            panelView={panelView}
+            onPanelView={setPanelView}
             onTogglePanel={togglePanel}
             onToggleReading={toggleReading}
           />

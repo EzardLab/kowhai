@@ -1,4 +1,4 @@
-export type PanelId = "folders" | "notes-papers" | "notes-quotes" | "reader-annotations" | "agent";
+export type PanelId = "folders" | "reader-annotations" | "agent";
 export type PanelSide = "left" | "right";
 
 export interface PanelKind {
@@ -9,13 +9,11 @@ export interface PanelKind {
 
 export const panelKinds: Readonly<Record<PanelId, PanelKind>> = {
   folders: { side: "left", label: "資料夾欄", smallest: 160 },
-  "notes-papers": { side: "left", label: "論文欄", smallest: 180 },
-  "notes-quotes": { side: "right", label: "引用欄", smallest: 220 },
   "reader-annotations": { side: "right", label: "標註欄", smallest: 220 },
   agent: { side: "right", label: "AI 對話欄", smallest: 320 },
 };
 
-const panelIds: readonly PanelId[] = ["folders", "notes-papers", "notes-quotes", "reader-annotations", "agent"];
+const panelIds: readonly PanelId[] = ["folders", "reader-annotations", "agent"];
 const contentWidth = 320;
 const widestSaved = 4000;
 

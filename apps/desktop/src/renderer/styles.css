@@ -485,6 +485,49 @@ body {
   overflow: auto;
 }
 
+.panel-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-tab {
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.panel-tab:hover,
+.panel-tab-on {
+  color: var(--ink);
+}
+
+.panel-tab-on {
+  border-bottom-color: var(--brand);
+  font-weight: 600;
+}
+
+.panel-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.reader-marks,
+.reader-note {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .reader-claims {
   display: flex;
   flex: 1 0 50%;
@@ -550,7 +593,7 @@ body {
 .library-line {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 9rem)) minmax(40px, var(--library-year, 3rem)) minmax(40px, var(--library-venue, 10rem)) 3rem;
+  grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 9rem)) minmax(40px, var(--library-year, 3rem)) minmax(40px, var(--library-venue, 10rem)) 4.5rem;
   gap: var(--space-3);
   align-items: center;
   width: 100%;
@@ -621,6 +664,11 @@ body {
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
+}
+
+.library-note {
+  display: inline-flex;
+  color: var(--ink-muted);
 }
 
 .library-pending {
@@ -726,7 +774,7 @@ body {
 
 @container (max-width: 640px) {
   .library-line {
-    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 8rem)) minmax(40px, var(--library-year, 3rem)) 3rem;
+    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 8rem)) minmax(40px, var(--library-year, 3rem)) 4.5rem;
   }
 
   .library-cell-venue,

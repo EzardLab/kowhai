@@ -67,12 +67,19 @@ async function backToFirstPage(window: Page): Promise<void> {
 }
 
 async function quoteInNote(window: Page): Promise<void> {
-  await window.getByTestId("nav-notes").click();
-  await expect(window.getByTestId("notes-screen")).toHaveAttribute("data-state", "ready");
-  await window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" }).click();
-  await window.getByTestId("note-editor").click();
-  await window.getByTestId("note-quote-annotation").first().click();
-  await expect(window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
+  await window.getByTestId("annotation-quote").click();
+  const note = window.getByTestId("reader-note");
+  await expect(note.getByTestId("note-quote-text")).toContainText("Quote this line from the");
+  await expect(note.getByTestId("note-editor")).toBeFocused();
+  await window.keyboard.type("My own words.");
+  await expect(note.getByTestId("note-editor").locator(":scope > p")).toHaveText("My own words.");
+  await expect(note.getByTestId("note-quote-text")).not.toContainText("My own words.");
+}
+
+async function openNoteInLibrary(window: Page) {
+  await window.getByTestId("nav-library").click();
+  await window.getByTestId("library-row").filter({ hasText: "eight-page-paper" }).click();
+  return window.getByTestId("paper-note");
 }
 
 test("a quote in a note opens the reader at its highlight, now, after a restart, and asks for the PDF when it is gone", async () => {
@@ -89,7 +96,7 @@ test("a quote in a note opens the reader at its highlight, now, after a restart,
     await backToFirstPage(first.window);
 
     await quoteInNote(first.window);
-    const jump = first.window.getByTestId("note-quote-jump");
+    const jump = first.window.getByTestId("reader-note").getByTestId("note-quote-jump");
     await expect(jump).toHaveText("第 6 頁 · 回到原文");
     await jump.click();
     await expect(first.window.getByTestId("reader-screen")).toBeVisible();
@@ -101,10 +108,9 @@ test("a quote in a note opens the reader at its highlight, now, after a restart,
 
     const second = await launch(userDataDir);
     apps.push(second.app);
-    await second.window.getByTestId("nav-notes").click();
-    await second.window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" }).click();
-    await expect(second.window.getByTestId("note-quote-text")).toContainText("Quote this line from the");
-    await second.window.getByTestId("note-quote-jump").click();
+    const secondNote = await openNoteInLibrary(second.window);
+    await expect(secondNote.getByTestId("note-quote-text")).toContainText("Quote this line from the");
+    await secondNote.getByTestId("note-quote-jump").click();
     await expect(second.window.getByTestId("reader-screen")).toBeVisible();
     await expect(quotedLine(second.window)).toBeInViewport({ timeout: 30_000 });
     await expect(second.window.getByTestId("reader-page")).not.toHaveAttribute("data-page", "1");
@@ -117,9 +123,8 @@ test("a quote in a note opens the reader at its highlight, now, after a restart,
     }
     const third = await launch(userDataDir);
     apps.push(third.app);
-    await third.window.getByTestId("nav-notes").click();
-    await third.window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" }).click();
-    await third.window.getByTestId("note-quote-jump").click();
+    const thirdNote = await openNoteInLibrary(third.window);
+    await thirdNote.getByTestId("note-quote-jump").click();
     const bar = third.window.getByTestId("reader-jump");
     await expect(bar).toContainText("要跳到「eight-page-paper」第 6 頁");
     await expect(third.window.getByTestId("reader-notice")).toContainText("還沒同步到這台電腦");

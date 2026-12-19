@@ -4,26 +4,23 @@ A claim the agent found, once a person confirmed it in 任務, can be quoted int
 
 ## Sub-features
 
-- 筆記, right panel, part "AI 論點" (`note-claims`): one `note-claim` per confirmed claim of this paper (agent mark "AI", 第 N 頁, the claim, "原文：" and the source sentence), with `note-quote-claim` "引用到筆記". `note-claim-count` counts them. With none, `note-claims-empty` explains where they come from.
-- Claims still pending are not offered; `note-claims-waiting` says how many wait in 任務. Rejected claims are left out.
+- Reader, right panel, 標註與論點: each confirmed claim card has `reader-claim-quote` (引用到筆記). It puts the claim at the end of the paper's note and shows the note.
+- A claim still pending has no such button, because agent output is not used until a person confirms it.
 - The quote in the note is a `claimQuote` node (`note-claim-quote`, a blockquote with `data-claim-id` and the 0-based `data-page`), in the agent colours. Its text is the claim (`note-claim-text`); `note-claim-jump` reads "AI 論點 · 第 N 頁 · 回到原文".
-- Clicking `note-claim-jump` opens the reader at that page (zotero/reader `navigate` with `pageIndex`). With the paper's PDF not open, `reader-jump` asks for it, as for a highlight quote.
+- Clicking `note-claim-jump` scrolls the PDF beside it to that page (zotero/reader `navigate` with `pageIndex`). From the note in the library it opens the reader there, or asks for the PDF when it is not on this computer, as for a highlight quote.
 
 ## How to get to it (user POV)
 
-Have the AI read a paper, confirm a claim in 任務, open 筆記, pick the paper, click "引用到筆記" under the claim, then click "AI 論點 · 第 N 頁 · 回到原文".
+Have the AI read a paper, confirm a claim in 任務, open the paper, click the quote icon under the claim, then click "AI 論點 · 第 N 頁 · 回到原文".
 
 ## Driving it with Playwright Electron
 
 `pnpm verify --feature claim-quote`. The driver writes `library.kowhai` into a fresh profile with `writeClaimLibrary` from `apps/desktop/e2e/seed-library.ts`: one paper whose file hash is `e2e/fixtures/eight-page-paper.pdf`, one confirmed claim on page 6 quoting "Quote this line from the sixth page." and one pending claim.
 
-1. Open 筆記 and the paper: one claim listed, "還有 1 則論點" waiting.
-2. Quote the claim: the note shows it with "AI 論點 · 第 6 頁 · 回到原文". Screenshot `claim-quote-note`.
-3. Click it: the reader asks for "Eight page paper" 第 6 頁. Screenshot `claim-quote-ask`.
-4. Open the PDF: the source line is on screen, `reader-page` is not 1 and the bar is gone. Screenshot `claim-quote-landed`.
-5. Restart: the quote is still in the note.
-
-End state that proves it: six passing checks and the three screenshots.
+1. Open the PDF: both claims are listed, one of them can be quoted.
+2. Quote it: the note shows it with "AI 論點 · 第 6 頁 · 回到原文". Screenshot `claim-quote-note`.
+3. Click that: the source line is on screen, `reader-page` is not 1 and the note is still beside the PDF. Screenshot `claim-quote-landed`.
+4. Restart and click the paper in the library: the quote is in its note. Screenshot `claim-quote-library`.
 
 ## Gotchas
 

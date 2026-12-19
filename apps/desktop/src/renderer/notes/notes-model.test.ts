@@ -1,23 +1,17 @@
 import {
   addPaper,
   ensureMember,
-  listClaims,
   openLibrary,
+  paperNote,
   proposeClaims,
-  rejectClaim,
   startJob,
-  verifyClaim,
   type Annotation,
   type Claim,
   type Library,
-  type Member,
-  type Paper,
 } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { annotationQuoteContent, annotationText, claimQuoteContent, pageLabel, paperByline, quotableClaims } from "./notes-model";
-
-const paper = (csl: Paper["csl"]): Paper => ({ id: "p", csl, addedBy: "owner", addedAt: "2026-12-13T00:00:00.000Z" });
+import { annotationQuoteContent, annotationText, claimQuoteContent, pageLabel, papersWithNotes } from "./notes-model";
 
 const annotation = (fields: Partial<Annotation>): Annotation => ({
   id: "a-1",
@@ -33,15 +27,6 @@ const annotation = (fields: Partial<Annotation>): Annotation => ({
   updatedAt: "2026-12-13T00:00:00.000Z",
   replies: [],
   ...fields,
-});
-
-describe("paperByline", () => {
-  it("names up to two authors, then the first with 等, and the year", () => {
-    expect(paperByline(paper({ type: "article", title: "T", author: [{ family: "Lin" }], issued: { "date-parts": [[2025, 3]] } }))).toBe("Lin · 2025");
-    expect(paperByline(paper({ type: "article", title: "T", author: [{ family: "Lin" }, { literal: "IAEA" }] }))).toBe("Lin、IAEA");
-    expect(paperByline(paper({ type: "article", title: "T", author: [{ family: "A" }, { family: "B" }, { family: "C" }] }))).toBe("A 等");
-    expect(paperByline(paper({ type: "article", title: "T", author: "not a list", issued: "2025" }))).toBe("");
-  });
 });
 
 describe("annotation quotes", () => {
@@ -61,7 +46,7 @@ describe("annotation quotes", () => {
   });
 });
 
-function claimLibrary(texts: readonly string[]): { readonly library: Library; readonly claims: Claim<"pending">[]; readonly owner: Member } {
+function claimLibrary(texts: readonly string[]): { readonly library: Library; readonly claims: Claim<"pending">[]; readonly paperId: string } {
   let next = 0;
   const library = openLibrary(new Y.Doc(), { now: () => "2026-12-13T00:00:00.000Z", newId: () => `id-${String((next += 1))}` });
   const owner = ensureMember(library, { id: "owner", name: "Owner", color: "#F2B705" });
@@ -81,7 +66,7 @@ function claimLibrary(texts: readonly string[]): { readonly library: Library; re
   if (!proposed.ok) {
     throw new Error(proposed.message);
   }
-  return { library, claims: proposed.value, owner: owner.value };
+  return { library, claims: proposed.value, paperId: added.value.id };
 }
 
 describe("claim quotes", () => {
@@ -97,19 +82,16 @@ describe("claim quotes", () => {
       content: [{ type: "text", text: "模型追得上溫度" }],
     });
   });
+});
 
-  it("offers only claims a person confirmed, and counts the ones still waiting", () => {
-    const { library, claims, owner } = claimLibrary(["one", "two", "three", "four", "five"]);
-    const [one, , three, , five] = claims;
-    if (one === undefined || three === undefined || five === undefined) {
-      throw new Error("expected five claims");
-    }
-    verifyClaim(library, one, owner);
-    rejectClaim(library, three, owner, "not in the paper");
-    verifyClaim(library, five, owner, { text: "five, reworded" });
-    const quotable = quotableClaims(listClaims(library));
-    expect(quotable.confirmed.map((claim) => claim.text)).toEqual(["one", "five, reworded"]);
-    expect(quotable.waiting).toBe(2);
-    expect(quotableClaims([])).toEqual({ confirmed: [], waiting: 0 });
+describe("papersWithNotes", () => {
+  it("names the papers whose note has text, not the ones with an empty paragraph", () => {
+    const { library, paperId } = claimLibrary(["one"]);
+    expect([...papersWithNotes(library)]).toEqual([]);
+    const paragraph = new Y.XmlElement("paragraph");
+    paperNote(library, paperId)?.insert(0, [paragraph]);
+    expect([...papersWithNotes(library)]).toEqual([]);
+    paragraph.insert(0, [new Y.XmlText("worth a second look")]);
+    expect([...papersWithNotes(library)]).toEqual([paperId]);
   });
 });

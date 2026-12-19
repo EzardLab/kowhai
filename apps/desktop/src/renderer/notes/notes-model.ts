@@ -1,55 +1,27 @@
-import type { Annotation, AnyClaim, Claim, Paper } from "@kowhai/core";
+import { listPapers, paperNote, type AnyClaim, type Library } from "@kowhai/core";
 import type { JSONContent } from "@tiptap/core";
+import * as Y from "yjs";
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
-}
-
-function familyNames(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const names: string[] = [];
-  for (const person of value) {
-    if (typeof person === "object" && person !== null) {
-      const name = text(Reflect.get(person, "family")) ?? text(Reflect.get(person, "literal"));
-      if (name !== undefined) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
-}
-
-function issuedYear(value: unknown): number | undefined {
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-  const parts: unknown = Reflect.get(value, "date-parts");
-  if (!Array.isArray(parts)) {
-    return undefined;
-  }
-  const first: unknown = parts[0];
-  const year: unknown = Array.isArray(first) ? first[0] : undefined;
-  return typeof year === "number" ? year : typeof year === "string" && /^\d{4}$/.test(year) ? Number(year) : undefined;
-}
-
-export function paperByline(paper: Paper): string {
-  const names = familyNames(paper.csl["author"]);
-  const authors = names.length === 0 ? undefined : names.length > 2 ? `${names[0] ?? ""} 等` : names.join("、");
-  const year = issuedYear(paper.csl["issued"]);
-  return [authors, year === undefined ? undefined : String(year)].filter((part) => part !== undefined).join(" · ");
 }
 
 export function pageLabel(page: number): string {
   return `第 ${String(page + 1)} 頁`;
 }
 
-export function annotationText(annotation: Annotation): string {
+export interface QuotedAnnotation {
+  readonly id: string;
+  readonly page: number;
+  readonly comment: string;
+  readonly quote?: { readonly exact: string } | undefined;
+}
+
+export function annotationText(annotation: QuotedAnnotation): string {
   return text(annotation.quote?.exact) ?? text(annotation.comment) ?? `${pageLabel(annotation.page)}的標註`;
 }
 
-export function annotationQuoteContent(annotation: Annotation): JSONContent {
+export function annotationQuoteContent(annotation: QuotedAnnotation): JSONContent {
   return {
     type: "annotationQuote",
     attrs: { annotationId: annotation.id, page: annotation.page },
@@ -65,20 +37,16 @@ export function claimQuoteContent(claim: AnyClaim): JSONContent {
   };
 }
 
-export interface QuotableClaims {
-  readonly confirmed: readonly Claim<"verified">[];
-  readonly waiting: number;
+function hasText(node: Y.XmlFragment): boolean {
+  return node.toArray().some((child) => (child instanceof Y.XmlText ? child.length > 0 : child instanceof Y.XmlFragment && hasText(child)));
 }
 
-export function quotableClaims(claims: readonly AnyClaim[]): QuotableClaims {
-  const confirmed: Claim<"verified">[] = [];
-  let waiting = 0;
-  for (const claim of claims) {
-    if (claim.state === "verified") {
-      confirmed.push(claim);
-    } else if (claim.state === "pending") {
-      waiting += 1;
-    }
-  }
-  return { confirmed, waiting };
+export function papersWithNotes(library: Library): ReadonlySet<string> {
+  const ids = listPapers(library).map((paper) => paper.id);
+  return new Set(
+    ids.filter((id) => {
+      const note = paperNote(library, id);
+      return note !== undefined && hasText(note);
+    }),
+  );
 }

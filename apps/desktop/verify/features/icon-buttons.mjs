@@ -102,9 +102,7 @@ export async function iconButtonsFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "icons-reader-panel-hidden.png"));
     await toggle.click();
 
-    await window.getByTestId("nav-notes").click();
-    await waitFor(async () => (await window.getByTestId("notes-screen").getAttribute("data-state")) === "ready");
-    await window.getByTestId("notes-paper").first().click();
+    await window.getByTestId("reader-panel-note").click();
     const editorShown = await waitFor(() => window.getByTestId("note-editor").isVisible());
     const noteButtons = await describeButtons(window, ["note-tool-bold", "note-tool-italic", "note-tool-heading", "note-tool-bullets"]);
     await window.getByTestId("note-editor").click();

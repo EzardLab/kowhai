@@ -20,7 +20,7 @@ Open a PDF: the right end of the reader bar shows page, two-page and view-option
 2. Hovers 閱讀模式: tooltip with name and shortcut, gone after the pointer leaves. Screenshots `icons-reader-hover-light/dark`.
 3. Focuses 單頁 and presses Tab: the next button's name shows at once; Escape hides it.
 4. Clicks the panel toggle: same box before and after, label becomes 顯示標註欄（N 個標註）. Screenshot `icons-reader-panel-hidden`.
-5. Notes: first paper, the four format buttons are icons, 粗體 pressed after a click, hovering 斜體 names it. Screenshots `icons-notes-toolbar-light/dark`.
+5. Notes: the 筆記 side of the reader panel, the four format buttons are icons, 粗體 pressed after a click, hovering 斜體 names it. Screenshots `icons-notes-toolbar-light/dark`.
 6. Library: collapse the folder column, open the 資料夾 list, 固定在左邊 brings the column back. Screenshot `icons-library`.
 
 End state that proves it: six passing checks and six screenshots.

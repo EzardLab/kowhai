@@ -7,6 +7,7 @@ import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
+import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
 import { useTasks } from "./hooks/use-tasks";
@@ -54,6 +55,7 @@ export function App() {
   const realLibrary = useLibraryPapers();
   const claims = useExtractClaims();
   const waiting = useWaitingCount();
+  const noted = usePapersWithNotes();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const [readerReading, setReaderReading] = useState(false);
@@ -178,7 +180,16 @@ export function App() {
           readerOpens.request({ paperId: paper.id });
         }
       }}
-      {...(sampleLibrary ? {} : { claims, onOpenReview: openReview })}
+      {...(sampleLibrary
+        ? {}
+        : {
+            claims,
+            onOpenReview: openReview,
+            noted,
+            onShowReader: () => {
+              go("reader");
+            },
+          })}
     />
   );
   const activeView = registeredViews.find((view) => view.id === screen);

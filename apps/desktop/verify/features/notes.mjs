@@ -6,7 +6,6 @@ import { _electron as electron } from "@playwright/test";
 import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const quoteText = "the twin tracks the core power distribution within 1.5 percent";
 
 async function waitFor(probe, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
@@ -33,17 +32,14 @@ async function launch(userDataDir, syncFolder, withSample) {
   return { app, window };
 }
 
-async function openNotes(window) {
-  await window.getByTestId("nav-notes").click();
-  await waitFor(async () => (await window.getByTestId("notes-screen").getAttribute("data-state")) === "ready");
-}
-
 async function openFirstNote(window) {
-  await openNotes(window);
-  const paper = window.getByTestId("notes-paper").first();
+  await window.getByTestId("nav-library").click();
+  const paper = window.getByTestId("library-row").filter({ hasText: "Digital twins" });
   await paper.waitFor({ state: "visible", timeout: 15_000 });
-  await paper.click();
-  const editor = window.getByTestId("note-editor");
+  if ((await paper.getAttribute("aria-expanded")) !== "true") {
+    await paper.click();
+  }
+  const editor = window.getByTestId("paper-note").getByTestId("note-editor");
   await editor.waitFor({ state: "visible", timeout: 15_000 });
   return editor;
 }
@@ -73,13 +69,8 @@ async function typeAtEnd(window, editor, text) {
 
 async function noteText(window) {
   const editor = await openFirstNote(window);
-  return editor.evaluate((element) => {
-    const copy = element.cloneNode(true);
-    for (const jump of copy.querySelectorAll('[data-testid="note-quote-jump"]')) {
-      jump.remove();
-    }
-    return copy.textContent ?? "";
-  });
+  await waitFor(async () => ((await editor.textContent()) ?? "") !== "", 5_000);
+  return (await editor.textContent()) ?? "";
 }
 
 export async function notesFeature({ evidence }) {
@@ -113,22 +104,27 @@ export async function notesFeature({ evidence }) {
   };
   try {
     const a = await open(dirA, shared, true);
-    await openNotes(a.window);
-    const listed = await a.window.getByTestId("notes-paper").count();
-    const pickShown = await a.window.getByTestId("notes-pick").isVisible();
-    await both(a.window, "notes-pick");
+    const railNotes = await a.window.getByTestId("nav-notes").count();
     const editor = await openFirstNote(a.window);
+    const note = a.window.getByTestId("paper-note");
+    const hintShown = await note.getByTestId("note-hint").isVisible();
+    const unmarked = await a.window.getByTestId("library-row-note").count();
+    await both(a.window, "notes-empty");
     await editor.click();
     await a.window.keyboard.type("Error bound looks tight. ");
-    await a.window.getByTestId("note-tool-bold").click();
+    await note.getByTestId("note-tool-bold").click();
     await a.window.keyboard.type("Compare with our CFD run.");
-    await a.window.getByTestId("note-tool-bold").click();
-    await a.window.getByTestId("note-quote-annotation").first().click();
     const bold = await editor.locator("strong").textContent();
-    const quote = editor.getByTestId("note-quote");
-    const quoted = await quote.getByTestId("note-quote-text").textContent();
-    const quotePage = await quote.getAttribute("data-page-label");
-    await both(a.window, "notes-written");
+    const marked = await waitFor(async () => (await a.window.getByTestId("library-row-note").count()) === 1);
+    await both(a.window, "notes-library");
+    await a.window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/eight-page-paper.pdf"));
+    await a.window.getByTestId("reader-panel-note").click();
+    const beside = a.window.getByTestId("reader-note").getByTestId("note-editor");
+    await beside.click();
+    await a.window.keyboard.type("Written while reading.");
+    await a.window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
+    const besideText = await beside.textContent();
+    await both(a.window, "notes-reader");
     await sync(a.window);
     await close(a);
 
@@ -158,16 +154,17 @@ export async function notesFeature({ evidence }) {
     shots.push(await evidence.screenshot(aOn.window, "notes-merged-a.png"));
     shots.push(await evidence.screenshot(bOn.window, "notes-merged-b.png"));
     const otherEmpty = await (async () => {
-      await aOn.window.getByTestId("notes-paper").nth(1).click();
-      return !((await aOn.window.getByTestId("note-editor").textContent()) ?? "").includes("Error bound");
+      await aOn.window.getByTestId("library-row").filter({ hasText: "Physics-informed" }).click();
+      return waitFor(() => aOn.window.getByTestId("paper-note").getByTestId("note-hint").isVisible());
     })();
 
-    const written = `Error bound looks tight. Compare with our CFD run.${quoteText}`;
+    const written = "Error bound looks tight. Compare with our CFD run.";
     return {
       checks: [
-        { name: "the notes screen lists the two sample papers and asks to pick one", pass: listed === 2 && pickShown, actual: { listed, pickShown } },
+        { name: "the icon rail has no 筆記; a paper's details in the library hold its note, with a hint while it is empty", pass: railNotes === 0 && hintShown, actual: { railNotes, hintShown } },
         { name: "typed text with the bold button comes out bold", pass: bold === "Compare with our CFD run.", actual: bold },
-        { name: "引用到筆記 inserts the highlight as a quote with its page", pass: quoted === quoteText && quotePage === "第 2 頁", actual: { quoted, quotePage } },
+        { name: "the list marks the one paper that has a note", pass: unmarked === 0 && marked, actual: { unmarked, marked } },
+        { name: "the reader's 筆記 side has the open paper's own note beside the PDF", pass: besideText === "Written while reading.", actual: besideText },
         { name: "the note is still there after a restart", pass: kept.startsWith(written), actual: kept },
         { name: "a second computer gets the note after one sync", pass: bFirst.startsWith(written), actual: bFirst },
         {
