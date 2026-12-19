@@ -12,7 +12,7 @@ A quote in a note links back to its highlight. Clicking it opens the reader at t
 
 ## How to get to it (user POV)
 
-Highlight something in 閱讀器, open 筆記, pick the paper, click "引用到筆記", then click "第 N 頁 · 回到原文" under the quote.
+Highlight something in a paper, open 筆記, pick the paper, click "引用到筆記", then click "第 N 頁 · 回到原文" under the quote.
 
 ## Driving it with Playwright Electron
 

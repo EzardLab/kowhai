@@ -26,19 +26,19 @@ test("the icon rail moves between sections and the folders column shows only on 
   await expect(column).toBeVisible();
   await expect(window.getByTestId("nav-all-papers")).toContainText("5");
   await expect(window.getByTestId("nav-unfiled")).toContainText("0");
-  await expect(window.getByTestId("app-crumb")).toHaveText("書庫 / 全部論文");
+  await expect(window.getByTestId("library-title")).toHaveText("全部論文");
 
-  await window.getByTestId("nav-reader").hover();
-  await expect(window.getByTestId("nav-reader").locator(".rail-tip")).toBeVisible();
-  await expect(window.getByTestId("nav-reader").locator(".rail-tip")).toHaveText("閱讀器");
+  await window.getByTestId("nav-sync").hover();
+  await expect(window.getByTestId("nav-sync").locator(".rail-tip")).toBeVisible();
+  await expect(window.getByTestId("nav-sync").locator(".rail-tip")).toContainText("同步");
 
   await window.getByTestId("nav-collection").filter({ hasText: "機器學習" }).click();
   await expect(window.getByTestId("library-title")).toHaveText("機器學習");
-  await expect(window.getByTestId("app-crumb")).toHaveText("書庫 / 機器學習");
+  await expect(window.getByTestId("app-crumb")).toHaveText("書庫");
   await window.screenshot({ path: test.info().outputPath("nav-library.png") });
 
-  await window.getByTestId("nav-reader").click();
-  await expect(window.getByTestId("reader-screen")).toBeVisible();
+  await window.getByTestId("nav-sync").click();
+  await expect(window.getByTestId("sync-screen")).toBeVisible();
   await expect(column).toHaveCount(0);
   await expect(window.getByTestId("folder-peek")).toHaveCount(0);
 

@@ -9,8 +9,6 @@ test("opens a PDF in zotero/reader and gets a highlight back as data", async () 
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
 
-  await window.getByTestId("nav-reader").click();
-  await expect(window.getByTestId("reader-empty")).toBeVisible();
   await window.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
 
@@ -47,7 +45,6 @@ test("a PDF opened in the reader opens again after a restart without choosing th
   const first = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const firstWindow = await first.firstWindow();
   await wideWindow(first, firstWindow);
-  await firstWindow.getByTestId("nav-reader").click();
   await firstWindow.getByTestId("open-pdf").setInputFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(firstWindow.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await first.close();
@@ -62,7 +59,7 @@ test("a PDF opened in the reader opens again after a restart without choosing th
   await expect(window.getByTestId("reader-notice")).toHaveCount(0);
 
   await window.getByTestId("nav-library").click();
-  await window.getByRole("button", { name: /sample-paper/u }).click();
+  await window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
   await window.getByTestId("paper-read").click();
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   await expect(window.getByTestId("reader-frame")).toBeVisible();

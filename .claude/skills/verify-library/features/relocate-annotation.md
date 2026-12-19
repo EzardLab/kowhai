@@ -1,6 +1,6 @@
 # Relocate a highlight that lost its place
 
-The reader screen (閱讀器 in the icon rail). When a paper opens, a stored highlight whose words are no longer on its page gets a "需重新定位" tag on its card in the "標註" panel. The card then has a "重新定位" button that finds the words again and moves the highlight there.
+The reader: a paper's tab in the top bar. When a paper opens, a stored highlight whose words are no longer on its page gets a "需重新定位" tag on its card in the "標註" panel. The card then has a "重新定位" button that finds the words again and moves the highlight there.
 
 ## Sub-features
 
@@ -11,7 +11,7 @@ The reader screen (閱讀器 in the icon rail). When a paper opens, a stored hig
 
 ## How to get to it (user POV)
 
-Open 閱讀器 and a PDF that has a highlight marked 需重新定位 (for example after the PDF was replaced by another version). Press 重新定位 on its card: the reader jumps to the words and the highlight sits on them again.
+Open a PDF that has a highlight marked 需重新定位 (for example after the PDF was replaced by another version). Press 重新定位 on its card: the reader jumps to the words and the highlight sits on them again.
 
 ## Driving it with Playwright Electron
 

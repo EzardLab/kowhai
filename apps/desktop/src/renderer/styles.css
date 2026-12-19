@@ -60,23 +60,10 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
-.app-bar-name {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.app-bar-crumb {
-  overflow: hidden;
-  color: var(--ink-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .app-bar-end {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--space-3);
   margin-left: auto;
 }
@@ -751,8 +738,7 @@ body {
   }
 }
 
-.library-empty,
-.reader-empty {
+.library-empty {
   display: flex;
   flex: 1;
   align-items: center;
@@ -798,6 +784,7 @@ body {
 }
 
 .reader-screen {
+  position: relative;
   flex-direction: column;
 }
 
@@ -810,29 +797,6 @@ body {
   padding: 0 var(--space-4);
   background: var(--surface-page);
   border-bottom: 1px solid var(--line);
-}
-
-.reader-pick {
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-input:focus-visible + .reader-pick {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.reader-bar-hint {
-  color: var(--ink-muted);
-}
-
-.reader-tab-strip {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .reader-tabs {
@@ -855,6 +819,14 @@ input:focus-visible + .reader-pick {
 
 .reader-tab:hover {
   background: var(--surface-hover);
+}
+
+.reader-tab-home {
+  flex: none;
+}
+
+.reader-tab-home .reader-tab-name {
+  padding-right: var(--space-3);
 }
 
 .reader-tab[data-active="true"] {
@@ -903,28 +875,14 @@ input:focus-visible + .reader-pick {
   outline-offset: -2px;
 }
 
-.reader-bar-tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-3);
-  margin-left: auto;
-}
-
 .reader-messages {
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--line);
-}
-
-.reader-panes {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
 }
 
 .reader-pane {
@@ -932,6 +890,7 @@ input:focus-visible + .reader-pick {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .reader-pane[data-active="false"] {
@@ -990,66 +949,6 @@ input:focus-visible + .reader-pick {
 
 .reader-jump-text {
   flex: 1 1 240px;
-}
-
-.reader-empty {
-  flex-direction: column;
-  overflow: auto;
-  background: var(--surface-sunken);
-}
-
-.reader-shelf {
-  display: grid;
-  gap: var(--space-2);
-  width: min(420px, 100%);
-  padding: 0 var(--space-6) var(--space-6);
-}
-
-.reader-shelf-title {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: inherit;
-  font-weight: 500;
-}
-
-.reader-shelf-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reader-shelf-paper {
-  display: grid;
-  width: 100%;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--ink);
-  text-align: left;
-  font: inherit;
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.reader-shelf-paper:hover,
-.reader-shelf-paper:focus-visible {
-  border-color: var(--ink-muted);
-}
-
-.reader-shelf-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.reader-shelf-meta,
-.reader-shelf-more {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 0.85em;
 }
 
 .reader-body {

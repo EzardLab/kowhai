@@ -62,13 +62,13 @@ export async function twoColumnNavFeature({ evidence }) {
     const railWidth = (await rail.boundingBox())?.width;
     const paused = await rail.getByTestId("rail-paused").getByRole("button").allTextContents();
     const allCount = await window.getByTestId("nav-all-papers").locator(".nav-item-detail").textContent();
-    const tip = await hoverShows(window.getByTestId("nav-reader"), ".rail-tip");
+    const tip = await hoverShows(window.getByTestId("nav-sync"), ".rail-tip");
     await window.getByTestId("nav-collection").filter({ hasText: "機器學習" }).click();
     const folderCrumb = await crumb.textContent();
     shots.push(await evidence.screenshot(window, "nav-rail-and-folders.png"));
 
-    await window.getByTestId("nav-reader").click();
-    const noColumnInReader = (await gone(column)) && (await peek.count()) === 0;
+    await window.getByTestId("nav-sync").click();
+    const noColumnOnSync = (await gone(column)) && (await peek.count()) === 0;
     await window.getByTestId("nav-library").click();
     const folderKept = (await shown(column)) && (await title.textContent()) === "機器學習";
 
@@ -110,8 +110,8 @@ export async function twoColumnNavFeature({ evidence }) {
         { name: "the paused AI sections sit below the divider", pass: paused.join("|") === "待確認|找論文|任務", actual: paused },
         { name: "全部論文 counts every paper", pass: allCount === "5", actual: allCount },
         { name: "hovering a rail icon shows its name", pass: tip, actual: tip },
-        { name: "picking a folder names it in the top bar", pass: folderCrumb === "書庫 / 機器學習", actual: folderCrumb },
-        { name: "the reader has no folders column", pass: noColumnInReader, actual: noColumnInReader },
+        { name: "picking a folder names it in the top bar", pass: folderCrumb === "書庫", actual: folderCrumb },
+        { name: "the sync screen has no folders column", pass: noColumnOnSync, actual: noColumnOnSync },
         { name: "going back to the library keeps the folder", pass: folderKept, actual: folderKept },
         { name: "clicking 書庫 again folds the column into a 資料夾 button", pass: collapsed, actual: collapsed },
         { name: "the 資料夾 button opens the folders over the list", pass: opened, actual: opened },

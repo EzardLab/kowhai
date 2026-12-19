@@ -82,7 +82,6 @@ test("a quote in a note opens the reader at its highlight, now, after a restart,
   try {
     const first = await launch(userDataDir);
     apps.push(first.app);
-    await first.window.getByTestId("nav-reader").click();
     await openPaper(first.window);
     await highlightLine(first.window, lineOnPageSix);
     await expect(first.window.getByTestId("annotation-event")).toHaveCount(1);

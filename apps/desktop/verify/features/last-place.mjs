@@ -46,7 +46,6 @@ export async function lastPlaceFeature({ evidence }) {
       BrowserWindow.getAllWindows()[0]?.setBounds({ x: 10, y: 60, width: 1000, height: 640 });
     });
     const sized = await waitFor(async () => (await bounds(current.app)).width === 1000);
-    await current.window.getByTestId("nav-reader").click();
     await current.window.getByTestId("open-pdf").setInputFiles(paperFile);
     const reader = current.window.frameLocator('[data-testid="reader-frame"]');
     await reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
@@ -70,10 +69,10 @@ export async function lastPlaceFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    const crumb = await current.window.getByTestId("app-crumb").textContent();
+    const folder = await current.window.getByTestId("library-title").textContent();
     const columnStaysHidden = (await current.window.getByTestId("folder-column").count()) === 0;
     shots.push(await evidence.screenshot(current.window, "last-place-library.png"));
-    await current.window.getByTestId("nav-reader").click();
+    await current.window.getByTestId("reader-tab").getByRole("tab").click();
     const opensOnVisit = (await paperIsOpen(current.window)) && (await pageIs(current.window, "3"));
     const errors = await current.window.getByTestId("reader-error").count();
 
@@ -82,8 +81,8 @@ export async function lastPlaceFeature({ evidence }) {
         { name: "a new profile starts in the library", pass: startsInLibrary },
         { name: "after a restart the app is back in the reader with the same paper on page 3", pass: onThree && backInReader && paperBack && backOnThree, actual: { onThree, backInReader, paperBack, backOnThree } },
         { name: "the window has the size it was closed with", pass: sized && back.width === left.width && back.height === left.height, actual: { left, back } },
-        { name: "after leaving from 未分類 with the folder column closed, both are as they were left", pass: crumb === "書庫 / 未分類" && columnStaysHidden, actual: { crumb, columnStaysHidden } },
-        { name: "閱讀器 then opens the last paper where it was left", pass: opensOnVisit },
+        { name: "after leaving from 未分類 with the folder column closed, both are as they were left", pass: folder === "未分類" && columnStaysHidden, actual: { folder, columnStaysHidden } },
+        { name: "the paper's tab is still there and opens it where it was left", pass: opensOnVisit },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,

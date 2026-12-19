@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
@@ -7,6 +7,7 @@ import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
 import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
+import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
 import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCounts } from "./hooks/use-waiting-counts";
@@ -16,9 +17,11 @@ import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
+import { ReaderMessages } from "./reader/ReaderMessages";
 import { ReaderScreen } from "./reader/ReaderScreen";
+import { ReaderTabStrip } from "./reader/ReaderTabStrip";
 import { AppRail, type RailState } from "./shell/AppRail";
-import { lastPlace, reopenLastPaper } from "./shell/last-place";
+import { lastPlace } from "./shell/last-place";
 import { libraryPress, railGroups, waitingState } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
@@ -30,12 +33,10 @@ import { Icon } from "./ui";
 const viewIds = registeredViews.map((view) => view.id);
 const rail = railGroups(registeredViews);
 
-function crumb(screen: Screen, pdfName: string | null, folder: string): string {
+function homeLabel(screen: Screen): string {
   switch (screen) {
     case "library":
-      return `書庫 / ${folder}`;
-    case "reader":
-      return pdfName === null ? "閱讀器" : `閱讀器 / ${pdfName}`;
+      return "書庫";
     case "sync":
       return "同步";
     case "design":
@@ -54,14 +55,9 @@ export function App() {
   const waiting = useWaitingCounts();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
-  const [pdfName, setPdfName] = useState<string | null>(null);
   const [readerReading, setReaderReading] = useState(false);
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);
-  }, []);
-  const onActivePaper = useCallback((paper: { readonly name: string; readonly paperId: string } | null) => {
-    setPdfName(paper?.name ?? null);
-    lastPlace.update({ paperId: paper?.paperId ?? null });
   }, []);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
@@ -79,8 +75,39 @@ export function App() {
     lastPlace.update({ columnHidden: hidden });
   };
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const go = (screen: Screen) => {
+    const next: Route = { screen, sample: screen === "library" && sampleLibrary };
+    setPopoverOpen(false);
+    lastPlace.update({ screen });
+    navigate(next);
+  };
+  const reader = useReaderTabs({
+    onShowReader: () => {
+      go("reader");
+    },
+    onActivePaper: (paperId) => {
+      lastPlace.update({ paperId });
+    },
+  });
+  const [home, setHome] = useState<Screen>("library");
+  if (route.screen !== "reader" && route.screen !== home) {
+    setHome(route.screen);
+  }
+  const onReader = route.screen === "reader" && (reader.active !== undefined || reader.opening);
+  const screen = route.screen === "reader" && !onReader ? home : route.screen;
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pickPdf = () => {
+    fileInput.current?.click();
+  };
+  const choosePdf = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file !== undefined) {
+      reader.openFile(file);
+    }
+    event.target.value = "";
+  };
   const peekRef = useRef<HTMLDivElement>(null);
-  const onLibrary = route.screen === "library";
+  const onLibrary = screen === "library";
   const columnShown = onLibrary && !narrow && !columnHidden;
   const peekShown = onLibrary && !columnShown;
   const popoverShown = peekShown && popoverOpen;
@@ -88,17 +115,8 @@ export function App() {
     setPopoverOpen(false);
   });
   const changeCollection = sampleLibrary ? undefined : window.kowhai.library.changeCollection;
-  const go = (screen: Screen) => {
-    const next: Route = { screen, sample: screen === "library" && sampleLibrary };
-    setPopoverOpen(false);
-    lastPlace.update({ screen });
-    navigate(next);
-  };
   const pressRail = (id: string) => {
     if (id !== "library") {
-      if (id === "reader" && pdfName === null) {
-        reopenLastPaper();
-      }
       go(id);
       return;
     }
@@ -134,7 +152,6 @@ export function App() {
   const railStates: Record<string, RailState> = {
     tasks: railTasks(tasks ?? []),
     library: { tip: libraryTip },
-    reader: pdfName === null ? {} : { tip: pdfName },
     sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },
     review: waitingState(waiting.review),
     "find-papers": waitingState(waiting.findPapers),
@@ -150,28 +167,38 @@ export function App() {
       {...(folder.kind === "all" ? {} : { collectionName: folderName })}
       {...(folder.kind === "unfiled" ? { emptyText: "每篇論文都在資料夾裡了。" } : {})}
       loadError={sampleLibrary ? null : realLibrary.error}
-      onOpenReader={() => {
-        go("reader");
-      }}
+      onPickPdf={pickPdf}
       onOpenPaper={(paper) => {
         if (!sampleLibrary) {
+          go("reader");
           readerOpens.request({ paperId: paper.id });
         }
-        go("reader");
       }}
       {...(sampleLibrary ? {} : { claims, onOpenReview: openReview })}
     />
   );
-  const activeView = registeredViews.find((view) => view.id === route.screen);
+  const activeView = registeredViews.find((view) => view.id === screen);
 
   return (
-    <div className="app" data-testid="app-root" data-screen={route.screen}>
+    <div className="app" data-testid="app-root" data-screen={screen}>
       <header className="app-bar">
         <img src={icon} alt="" width={24} height={24} />
-        <span className="app-bar-name">Kowhai</span>
-        <span className="app-bar-crumb" data-testid="app-crumb">
-          {crumb(route.screen, pdfName, folderName)}
-        </span>
+        <ReaderTabStrip
+          homeLabel={homeLabel(onReader ? home : screen)}
+          tabs={reader.tabs}
+          onReader={onReader}
+          onHome={() => {
+            go(home);
+          }}
+          onSelect={reader.select}
+          onClose={(paperId) => {
+            reader.close(paperId, onReader);
+            if (onReader && reader.tabs.tabs.length === 1) {
+              go(home);
+            }
+          }}
+        />
+        <input ref={fileInput} className="visually-hidden" data-testid="open-pdf" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="選擇 PDF" onChange={choosePdf} />
         <div className="app-bar-end">
           <button
             type="button"
@@ -200,8 +227,9 @@ export function App() {
           </span>
         </div>
       </header>
+      <ReaderMessages reader={reader} onPickPdf={pickPdf} />
       <div className="app-body">
-        <AppRail groups={rail} activeId={route.screen} states={railStates} hidden={route.screen === "reader" && readerReading} onPress={pressRail} />
+        <AppRail groups={rail} activeId={screen} states={railStates} hidden={onReader && readerReading} onPress={pressRail} />
         {columnShown ? (
           <FolderColumn
             variant="column"
@@ -254,14 +282,14 @@ export function App() {
               )}
             </div>
           ) : null}
-          {route.screen === "sync" ? <SyncScreen library={library} /> : null}
-          {route.screen === "design" ? <DesignGallery /> : null}
+          {screen === "sync" ? <SyncScreen library={library} /> : null}
+          {screen === "design" ? <DesignGallery /> : null}
           {activeView === undefined ? null : (
             <section className="screen" aria-label={activeView.label} data-testid={`view-${activeView.id}`}>
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onActivePaper={onActivePaper} onReadingChange={onReadingChange} />
+          <ReaderScreen reader={reader} hidden={!onReader} authorName="我" onReadingChange={onReadingChange} />
         </main>
         {agentPanel === "unopened" ? null : (
           <AgentPanel

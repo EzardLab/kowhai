@@ -45,7 +45,6 @@ export async function readerTabsFeature({ evidence }) {
   try {
     const window = await app.firstWindow();
     await wideWindow(app, window);
-    await window.getByTestId("nav-reader").click();
     const tabs = window.getByTestId("reader-tab");
 
     const firstOpened = await open(window, "eight-page-paper.pdf", longPaper);
@@ -70,13 +69,16 @@ export async function readerTabsFeature({ evidence }) {
     await tabOf(window, "eight-page-paper.pdf").getByRole("tab").click();
     const longBackOnFive = (await textShown(window)) && (await pageIs(window, "5"));
 
-    await window.getByTestId("reader-tab-new").click();
-    const newPage = await window.getByTestId("reader-empty").isVisible();
-    shots.push(await evidence.screenshot(window, "reader-tabs-new.png"));
+    await window.getByTestId("home-tab").getByRole("tab").click();
+    const libraryIsTab = await window.getByTestId("library-screen").isVisible();
+    shots.push(await evidence.screenshot(window, "reader-tabs-library.png"));
+    await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
+    await window.getByTestId("paper-read").click();
+    const goesToOpenTab = (await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf")) && (await tabs.count()) === 4;
     while ((await tabs.count()) > 0) {
       await tabs.first().getByTestId("reader-tab-close").click();
     }
-    const emptyAfterClose = await window.getByTestId("reader-empty").isVisible();
+    const backInLibrary = await waitFor(() => window.getByTestId("library-screen").isVisible());
     const errors = await window.getByTestId("reader-error").count();
 
     return {
@@ -85,7 +87,7 @@ export async function readerTabsFeature({ evidence }) {
         { name: "switching back shows the paper on the page it was on", pass: stillOnFive },
         { name: "with four tabs, three papers stay loaded and the least recently used one is not", pass: shortUnloaded && loadedCount === 3, actual: { shortUnloaded, loadedCount } },
         { name: "a tab that was unloaded loads again at its page", pass: shortBack && longUnloaded && longBackOnFive, actual: { shortBack, longUnloaded, longBackOnFive } },
-        { name: "開新分頁 shows the picker page, also after every tab is closed", pass: newPage && emptyAfterClose, actual: { newPage, emptyAfterClose } },
+        { name: "the library is the first tab, its 開始閱讀 goes to the open tab, and closing the last paper goes back to it", pass: libraryIsTab && goesToOpenTab && backInLibrary, actual: { libraryIsTab, goesToOpenTab, backInLibrary } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,

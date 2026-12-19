@@ -15,7 +15,6 @@ async function launch(userDataDir: string): Promise<{ readonly app: ElectronAppl
 }
 
 async function chooseSample(window: Page): Promise<void> {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(sample());
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
 }

@@ -11,7 +11,6 @@ import {
   type ViewMode,
 } from "@kowhai/reader-bridge";
 import { useRef, useState, type SyntheticEvent } from "react";
-import { createPortal } from "react-dom";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
@@ -77,12 +76,11 @@ export interface PaperPaneProps {
   readonly authorName: string;
   readonly narrow: boolean;
   readonly frame: ReaderFrame;
-  readonly toolSlot: HTMLElement | null;
   readonly onTogglePanel: () => void;
   readonly onToggleReading: () => void;
 }
 
-export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, toolSlot, onTogglePanel, onToggleReading }: PaperPaneProps) {
+export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, onTogglePanel, onToggleReading }: PaperPaneProps) {
   const { paperId } = pdf.paper;
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>(() => pdf.paper.annotations.map(toStored));
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -237,7 +235,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
 
   return (
     <div className="reader-pane" data-testid={active ? "reader-pane" : "reader-pane-idle"} data-active={String(active)} data-paper={paperId}>
-      {active && toolSlot !== null ? createPortal(tools, toolSlot) : null}
+      <div className="reader-bar">{active ? tools : null}</div>
       {error === null ? null : (
         <div className="reader-messages">
           <span className="reader-error" data-testid="reader-error" role="alert">

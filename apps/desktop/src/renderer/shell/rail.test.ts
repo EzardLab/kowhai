@@ -12,13 +12,13 @@ const view = (overrides: Partial<AppView>): AppView => ({
 });
 
 describe("railGroups", () => {
-  it("puts the library and reader first, the paused AI views below a divider and versions and sync at the end", () => {
+  it("puts the library first, the paused AI views below a divider and versions and sync at the end", () => {
     const groups = railGroups([
       view({ id: "import", label: "匯入", section: "library" }),
       view({ id: "review", label: "待確認", section: "work", icon: "M1 1" }),
       view({ id: "versions", label: "版本", section: "end", detail: "12 個版本" }),
     ]);
-    expect(groups.main.map((entry) => entry.id)).toEqual(["library", "reader", "import"]);
+    expect(groups.main.map((entry) => entry.id)).toEqual(["library", "import"]);
     expect(groups.paused.map((entry) => entry.id)).toEqual(["review"]);
     expect(groups.end.map((entry) => entry.id)).toEqual(["versions", "sync"]);
     expect(groups.paused[0]?.icon).toBe("M1 1");
@@ -27,7 +27,7 @@ describe("railGroups", () => {
 
   it("gives a view without its own icon a plain one", () => {
     const groups = railGroups([view({ id: "recent", label: "最近讀過" })]);
-    expect(groups.main[2]?.icon).toMatch(/^M/);
+    expect(groups.main[1]?.icon).toMatch(/^M/);
   });
 });
 

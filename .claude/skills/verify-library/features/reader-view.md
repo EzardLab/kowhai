@@ -1,6 +1,6 @@
 # Reader view: two pages, right-click menu
 
-The reader screen (閱讀器 in the icon rail). The reader bar above zotero/reader has "單頁", "雙頁" and "更多檢視". Right-clicking a page opens a menu with zoom, spreads, scrolling and split view; right-clicking a highlight opens zotero/reader's own annotation menu.
+The reader: a paper's tab in the top bar. The reader bar above zotero/reader has "單頁", "雙頁" and "更多檢視". Right-clicking a page opens a menu with zoom, spreads, scrolling and split view; right-clicking a highlight opens zotero/reader's own annotation menu.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The reader screen (閱讀器 in the icon rail). The reader bar above zotero/read
 
 ## How to get to it (user POV)
 
-Open 閱讀器 and a PDF. Press 雙頁 in the bar above the reader to see two pages side by side, or right-click anywhere on a page and pick 雙頁. Right-click a highlight to recolour or delete it.
+Open a PDF. Press 雙頁 in the bar above the reader to see two pages side by side, or right-click anywhere on a page and pick 雙頁. Right-click a highlight to recolour or delete it.
 
 ## Driving it with Playwright Electron
 

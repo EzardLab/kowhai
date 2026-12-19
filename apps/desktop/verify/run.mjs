@@ -98,10 +98,10 @@ const features = {
     const libraryError = await window.getByTestId("library-error").isVisible();
     const emptySummary = await window.getByTestId("library-summary").textContent();
     await both("library-empty");
+    const chooser = window.waitForEvent("filechooser", { timeout: 5_000 }).then(() => true, () => false);
     await window.getByTestId("library-empty").getByRole("button").click();
-    const readerShown = await window.getByTestId("reader-empty").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
-    const readerCrumb = await window.getByTestId("app-crumb").textContent();
-    await both("reader-empty");
+    const pickerOpens = await chooser;
+    const homeLabel = await window.getByTestId("app-crumb").textContent();
     await window.getByTestId("nav-sync").click();
     const syncShown = await window.getByTestId("sync-screen").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
     const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
@@ -143,7 +143,7 @@ const features = {
       checks: [
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
         { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
-        { name: "the empty library's button opens the empty reader", pass: readerShown && readerCrumb === "閱讀器", actual: readerCrumb },
+        { name: "the empty library's button opens the file picker, and the first tab is 書庫", pass: pickerOpens && homeLabel === "書庫", actual: { pickerOpens, homeLabel } },
         { name: "the sync screen opens from the rail and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
         { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
@@ -160,7 +160,6 @@ const features = {
     };
   },
   "read-pdf": async ({ window, evidence }) => {
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
     const reader = window.frameLocator('[data-testid="reader-frame"]');
     const viewer = reader.frameLocator('iframe[src*="viewer.html"]');
@@ -189,7 +188,7 @@ const features = {
     return {
       checks: [
         { name: "the PDF text is visible inside zotero/reader", pass: shown },
-        { name: "the file name shows next to the picker", pass: (await window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf" },
+        { name: "the paper's tab shows the file name", pass: (await window.getByTestId("open-pdf-name").textContent()) === "sample-paper.pdf" },
         { name: "one annotation event came back from the reader", pass: (await events.count()) === 1, actual: await events.count() },
         {
           name: "the event is a highlight on page 1 quoting the dragged line",
@@ -726,7 +725,6 @@ async function launchReader(userDataDir) {
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
   const window = await app.firstWindow();
   await wideWindow(app, window);
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/sample-paper.pdf"));
   await readerFrames(window).viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
   return { app, window };

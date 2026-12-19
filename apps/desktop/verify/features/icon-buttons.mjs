@@ -73,7 +73,6 @@ export async function iconButtonsFeature({ evidence }) {
     current = await launch(userDataDir);
     const { window } = current;
 
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(paperFile);
     const opened = await waitFor(
       () => window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().isVisible(),

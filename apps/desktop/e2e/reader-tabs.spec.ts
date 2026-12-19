@@ -36,7 +36,6 @@ test("keeps several papers open in tabs, each at its own page", async () => {
     await wideWindow(app, window);
     const page = window.getByTestId("reader-page");
     const tabs = window.getByTestId("reader-tab");
-    await window.getByTestId("nav-reader").click();
 
     await openFile(window, "eight-page-paper.pdf");
     const reader = window.frameLocator('[data-testid="reader-frame"]');
@@ -51,7 +50,7 @@ test("keeps several papers open in tabs, each at its own page", async () => {
     await select(window, "eight-page-paper.pdf");
     await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
     await expect(page).toHaveAttribute("data-page", "5");
-    await expect(window.getByTestId("app-crumb")).toHaveText("閱讀器 / eight-page-paper.pdf");
+    await expect(window.getByTestId("app-crumb")).toHaveText("書庫");
     await window.screenshot({ path: test.info().outputPath("reader-tabs.png") });
 
     await window.getByTestId("open-pdf").setInputFiles(fixture("sample-paper.pdf"));
@@ -78,37 +77,51 @@ test("keeps several papers open in tabs, each at its own page", async () => {
   }
 });
 
-test("closes tabs, opens the new tab page and stays empty after the last tab closes", async () => {
-  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-close-tabs-"));
-  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+test("the library is the first tab: papers open from it, closing the last one goes back to it, and tabs come back after a restart", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-home-tab-"));
+  const launch = () => electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  let app = await launch();
   try {
-    const window = await app.firstWindow();
+    let window = await app.firstWindow();
     await wideWindow(app, window);
-    const tabs = window.getByTestId("reader-tab");
-    await window.getByTestId("nav-reader").click();
+    await expect(window.getByTestId("nav-reader")).toHaveCount(0);
+    await expect(window.getByTestId("home-tab")).toHaveAttribute("data-active", "true");
     await openFile(window, "eight-page-paper.pdf");
     await openFile(window, "sample-paper.pdf");
+    await expect(window.getByTestId("home-tab")).toHaveAttribute("data-active", "false");
 
-    await window.getByTestId("reader-tab-new").click();
-    await expect(window.getByTestId("reader-empty")).toBeVisible();
-    await expect(window.getByTestId("reader-frame")).toHaveCount(0);
-    await window.screenshot({ path: test.info().outputPath("reader-new-tab.png") });
-    await window.getByTestId("reader-shelf-paper").filter({ hasText: "eight-page-paper" }).click();
+    await window.getByTestId("home-tab").getByRole("tab").click();
+    await expect(window.getByTestId("library-screen")).toBeVisible();
+    await expect(window.getByTestId("reader-screen")).toBeHidden();
+    await window.screenshot({ path: test.info().outputPath("home-tab.png") });
+    await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
+    await window.getByTestId("paper-read").click();
     await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
-    await expect(tabs).toHaveCount(2);
+    await expect(window.getByTestId("reader-tab")).toHaveCount(2);
 
-    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
-    await expect(tabs).toHaveCount(1);
-    await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+    await window.getByTestId("nav-notes").click();
+    await expect(window.getByTestId("app-crumb")).toHaveText("筆記");
+    await select(window, "sample-paper.pdf");
+    await shownText(window);
+    await window.getByTestId("home-tab").getByRole("tab").click();
+    await expect(window.getByTestId("notes-screen")).toBeVisible();
+    await app.close();
+
+    app = await launch();
+    window = await app.firstWindow();
+    await wideWindow(app, window);
+    await expect(window.getByTestId("notes-screen")).toBeVisible();
+    await expect(window.getByTestId("reader-tab")).toHaveText(["eight-page-paper.pdf", "sample-paper.pdf"]);
+    await select(window, "eight-page-paper.pdf");
     await shownText(window);
 
+    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
+    await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
+    await shownText(window);
     await tabOf(window, "sample-paper.pdf").getByRole("tab").click({ button: "middle" });
-    await expect(tabs).toHaveCount(0);
-    await expect(window.getByTestId("reader-empty")).toBeVisible();
-    await window.getByTestId("nav-library").click();
-    await window.getByTestId("nav-reader").click();
-    await expect(window.getByTestId("reader-empty")).toBeVisible();
-    await expect(window.getByTestId("app-crumb")).toHaveText("閱讀器");
+    await expect(window.getByTestId("reader-tab")).toHaveCount(0);
+    await expect(window.getByTestId("notes-screen")).toBeVisible();
     await expect(window.getByTestId("reader-error")).toHaveCount(0);
   } finally {
     await app.close();

@@ -34,7 +34,6 @@ const reader = (window) => window.frameLocator('[data-testid="reader-frame"]');
 const viewer = (window) => reader(window).frameLocator('iframe[src*="viewer.html"]');
 
 async function open(window, file) {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(file);
   return waitFor(() => viewer(window).locator(".textLayer span").first().isVisible(), 30_000);
 }

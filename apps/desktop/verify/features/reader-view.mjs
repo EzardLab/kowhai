@@ -29,7 +29,6 @@ async function launch(userDataDir, file) {
   const window = await app.firstWindow();
   await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(file);
   await window.getByTestId("open-pdf-name").waitFor({ state: "visible", timeout: 15_000 });
   const reader = window.frameLocator('[data-testid="reader-frame"]');

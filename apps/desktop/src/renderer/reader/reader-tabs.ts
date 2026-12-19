@@ -58,10 +58,6 @@ export function openTab(state: ReaderTabs, opened: OpenedPaper): ReaderTabs {
   return { ...selected, tabs: unloadLeastUsed(selected.tabs) };
 }
 
-export function newTab(state: ReaderTabs): ReaderTabs {
-  return { ...state, activeId: null };
-}
-
 export function closeTab(state: ReaderTabs, paperId: string): ReaderTabs {
   const index = state.tabs.findIndex((tab) => tab.paperId === paperId);
   if (index === -1) {
@@ -74,4 +70,23 @@ export function closeTab(state: ReaderTabs, paperId: string): ReaderTabs {
   const neighbour = tabs[Math.min(index, tabs.length - 1)];
   const closed: ReaderTabs = { ...state, tabs, activeId: null };
   return neighbour === undefined ? closed : selectTab(closed, neighbour.paperId);
+}
+
+export const tabsKey = "kowhai.reader.tabs";
+
+export function formatTabs(state: ReaderTabs): string {
+  return new URLSearchParams(state.tabs.flatMap((tab) => [["paper", tab.paperId], ["name", tab.name]])).toString();
+}
+
+export function parseTabs(text: string | null): ReaderTabs {
+  const fields = new URLSearchParams(text ?? "");
+  const names = fields.getAll("name");
+  const tabs = new Map<string, ReaderTab>();
+  for (const [index, paperId] of fields.getAll("paper").entries()) {
+    const name = names[index];
+    if (paperId !== "" && name !== undefined) {
+      tabs.set(paperId, { paperId, name, usedAt: 0, pdf: null });
+    }
+  }
+  return { ...noReaderTabs, tabs: [...tabs.values()] };
 }

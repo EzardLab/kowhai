@@ -54,7 +54,7 @@ test("talks to Claude and Codex side by side and keeps the talk while the panel 
   await window.getByTestId("agent-tab").first().click();
   await window.getByTestId("agent-panel-hide").click();
   await expect(window.getByTestId("agent-panel")).toBeHidden();
-  await window.getByTestId("nav-reader").click();
+  await window.getByTestId("nav-notes").click();
   await window.getByTestId("agent-panel-toggle").click();
   await expect(screen(window)).toContainText("claude heard [hello paper]");
   await say(window, "still here");
@@ -145,7 +145,6 @@ test("lets the agent read what the person just imported, opened and highlighted"
   await window.getByTestId("nav-import").click();
   await window.getByTestId("import-file").setInputFiles(resolve("../../packages/importer/test/fixtures/zotero/library.json"));
   await expect(window.getByTestId("import-summary")).toContainText("新增 20 篇");
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(resolve("e2e/fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
   const reader = window.frameLocator('[data-testid="reader-frame"]');

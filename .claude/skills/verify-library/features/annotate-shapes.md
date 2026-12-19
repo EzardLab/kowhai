@@ -1,6 +1,6 @@
 # Keep text boxes, image areas and ink
 
-The reader screen (閱讀器 in the icon rail). Besides highlights, zotero/reader's toolbar can draw a text box (`.toolbar-button.text`), mark an image area (`.toolbar-button.area`) and draw with a pen (`.toolbar-button.ink`). All three are saved to the library through Electron main like highlights, sync to other computers, go into exports, and are drawn again when the paper is reopened.
+The reader: a paper's tab in the top bar. Besides highlights, zotero/reader's toolbar can draw a text box (`.toolbar-button.text`), mark an image area (`.toolbar-button.area`) and draw with a pen (`.toolbar-button.ink`). All three are saved to the library through Electron main like highlights, sync to other computers, go into exports, and are drawn again when the paper is reopened.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The reader screen (閱讀器 in the icon rail). Besides highlights, zotero/reade
 
 ## How to get to it (user POV)
 
-Open 閱讀器, pick a PDF. Pick the pen and draw a line, pick the area tool and drag a box, pick the text tool and click on the page, then type words into the new card's comment box. Quit Kowhai, start it again, open the same PDF: all three are back on the page and in the panel.
+Press 開啟 PDF and pick a PDF. Pick the pen and draw a line, pick the area tool and drag a box, pick the text tool and click on the page, then type words into the new card's comment box. Quit Kowhai, start it again, open the same PDF: all three are back on the page and in the panel.
 
 ## Driving it with Playwright Electron
 

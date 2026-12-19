@@ -7,7 +7,6 @@ import { wideWindow } from "./wide-window";
 const fixture = (name: string) => join(test.info().project.testDir, "fixtures", name);
 
 async function openInReader(window: Page, file: string) {
-  await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(file);
   const reader = window.frameLocator('[data-testid="reader-frame"]');
   const viewer = reader.frameLocator('iframe[src*="viewer.html"]');

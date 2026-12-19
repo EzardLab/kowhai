@@ -10,7 +10,7 @@ Every scroll area on Windows and Linux has a slim rounded thumb on a clear track
 
 ## How to get to it (user POV)
 
-Open 書庫 with more papers than fit, or a PDF of several pages in 閱讀器. Hover the thumb, then drag it.
+Open 書庫 with more papers than fit, or a PDF of several pages. Hover the thumb, then drag it.
 
 ## Driving it with Playwright Electron
 

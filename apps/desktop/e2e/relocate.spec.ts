@@ -15,7 +15,6 @@ async function launch(userDataDir: string): Promise<{ readonly app: ElectronAppl
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
   await wideWindow(app, window);
-  await window.getByTestId("nav-reader").click();
   return { app, window };
 }
 

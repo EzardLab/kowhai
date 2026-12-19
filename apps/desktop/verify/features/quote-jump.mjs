@@ -113,7 +113,6 @@ export async function quoteJumpFeature({ evidence }) {
   let current;
   try {
     current = await launch(userDataDir);
-    await current.window.getByTestId("nav-reader").click();
     await openPaper(current.window);
     await highlight(current.window, quotedText);
     const highlighted = await waitFor(async () => (await current.window.getByTestId("annotation-event").getAttribute("data-page")) === "6");

@@ -59,7 +59,6 @@ export async function sidePanelsFeature({ evidence }) {
     const notesQuotes = await drag(window, "notes-quotes", -60);
     shots.push(await evidence.screenshot(window, "side-panels-notes.png"));
 
-    await window.getByTestId("nav-reader").click();
     await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/eight-page-paper.pdf"));
     const viewer = window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
     await viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
