@@ -9,6 +9,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Library column widths | `library-columns` | [library-columns.md](library-columns.md) |
 | Side panel widths | `side-panels` | [side-panels.md](side-panels.md) |
 | Read a PDF and highlight it | `read-pdf` | [read-pdf.md](read-pdf.md) |
+| Read several papers in tabs | `reader-tabs` | [reader-tabs.md](reader-tabs.md) |
 | Save, recolour and delete highlights | `annotate-pdf` | [annotate-pdf.md](annotate-pdf.md) |
 | Keep text boxes, image areas and ink | `annotate-shapes` | [annotate-shapes.md](annotate-shapes.md) |
 | Sync the library through a shared folder | `sync-folder` | [sync-folder.md](sync-folder.md) |

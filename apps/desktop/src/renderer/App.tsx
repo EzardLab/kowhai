@@ -57,9 +57,9 @@ export function App() {
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);
   }, []);
-  const onOpened = useCallback((name: string, paperId: string) => {
-    setPdfName(name);
-    lastPlace.update({ paperId });
+  const onActivePaper = useCallback((paper: { readonly name: string; readonly paperId: string } | null) => {
+    setPdfName(paper?.name ?? null);
+    lastPlace.update({ paperId: paper?.paperId ?? null });
   }, []);
   const [sampleLibrary, setSampleLibrary] = useState(route.sample);
   if (route.sample && !sampleLibrary) {
@@ -257,7 +257,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onOpened={onOpened} onReadingChange={onReadingChange} />
+          <ReaderScreen hidden={route.screen !== "reader"} authorName="我" papersToReopen={sampleLibrary ? [] : realLibrary.papers} onActivePaper={onActivePaper} onReadingChange={onReadingChange} />
         </main>
         {agentPanel === "unopened" ? null : (
           <AgentPanel

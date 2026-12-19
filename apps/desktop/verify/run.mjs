@@ -20,6 +20,7 @@ import { findPapersFeature } from "./features/find-papers.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
+import { readerTabsFeature } from "./features/reader-tabs.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
 import { readerReadingModeFeature } from "./features/reader-reading-mode.mjs";
 import { folderOrganizingFeature } from "./features/folder-organizing.mjs";
@@ -555,6 +556,7 @@ const features = {
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
+  "reader-tabs": readerTabsFeature,
   "last-place": lastPlaceFeature,
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,

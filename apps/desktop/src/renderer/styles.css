@@ -827,12 +827,125 @@ input:focus-visible + .reader-pick {
   color: var(--ink-muted);
 }
 
-.reader-bar-name {
+.reader-tab-strip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
-  overflow: hidden;
+}
+
+.reader-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.reader-tab {
+  display: flex;
+  flex: 0 1 220px;
+  align-items: center;
+  min-width: 88px;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+}
+
+.reader-tab:hover {
+  background: var(--surface-hover);
+}
+
+.reader-tab[data-active="true"] {
+  background: var(--surface-selected);
+  color: var(--ink);
   font-weight: 600;
+}
+
+.reader-tab-name,
+.reader-tab-close {
+  height: var(--control-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.reader-tab-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  overflow: hidden;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reader-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+
+.reader-tab-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.reader-tab-name:focus-visible,
+.reader-tab-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.reader-bar-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.reader-messages {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-panes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.reader-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reader-pane[data-active="false"] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.reader-waiting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
 }
 
 .reader-error {
