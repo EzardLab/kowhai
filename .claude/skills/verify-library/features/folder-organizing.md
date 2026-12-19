@@ -10,7 +10,7 @@ Folders (Zotero's collections) can be made and filled inside Kowhai, not only by
 - Rename: the folder's label turns into the name box. The library title follows the new name.
 - Delete: `nav-collection-delete-confirm` asks first and says how many subfolders go with it and that the papers stay in the library; `nav-collection-delete` deletes, `nav-collection-delete-cancel` keeps it.
 - Put a paper in a folder: drag a paper row (`[data-paper-id]`, draggable) onto a folder row in the 資料夾 column (the row gets a dashed outline while it is a drop target), or right-click the paper for `paper-menu`, which lists every folder in tree order under 加入資料夾; folders that already hold the paper are ticked and greyed.
-- Take a paper out: while a folder is open, the paper's right-click menu starts with 移出「folder」. The paper stays in the library.
+- Take a paper out: while a folder is open, the paper's right-click menu starts with 移出「folder」. The paper stays in the library. A parent folder also lists its subfolders' papers; 移出 shows only for papers put directly in the open folder.
 - Feedback: the 資料夾 column announces its changes in `nav-collection-status` (screen readers); the paper menu shows `paper-folder-message` at the bottom for four seconds (an error stays until the next change).
 - The sample library (`#/library?sample`) is read only: no ＋, no menus, no dragging.
 
@@ -20,11 +20,11 @@ Click ＋ 新增資料夾 in the 資料夾 column on the library screen and type
 
 ## Driving it with Playwright Electron
 
-`pnpm verify --feature folder-organizing`. The driver launches two profiles that share a sync folder (`KOWHAI_SYNC_FOLDER`). Profile A imports `packages/importer/test/fixtures/zotero/library.json` (20 papers), makes "Reading list" and its subfolder "This week", drags "Deep learning" onto "This week", adds "Attention Is All You Need" to "Reading list" from the right-click menu, renames "Reading list" to "To read", takes "Deep learning" out of "This week" and drags it back, then syncs. Profile B syncs and must show both folders with one paper each. Then A makes "From A", B makes "From B", A deletes "To read" (and with it "This week"), and both sync until both show "From A|From B" and all 20 papers.
+`pnpm verify --feature folder-organizing`. The driver launches two profiles that share a sync folder (`KOWHAI_SYNC_FOLDER`). Profile A imports `packages/importer/test/fixtures/zotero/library.json` (20 papers), makes "Reading list" and its subfolder "This week", drags "Deep learning" onto "This week", adds "Attention Is All You Need" to "Reading list" from the right-click menu, renames "Reading list" to "To read", opens it and expects both papers, takes "Deep learning" out of "This week" and drags it back, then syncs. Profile B syncs and must show "To read" with two papers and "This week" with one. Then A makes "From A", B makes "From B", A deletes "To read" (and with it "This week"), and both sync until both show "From A|From B" and all 20 papers.
 
 `pnpm e2e` runs `apps/desktop/e2e/folders.spec.ts`: the same steps on a seeded three-paper library, the duplicate-name error, the ⋯ button, and a second test where two profiles make folders before syncing.
 
-End state that proves it: nine passing checks; `folders-paper-menu.png` shows the right-click menu with the two folders indented, `folders-sidebar.png` the tree with "To read / This week" open, `folders-delete.png` the delete question, `folders-other-computer.png` profile B after the merge.
+End state that proves it: ten passing checks; `folders-parent.png` shows "To read" listing its subfolder's paper too, `folders-paper-menu.png` shows the right-click menu with the two folders indented, `folders-sidebar.png` the tree with "To read / This week" open, `folders-delete.png` the delete question, `folders-other-computer.png` profile B after the merge.
 
 ## Gotchas
 

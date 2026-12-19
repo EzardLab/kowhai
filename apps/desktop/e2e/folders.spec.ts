@@ -59,18 +59,25 @@ test("makes, fills, renames and deletes folders in the side bar, and the papers 
 
   await paper(window, "Alpha paper").dragTo(folder(window, "Sodium"));
   await expect(count(window, "Sodium")).toHaveText("1");
+  await expect(count(window, "Reactors")).toHaveText("1");
   await expect(window.getByTestId("nav-collection-status")).toHaveText("已把論文加入「Reactors / Sodium」");
 
   await paper(window, "Beta paper").click({ button: "right" });
   const menu = window.getByTestId("paper-menu");
   await expect(menu.getByTestId("paper-menu-item")).toHaveText(["Reactors", "Sodium"]);
   await menu.getByTestId("paper-menu-item").filter({ hasText: "Reactors" }).click();
-  await expect(count(window, "Reactors")).toHaveText("1");
+  await expect(count(window, "Reactors")).toHaveText("2");
   await paper(window, "Alpha paper").click({ button: "right" });
   await expect(menu.locator('[aria-checked="true"]')).toHaveText("✓Sodium");
   await window.screenshot({ path: test.info().outputPath("folders.png") });
   await window.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+
+  await folder(window, "Reactors").getByTestId("nav-collection").click();
+  await expect(window.getByTestId("library-title")).toHaveText("Reactors");
+  await expect(window.getByTestId("library-rows").locator("[data-paper-id]")).toHaveCount(2);
+  await expect(paper(window, "Alpha paper")).toBeVisible();
+  await window.screenshot({ path: test.info().outputPath("parent-folder.png") });
 
   await folder(window, "Sodium").getByTestId("nav-collection").click();
   await expect(window.getByTestId("library-title")).toHaveText("Reactors / Sodium");
