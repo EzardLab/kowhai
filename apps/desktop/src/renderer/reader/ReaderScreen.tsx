@@ -16,6 +16,7 @@ import { useMediaQuery } from "../hooks/use-media-query";
 import { usePaperRequests } from "../hooks/use-paper-requests";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { useReadingMode } from "../hooks/use-reading-mode";
+import { scrollbarCss } from "../design/scrollbar";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
@@ -360,6 +361,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
         store: storeFor(window.kowhai.reader, pdf.paper.paperId),
         ...(start === undefined ? {} : { startAt: start.annotationId === undefined ? { page: start.page } : { storedId: start.annotationId, page: start.page } }),
         ...(remembered === undefined ? {} : { viewState: remembered }),
+        css: scrollbarCss(platform),
         sidebar: { sidebarOpen, sidebarWidth, sidebarView },
         onSidebarChange: readerLayout.update,
         shortcuts: { platform, onShortcut: toggleReading },
