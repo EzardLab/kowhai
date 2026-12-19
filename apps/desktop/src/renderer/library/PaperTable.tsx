@@ -63,7 +63,7 @@ export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, on
     <PaperTableFrame sort={sort} onSort={onSort}>
       <div className="library-rows" data-testid="library-rows">
         {papers.map((paper) => (
-          <div key={paper.id} className="library-item">
+          <div key={paper.id} ref={paper.id === selectedId ? showWholeItem : null} className="library-item">
             <PaperLine
               paper={paper}
               hasNote={noted.has(paper.id)}

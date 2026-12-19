@@ -72,9 +72,14 @@ export async function readerTabsFeature({ evidence }) {
     await window.getByTestId("home-tab").getByRole("tab").click();
     const libraryIsTab = await waitFor(() => window.getByTestId("library-screen").isVisible());
     shots.push(await evidence.screenshot(window, "reader-tabs-library.png"));
+    await window.getByTestId("library-search").fill("eight");
     await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
     await window.getByTestId("paper-read").click();
     const goesToOpenTab = (await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf")) && (await tabs.count()) === 4;
+    await window.getByTestId("home-tab").getByRole("tab").click();
+    const searchKept = await waitFor(async () => (await window.getByTestId("library-search").inputValue()) === "eight" && (await window.getByTestId("paper-detail").isVisible()));
+    shots.push(await evidence.screenshot(window, "reader-tabs-library-kept.png"));
+    await window.getByTestId("paper-read").click();
     await textShown(window);
     await window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().click();
     await window.keyboard.press("Control+Tab");
@@ -96,6 +101,7 @@ export async function readerTabsFeature({ evidence }) {
         { name: "with four tabs, three papers stay loaded and the least recently used one is not", pass: shortUnloaded && loadedCount === 3, actual: { shortUnloaded, loadedCount } },
         { name: "a tab that was unloaded loads again at its page", pass: shortBack && longUnloaded && longBackOnFive, actual: { shortBack, longUnloaded, longBackOnFive } },
         { name: "the library is the first tab, its 開始閱讀 goes to the open tab, and closing the last paper goes back to it", pass: libraryIsTab && goesToOpenTab && backInLibrary, actual: { libraryIsTab, goesToOpenTab, backInLibrary } },
+        { name: "coming back to the library keeps the search and the open paper", pass: searchKept },
         { name: "Ctrl+Tab from inside the PDF goes to the next tab, Ctrl+Shift+Tab back, and Ctrl+W closes the tab", pass: nextByKey && backByKey && closedByKey, actual: { nextByKey, backByKey, closedByKey } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],

@@ -40,7 +40,11 @@ async function syncNow(window) {
 
 async function readFromLibrary(window) {
   await showAllPapers(window);
-  await window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u }).click();
+  const row = window.getByTestId("library-rows").getByRole("button", { name: /sample-paper/u });
+  await row.waitFor({ state: "visible", timeout: 15_000 });
+  if ((await row.getAttribute("aria-expanded")) !== "true") {
+    await row.click();
+  }
   await window.getByTestId("paper-read").click();
 }
 

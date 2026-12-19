@@ -15,6 +15,7 @@ import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCount } from "./hooks/use-waiting-count";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
+import { folderKey, freshView, viewOf } from "./library/library-view";
 import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
@@ -72,6 +73,7 @@ export function App() {
   const collections = sampleLibrary ? sampleData.collections : realLibrary.collections;
   const [chosenFolder, setFolder] = useState<LibraryFolder>(() => lastPlace.current().folder);
   const folder = shownFolder(collections, chosenFolder);
+  const [savedView, setLibraryView] = useState(() => freshView(folder));
   const folderName = folderTitle(collections, folder);
   const shownPapers = papersInFolder(papers, collections, folder);
   const [columnHidden, setColumnHidden] = useState(() => lastPlace.current().columnHidden);
@@ -191,7 +193,9 @@ export function App() {
   };
   const libraryScreen = (
     <LibraryScreen
-      key={folder.kind === "collection" ? folder.id : folder.kind}
+      key={folderKey(folder)}
+      view={viewOf(savedView, folder)}
+      onView={setLibraryView}
       papers={shownPapers}
       {...(folder.kind === "all" ? {} : { collectionName: folderName })}
       {...(folder.kind === "unfiled" ? { emptyText: "每篇論文都在資料夾裡了。" } : {})}
