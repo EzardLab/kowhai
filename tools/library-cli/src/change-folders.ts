@@ -66,7 +66,7 @@ function findPlace(folders: readonly CliFolder[], wanted: string, create: boolea
   return cut < 0 ? newPlace(folders, wanted, undefined) : newPlace(folders, wanted.slice(cut + pathSeparator.length).trim(), wanted.slice(0, cut));
 }
 
-function findPaperId(library: CliLibrary, wanted: string): Found<string> {
+export function findPaperId(library: CliLibrary, wanted: string): Found<string> {
   const key = wanted.toLowerCase();
   const exact = library.papers.find((paper) => paper.id === wanted || paper.doi?.toLowerCase() === key);
   if (exact !== undefined) {
@@ -141,7 +141,7 @@ export async function changeFolders(command: ChangeCommand, call: CallApp): Prom
   const lines = [
     ...(reply.proposed === 0
       ? ["Nothing was asked for."]
-      : [`Waiting: ${String(reply.proposed)}. Nothing has changed yet.`, "The person accepts or rejects in Kowhai: 待確認, then 資料夾變更."]),
+      : [`Waiting: ${String(reply.proposed)}. Nothing has changed yet.`, "The person accepts or rejects in Kowhai: 任務, then 資料夾變更."]),
     ...(skipped.length === 0 ? [] : ["Left out:", ...skipped]),
   ];
   return { ok: reply.proposed > 0, text: lines.join("\n") };

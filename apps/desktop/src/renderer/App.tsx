@@ -10,7 +10,7 @@ import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
 import { useTasks } from "./hooks/use-tasks";
-import { useWaitingCounts } from "./hooks/use-waiting-counts";
+import { useWaitingCount } from "./hooks/use-waiting-count";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { LibraryScreen } from "./library/LibraryScreen";
@@ -22,11 +22,12 @@ import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
-import { libraryPress, railGroups, waitingState } from "./shell/rail";
+import { libraryPress, railGroups } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
+import { askedPlaces } from "./tasks/task-places";
 import { railTasks } from "./tasks/tasks-view";
 import { Icon } from "./ui";
 
@@ -52,7 +53,7 @@ export function App() {
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
   const claims = useExtractClaims();
-  const waiting = useWaitingCounts();
+  const waiting = useWaitingCount();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const [readerReading, setReaderReading] = useState(false);
@@ -120,6 +121,7 @@ export function App() {
   const changeCollection = sampleLibrary ? undefined : window.kowhai.library.changeCollection;
   const pressRail = (id: string) => {
     if (id !== "library") {
+      askedPlaces.drop();
       go(id);
       return;
     }
@@ -153,15 +155,14 @@ export function App() {
   };
   const libraryTip = !onLibrary ? "全部論文與資料夾" : columnShown ? "再按一次收起資料夾" : "再按一次打開資料夾";
   const railStates: Record<string, RailState> = {
-    tasks: railTasks(tasks ?? []),
+    tasks: railTasks(tasks ?? [], waiting),
     library: { tip: libraryTip },
     sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },
-    review: waitingState(waiting.review),
-    "find-papers": waitingState(waiting.findPapers),
   };
   const collectionId = folder.kind === "collection" ? folder.id : null;
-  const openReview = () => {
-    go("review");
+  const openReview = (paperId: string) => {
+    askedPlaces.request({ kind: "paper", paperId });
+    go("tasks");
   };
   const libraryScreen = (
     <LibraryScreen

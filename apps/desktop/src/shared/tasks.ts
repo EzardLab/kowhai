@@ -9,6 +9,7 @@ export interface TaskRecord {
   readonly kind: TaskKind;
   readonly state: TaskState;
   readonly subject: string;
+  readonly paperId?: string;
   readonly startedAt: string;
   readonly finishedAt?: string;
   readonly proposed: number;
@@ -41,6 +42,7 @@ export function isTaskRecord(value: unknown): value is TaskRecord {
     isOneOf(taskKinds, Reflect.get(value, "kind")) &&
     isOneOf(taskStates, Reflect.get(value, "state")) &&
     text("subject") &&
+    optionalText("paperId") &&
     text("startedAt") &&
     optionalText("finishedAt") &&
     isCount(Reflect.get(value, "proposed")) &&

@@ -34,11 +34,6 @@ export function quoteNote(check: ClaimQuoteCheck): string | undefined {
   return check === "matched" ? undefined : quoteNotes[check];
 }
 
-export function pickPaper(papers: readonly ReviewPaper[], paperId: string | null): ReviewPaper | undefined {
-  const chosen = papers.find((paper) => paper.id === paperId);
-  return chosen ?? papers.find((paper) => reviewProgress(paper).pending > 0) ?? papers[0];
-}
-
 function byPage(claims: readonly ReviewClaim[]): readonly ReviewClaim[] {
   return [...claims].sort((a, b) => a.page - b.page);
 }
@@ -66,25 +61,4 @@ export function claimAfterHandling(pending: readonly ReviewClaim[], claimId: str
 
 export function pendingTotal(papers: readonly ReviewPaper[]): number {
   return papers.reduce((sum, paper) => sum + reviewProgress(paper).pending, 0);
-}
-
-export type ReviewPlace = { readonly kind: "paper"; readonly paperId: string } | { readonly kind: "folders" };
-
-export function shownPlace(chosen: ReviewPlace | null, papers: readonly ReviewPaper[], pendingFolders: number): ReviewPlace | null {
-  if (chosen !== null && (chosen.kind === "folders" || papers.some((paper) => paper.id === chosen.paperId))) {
-    return chosen;
-  }
-  if (pendingFolders > 0 && pendingTotal(papers) === 0) {
-    return { kind: "folders" };
-  }
-  const paper = pickPaper(papers, null);
-  return paper === undefined ? null : { kind: "paper", paperId: paper.id };
-}
-
-export function nextPlace(papers: readonly ReviewPaper[], pendingFolders: number): ReviewPlace | null {
-  const paper = papers.find((each) => reviewProgress(each).pending > 0);
-  if (paper !== undefined) {
-    return { kind: "paper", paperId: paper.id };
-  }
-  return pendingFolders > 0 ? { kind: "folders" } : null;
 }

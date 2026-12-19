@@ -39,6 +39,7 @@ async function findPapers(window, topic) {
   await window.getByTestId("find-topic").fill(topic);
   await window.getByTestId("find-start").click();
   await window.getByTestId("nav-tasks").click();
+  await window.locator('[data-testid="tasks-filter"][data-filter="all"]').click();
 }
 
 function reaches(window, state) {
@@ -60,7 +61,7 @@ export async function tasksFeature({ evidence }) {
     app = first.app;
     await findPapers(first.window, "loop twins");
     const running = await reaches(first.window, "running");
-    const badge = await first.window.getByTestId("nav-count-tasks").textContent();
+    const tip = await first.window.getByTestId("nav-tasks").getAttribute("aria-description");
     shots.push(await evidence.screenshot(first.window, "tasks-running.png"));
     await first.window.getByTestId("task-stop").click();
     const stopped = await reaches(first.window, "cancelled");
@@ -92,16 +93,19 @@ export async function tasksFeature({ evidence }) {
     const filtered = await window.getByTestId("task-item").count();
     await window.locator('[data-testid="tasks-filter"][data-filter="all"]').click();
     await window.getByTestId("task-review").click();
-    const opened = await window.getByTestId("find-screen").waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false);
+    const opened = await window.getByTestId("found-count").filter({ hasText: "3 篇等你確認" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const badge = await window.getByTestId("nav-count-tasks").textContent();
+    shots.push(await evidence.screenshot(window, "tasks-found.png"));
     return {
       checks: [
-        { name: "a running task shows as running, with 1 on the rail icon", pass: running && badge === "1", actual: badge },
+        { name: "a running task shows as running, and in the rail icon's tip", pass: running && tip === "1 個進行中", actual: tip },
         { name: "停止 stops it", pass: stopped },
         { name: "a failed task says why", pass: failed && why === "找不到 Claude Code。請先安裝並登入 Claude Code。", actual: why },
         { name: "a finished task says what came out", pass: succeeded && result === "AI 提出 3 篇論文，3 個等你確認。", actual: result },
         { name: "every status is kept after a restart, newest first", pass: states.join("|") === "succeeded|failed|cancelled", actual: states },
-        { name: "the 失敗 button shows only failed tasks", pass: filtered === 1, actual: filtered },
+        { name: "失敗 on the left shows only failed tasks", pass: filtered === 1, actual: filtered },
         { name: "去確認 opens the found papers", pass: opened },
+        { name: "the rail icon counts what waits", pass: badge === "3", actual: badge },
       ],
       screenshots: shots,
     };

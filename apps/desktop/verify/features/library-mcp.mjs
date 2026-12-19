@@ -61,7 +61,7 @@ export async function libraryMcpFeature({ evidence }) {
       arguments: { suggestions: [{ paperId: unfiled[0]?.id, newFolder: { name: "Not allowed" }, reason: "new folder without permission" }] },
     });
     const unknownTool = await mcp.request("tools/call", { name: "accept_folder_suggestion", arguments: {} });
-    await window.getByTestId("nav-review").click();
+    await window.getByTestId("nav-tasks").click();
     await window.getByTestId("review-tab-folders").click();
     const shownReason = await window.getByTestId("classify-reason").first().textContent();
     const screenshot = await evidence.screenshot(window, "library-mcp-suggestion.png");
@@ -78,7 +78,7 @@ export async function libraryMcpFeature({ evidence }) {
         { name: "list_papers with unfiled lists the two sample papers from the open app", pass: Array.isArray(unfiled) && unfiled.length === 2, actual: unfiled.map((paper) => paper.title) },
         { name: "list_folders shows the folder made in the app", pass: folders.length === 1 && folders[0]?.path === "Reactors", actual: folders },
         { name: "search_papers finds the coolant paper", pass: found.length === 1 && found[0]?.title.startsWith("Physics-informed"), actual: found.map((paper) => paper.title) },
-        { name: "propose_folder_suggestions stores a suggestion that shows in 待確認, 資料夾變更", pass: proposed.result?.isError === false && shownReason === "Proposed by verify over MCP", actual: { proposed: text(proposed), shownReason } },
+        { name: "propose_folder_suggestions stores a suggestion that shows in 任務, 資料夾變更", pass: proposed.result?.isError === false && shownReason === "Proposed by verify over MCP", actual: { proposed: text(proposed), shownReason } },
         { name: "a new folder without allowNewFolders comes back skipped", pass: text(refusedNew).includes("new-folder-not-allowed"), actual: text(refusedNew) },
         { name: "an accept tool does not exist", pass: unknownTool.error?.code === -32602, actual: unknownTool.error },
         { name: "with Kowhai closed a tool call says so as a tool error", pass: closed.result?.isError === true && text(closed).includes("Kowhai is not open"), actual: text(closed) },

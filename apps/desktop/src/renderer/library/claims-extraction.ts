@@ -7,7 +7,7 @@ export function extractionLine(report: ExtractClaimsReport): string {
   if (report.proposed === 0) {
     return "AI 沒有找到有原文支持的論點。";
   }
-  const waiting = `AI 提出 ${String(report.proposed)} 則論點，等你在「待確認」確認。`;
+  const waiting = `AI 提出 ${String(report.proposed)} 則論點，等你在「任務」確認。`;
   return report.flagged === 0 ? waiting : `${waiting}其中 ${String(report.flagged)} 則的引文和原文對不上，請特別留意。`;
 }
 

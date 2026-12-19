@@ -4,7 +4,7 @@ The top bar is a row of tabs, as in Zotero: the library first, then one tab for 
 
 ## Sub-features
 
-- The first tab (`home-tab`) is the library and cannot be closed. The icon rail changes what it shows, and its name follows: 書庫, 筆記, 待確認.
+- The first tab (`home-tab`) is the library and cannot be closed. The icon rail changes what it shows, and its name follows: 書庫, 筆記, 任務.
 - 開啟 PDF, 開始閱讀 and a quote jump open a paper in a new tab, or go to its tab when it is already open (`apps/desktop/src/renderer/hooks/use-reader-tabs.ts`, `reader/reader-tabs.ts`).
 - × or a middle click closes a tab, and its neighbour opens. Closing the last one goes back to the first tab.
 - The tabs come back after a restart, unloaded until you go to them (`localStorage` key `kowhai.reader.tabs`).

@@ -5,7 +5,7 @@
 ## Sub-features
 
 - Tools: `list_papers` (`folderId` or `unfiled`), `search_papers` (`query`), `list_folders`, `pending_folder_suggestions`, `propose_folder_suggestions` (`suggestions`, `allowNewFolders`). Each returns the JSON the matching `--json` command prints.
-- No tool accepts or rejects. Proposals wait in 待確認 > 資料夾變更.
+- No tool accepts or rejects. Proposals wait in 任務 > 資料夾變更.
 - With Kowhai closed, a tool call returns a tool error that says so. Bad arguments or an unknown tool get JSON-RPC error -32602.
 - `--data-dir <folder>` or `KOWHAI_DATA_DIR` points it at another library, as for the other commands.
 

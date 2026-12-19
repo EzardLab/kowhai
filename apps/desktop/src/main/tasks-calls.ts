@@ -1,7 +1,6 @@
 import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, type Job, type Library } from "@kowhai/core";
 import { tasksChannel, type TaskRecord, type TaskState } from "../shared/tasks";
-import { serveLibraryCall, type IpcHandle } from "./library-calls";
-import type { LibraryHost } from "./library-host";
+import type { LibraryCall } from "./library-calls";
 
 export interface JobRunner {
   readonly runningJob: string | undefined;
@@ -49,6 +48,10 @@ function stateOf(job: Job, running: ReadonlySet<string>): TaskState {
   return running.has(job.id) ? "running" : "unfinished";
 }
 
+function onlyPaperId({ paperIds }: Job): string | undefined {
+  return paperIds.length === 1 ? paperIds[0] : undefined;
+}
+
 function subjectOf(library: Library, job: Job): string {
   if (job.topic !== undefined) {
     return job.topic;
@@ -81,11 +84,13 @@ export function listTasks(library: Library, runners: readonly JobRunner[]): read
     .reverse()
     .map((job) => {
       const state = stateOf(job, running);
+      const paperId = onlyPaperId(job);
       return {
         id: job.id,
         kind: job.kind,
         state,
         subject: subjectOf(library, job),
+        ...(paperId === undefined ? {} : { paperId }),
         startedAt: job.startedAt,
         ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
         ...(counts.get(job.id) ?? { proposed: 0, waiting: 0 }),
@@ -94,6 +99,6 @@ export function listTasks(library: Library, runners: readonly JobRunner[]): read
     });
 }
 
-export function serveTasks(ipc: IpcHandle, host: LibraryHost, runners: readonly JobRunner[]): void {
-  serveLibraryCall(ipc, host, { channel: tasksChannel, parse: () => true, run: (served) => listTasks(served.library, runners) });
+export function tasksCall(runners: readonly JobRunner[]): LibraryCall<true, readonly TaskRecord[]> {
+  return { channel: tasksChannel, parse: () => true, run: (host) => listTasks(host.library, runners) };
 }

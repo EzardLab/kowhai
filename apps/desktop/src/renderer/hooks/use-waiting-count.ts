@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
 import { groupCandidates } from "../find-papers/find-papers-view";
-import { pendingTotal } from "../review/review-view";
+import { waitingTotal } from "../tasks/task-places";
 
-export interface WaitingCounts {
-  readonly review: number;
-  readonly findPapers: number;
-}
-
-async function countWaiting(): Promise<WaitingCounts> {
+async function countWaiting(): Promise<number> {
   const { review, classify, findPapers } = window.kowhai;
   const [papers, folders, candidates] = await Promise.all([review.list(), classify.pending(), findPapers.candidates()]);
-  return { review: pendingTotal(papers) + folders.length, findPapers: groupCandidates(candidates).pending.length };
+  return waitingTotal({ papers, folders: folders.length, found: groupCandidates(candidates).pending.length });
 }
 
-export function useWaitingCounts(): WaitingCounts {
-  const [counts, setCounts] = useState<WaitingCounts>({ review: 0, findPapers: 0 });
+export function useWaitingCount(): number {
+  const [count, setCount] = useState(0);
   useEffect(() => {
     let latest = 0;
     const load = (): void => {
@@ -23,7 +18,7 @@ export function useWaitingCounts(): WaitingCounts {
       countWaiting()
         .then((loaded) => {
           if (asked === latest) {
-            setCounts(loaded);
+            setCount(loaded);
           }
         })
         .catch(() => undefined);
@@ -35,5 +30,5 @@ export function useWaitingCounts(): WaitingCounts {
       stop();
     };
   }, []);
-  return counts;
+  return count;
 }

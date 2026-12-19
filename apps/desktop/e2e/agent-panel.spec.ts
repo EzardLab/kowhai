@@ -194,7 +194,7 @@ test("the agent asks for a folder, a copy and a move, and each happens only when
   };
   const paper = (await snapshot()).papers.find((each) => each.csl.title.startsWith("Digital twins"))?.id ?? "";
   expect(paper).not.toBe("");
-  await window.getByTestId("nav-review").click();
+  await window.getByTestId("nav-tasks").click();
   await window.getByTestId("review-tab-folders").click();
   await window.getByTestId("agent-new-claude").click();
   await expect(screen(window)).toContainText("claude ready");

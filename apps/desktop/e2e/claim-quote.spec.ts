@@ -38,7 +38,7 @@ test("a confirmed AI claim can be quoted into a note and opens the reader at its
     await openNote(first.window);
     await expect(first.window.getByTestId("note-claim")).toHaveCount(1);
     await expect(first.window.getByTestId("note-claim")).toContainText(confirmedClaim);
-    await expect(first.window.getByTestId("note-claims-waiting")).toContainText("還有 1 則論點在「待確認」");
+    await expect(first.window.getByTestId("note-claims-waiting")).toContainText("還有 1 則論點在「任務」");
 
     await first.window.getByTestId("note-editor").click();
     await first.window.getByTestId("note-quote-claim").click();

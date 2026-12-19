@@ -18,6 +18,7 @@ import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
+import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
@@ -482,7 +483,7 @@ const features = {
     const launchReview = async () => {
       const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
       const window = await app.firstWindow();
-      await window.getByTestId("nav-review").click();
+      await window.getByTestId("nav-tasks").click();
       await window.getByTestId("review-claim").first().waitFor({ state: "visible", timeout: 15_000 });
       return { app, window };
     };
@@ -559,6 +560,7 @@ const features = {
   "agent-panel": agentPanelFeature,
   "find-papers": findPapersFeature,
   tasks: tasksFeature,
+  "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,

@@ -68,7 +68,7 @@ export class ClaimsService {
     return this.jobId;
   }
 
-  async extract(paperId: string): Promise<ExtractClaimsReport> {
+  async extract(paperId: string, onJobStarted?: (jobId: string) => void): Promise<ExtractClaimsReport> {
     if (this.controller !== undefined) {
       return failed(paperId, "busy", "AI 正在擷取另一篇論文的論點，請等它完成或先停止。");
     }
@@ -104,6 +104,7 @@ export class ClaimsService {
         signal: controller.signal,
         onJobStarted: (jobId) => {
           this.jobId = jobId;
+          onJobStarted?.(jobId);
         },
         env: this.deps.env,
         ...(override === undefined || override === "" ? {} : { claudePath: override }),
