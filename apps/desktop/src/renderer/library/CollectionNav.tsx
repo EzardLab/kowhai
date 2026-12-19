@@ -5,6 +5,7 @@ import { Icon } from "../ui";
 import { classes } from "../ui/classes";
 import { collectionTree, visibleCollections } from "./collections";
 import { addedMessage, deleteQuestion, paperDragType, readDraggedPapers } from "./folder-actions";
+import { paperIdsUnder } from "./library-folder";
 import { PopupMenu } from "./PopupMenu";
 
 export type ChangeCollection = (action: CollectionAction) => Promise<CollectionOutcome>;
@@ -277,7 +278,7 @@ export function CollectionNav({ collections, selectedId, onSelect, onChange }: C
               }}
             >
               <span className="nav-item-label">{node.name}</span>
-              <span className="nav-item-detail">{String(node.paperIds.length)}</span>
+              <span className="nav-item-detail">{String(paperIdsUnder(collections, node.id).size)}</span>
             </button>
           )}
           {onChange === undefined || renaming ? null : (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderTitle, papersInFolder, unfiledCount } from "./library-folder";
+import { folderTitle, paperIdsUnder, papersInFolder, unfiledCount } from "./library-folder";
 
 const collections = [
   { id: "c1", name: "熱流", paperIds: ["p1", "p2"] },
@@ -16,6 +16,34 @@ describe("papersInFolder", () => {
 
   it("falls back to every paper when the folder was deleted on another computer", () => {
     expect(papersInFolder(papers, collections, { kind: "collection", id: "gone" })).toHaveLength(3);
+  });
+});
+
+describe("a folder with subfolders", () => {
+  const nested = [
+    { id: "top", name: "Reactors", paperIds: [] },
+    { id: "mid", name: "Sodium", parentId: "top", paperIds: ["p1"] },
+    { id: "low", name: "Striping", parentId: "mid", paperIds: ["p1", "p3"] },
+    { id: "other", name: "Machine learning", paperIds: ["p2"] },
+  ];
+
+  it("holds the papers of every folder below it, each once", () => {
+    expect([...paperIdsUnder(nested, "top")]).toEqual(["p1", "p3"]);
+    expect([...paperIdsUnder(nested, "other")]).toEqual(["p2"]);
+  });
+
+  it("lists as many papers as it counts", () => {
+    for (const { id } of nested) {
+      expect(papersInFolder(papers, nested, { kind: "collection", id })).toHaveLength(paperIdsUnder(nested, id).size);
+    }
+  });
+
+  it("stops on a loop between folders", () => {
+    const loop = [
+      { id: "a", name: "A", parentId: "b", paperIds: ["p1"] },
+      { id: "b", name: "B", parentId: "a", paperIds: ["p2"] },
+    ];
+    expect([...paperIdsUnder(loop, "a")].toSorted()).toEqual(["p1", "p2"]);
   });
 });
 

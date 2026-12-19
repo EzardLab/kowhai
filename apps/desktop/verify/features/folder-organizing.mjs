@@ -76,13 +76,21 @@ export async function folderOrganizingFeature({ evidence }) {
     await paper(one.window, "Attention Is All You Need").click({ button: "right" });
     shots.push(await evidence.screenshot(one.window, "folders-paper-menu.png"));
     await one.window.getByTestId("paper-menu-item").filter({ hasText: "Reading list" }).click();
-    const added = await waitFor(async () => (await count(one.window, "Reading list")) === "1");
+    const added = await waitFor(async () => (await count(one.window, "Reading list")) === "2");
 
     await row(one.window, "Reading list").getByTestId("nav-collection-more").click();
     await one.window.getByTestId("collection-menu-item").filter({ hasText: "重新命名" }).click();
     await one.window.getByTestId("nav-collection-name").fill("To read");
     await one.window.getByTestId("nav-collection-name").press("Enter");
     const renamed = await waitFor(async () => (await names(one.window)).join("|") === "To read|This week");
+    await row(one.window, "To read").getByTestId("nav-collection").click();
+    const parentListed = await waitFor(
+      async () =>
+        (await one.window.getByTestId("library-title").textContent()) === "To read" &&
+        (await one.window.getByTestId("library-rows").locator("[data-paper-id]").count()) === 2 &&
+        (await paper(one.window, "Deep learning").count()) === 1,
+    );
+    shots.push(await evidence.screenshot(one.window, "folders-parent.png"));
     await row(one.window, "This week").getByTestId("nav-collection").click();
     const title = await one.window.getByTestId("library-title").textContent();
     shots.push(await evidence.screenshot(one.window, "folders-sidebar.png"));
@@ -101,7 +109,7 @@ export async function folderOrganizingFeature({ evidence }) {
     const syncedB = await syncNow(two.window);
     await two.window.getByTestId("nav-collection-toggle").first().click().catch(() => undefined);
     const arrived = await waitFor(
-      async () => (await names(two.window)).join("|") === "To read|This week" && (await count(two.window, "To read")) === "1" && (await count(two.window, "This week")) === "1",
+      async () => (await names(two.window)).join("|") === "To read|This week" && (await count(two.window, "To read")) === "2" && (await count(two.window, "This week")) === "1",
     );
 
     await newFolder(one.window, "From A");
@@ -126,6 +134,7 @@ export async function folderOrganizingFeature({ evidence }) {
         { name: "新增資料夾 and 新增子資料夾 make a folder and a subfolder", pass: made },
         { name: "dragging a paper onto a folder puts it there", pass: dragged },
         { name: "right-click 加入資料夾 puts a paper in a folder", pass: added },
+        { name: "a folder counts and lists its subfolders' papers too", pass: added && parentListed },
         { name: "重新命名 renames a folder and the title follows", pass: renamed && title === "To read / This week", actual: title },
         { name: "移出 takes a paper out of the folder being viewed", pass: takenOut },
         { name: "the other computer gets the folders and their papers after a sync", pass: syncedA && syncedB && arrived },
