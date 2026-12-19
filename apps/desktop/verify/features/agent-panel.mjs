@@ -54,6 +54,14 @@ export async function agentPanelFeature({ evidence }) {
     await waiting.getByTestId("classify-accept").click();
     await window.getByTestId("classify-empty").waitFor({ timeout: 10_000 });
     const afterAccept = await folderNames();
+    await say('run kowhai-library delete-folder Reactors --reason "Not needed"');
+    const deletion = window.getByTestId("classify-suggestion").filter({ hasText: "Reactors" });
+    const deletionWaits = await deletion.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const beforeDeletion = await folderNames();
+    shots.push(await evidence.screenshot(window, "agent-panel-deletion-waits.png"));
+    await deletion.getByTestId("classify-accept").click();
+    await window.getByTestId("classify-empty").waitFor({ timeout: 10_000 });
+    const afterDeletion = await folderNames();
     await window.getByTestId("nav-library").click();
     await window.getByTestId("agent-new-codex").click();
     const codexReady = await sees("codex ready");
@@ -91,6 +99,11 @@ export async function agentPanelFeature({ evidence }) {
           name: "a folder the agent asks for is made only when the person accepts it",
           pass: askedToChange && waits && !beforeAccept.includes("Reactors") && afterAccept.includes("Reactors"),
           actual: { askedToChange, waits, beforeAccept, afterAccept },
+        },
+        {
+          name: "a folder the agent asks to delete goes only when the person accepts it",
+          pass: deletionWaits && beforeDeletion.includes("Reactors") && !afterDeletion.includes("Reactors"),
+          actual: { deletionWaits, beforeDeletion, afterDeletion },
         },
         { name: "Codex runs in a second tab", pass: codexReady && codexHeard && tabs.join("|") === "Claude|Codex", actual: tabs },
         { name: "the talk is still there after hiding the panel", pass: hidden && kept },

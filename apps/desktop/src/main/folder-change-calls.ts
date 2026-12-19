@@ -1,6 +1,6 @@
-import { finishJob, getPaper, proposeCollectionSuggestions, startJob, type ProposedSuggestion, type SuggestionTarget } from "@kowhai/core";
+import { finishJob, getPaper, proposeCollectionSuggestions, proposeRemovals, startJob, type ProposedRemoval, type ProposedSuggestion, type SuggestionTarget } from "@kowhai/core";
 import type { ProposedFolder } from "../shared/classify";
-import { folderChangesChannel, parseFolderChanges, type FolderChange, type FolderChangesOutcome, type FolderPlace } from "../shared/folder-changes";
+import { folderChangesChannel, parseFolderChanges, type FolderChange, type FolderChangesOutcome, type FolderDeletion, type FolderPlace } from "../shared/folder-changes";
 import type { ClassifyHost } from "./classify-calls";
 import type { LibraryCall } from "./library-calls";
 
@@ -12,7 +12,16 @@ function targetFor(place: FolderPlace): SuggestionTarget {
   return "folderId" in place ? { kind: "existing", collectionId: place.folderId } : newTarget(place.newFolder);
 }
 
-function suggestionFor(change: FolderChange): ProposedSuggestion {
+function isDeletion(change: FolderChange): change is FolderDeletion {
+  return change.kind === "delete-paper" || change.kind === "delete-folder";
+}
+
+function removalFor(change: FolderDeletion): ProposedRemoval {
+  const target = change.kind === "delete-paper" ? ({ kind: "paper", paperId: change.paperId } as const) : ({ kind: "collection", collectionId: change.folderId } as const);
+  return { target, reason: change.reason };
+}
+
+function suggestionFor(change: Exclude<FolderChange, FolderDeletion>): ProposedSuggestion {
   switch (change.kind) {
     case "create":
       return { target: newTarget(change.newFolder), reason: change.reason };
@@ -24,20 +33,36 @@ function suggestionFor(change: FolderChange): ProposedSuggestion {
 }
 
 export function proposeFolderChanges({ library, owner }: ClassifyHost, changes: readonly FolderChange[]): FolderChangesOutcome {
-  const named = changes.flatMap((change) => (change.kind === "create" ? [] : [change.paperId]));
+  const named = changes.flatMap((change) => ("paperId" in change ? [change.paperId] : []));
   const paperIds = [...new Set(named)].filter((paperId) => getPaper(library, paperId) !== undefined);
   const job = startJob(library, owner().id, { kind: "classify", paperIds });
   if (!job.ok) {
     return { ok: false, message: job.message };
   }
-  const suggestions = changes.map(suggestionFor);
-  const result = proposeCollectionSuggestions(library, job.value.id, suggestions, { severalPerPaper: true });
-  if (!result.ok) {
-    finishJob(library, job.value.id, { outcome: "failed", summary: result.message.slice(0, 500) });
-    return { ok: false, message: result.message };
+  const asked = changes.map((change) => (isDeletion(change) ? removalFor(change) : suggestionFor(change)));
+  const isRemoval = (each: ProposedRemoval | ProposedSuggestion): each is ProposedRemoval => each.target.kind === "paper" || each.target.kind === "collection";
+  const failed = (message: string): FolderChangesOutcome => {
+    finishJob(library, job.value.id, { outcome: "failed", summary: message.slice(0, 500) });
+    return { ok: false, message };
+  };
+  const filed = proposeCollectionSuggestions(
+    library,
+    job.value.id,
+    asked.filter((each): each is ProposedSuggestion => !isRemoval(each)),
+    { severalPerPaper: true },
+  );
+  if (!filed.ok) {
+    return failed(filed.message);
   }
-  const proposed = result.value.proposed.length;
-  const skipped = result.value.skipped.map((skip) => ({ index: suggestions.indexOf(skip.suggestion), reason: skip.reason }));
+  const removed = proposeRemovals(library, job.value.id, asked.filter(isRemoval));
+  if (!removed.ok) {
+    return failed(removed.message);
+  }
+  const proposed = filed.value.proposed.length + removed.value.proposed.length;
+  const skipped = [
+    ...filed.value.skipped.map((skip) => ({ index: asked.indexOf(skip.suggestion), reason: skip.reason })),
+    ...removed.value.skipped.map((skip) => ({ index: asked.indexOf(skip.removal), reason: skip.reason })),
+  ].sort((one, other) => one.index - other.index);
   finishJob(library, job.value.id, {
     outcome: "succeeded",
     summary: `Folder changes asked for in a conversation: ${String(proposed)} proposed, ${String(skipped.length)} skipped`,
