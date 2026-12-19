@@ -83,6 +83,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.review-queue-item[data-waiting="true"] .review-queue-count {
+  font-weight: 600;
+}
+
 .review-main {
   flex: 1;
   min-width: 0;

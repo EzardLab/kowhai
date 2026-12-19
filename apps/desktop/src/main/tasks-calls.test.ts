@@ -44,7 +44,8 @@ describe("listTasks", () => {
       [cutOff, "unfinished"],
     ]);
     expect(tasks[0]?.subject).toBe("loop twins");
-    expect(tasks[2]).toMatchObject({ subject: "Loop twin", problem: "超過時間沒有完成，已停止。" });
+    expect(tasks[0]?.paperId).toBeUndefined();
+    expect(tasks[2]).toMatchObject({ subject: "Loop twin", paperId, problem: "超過時間沒有完成，已停止。" });
     expect(isTaskList(tasks)).toBe(true);
   });
 

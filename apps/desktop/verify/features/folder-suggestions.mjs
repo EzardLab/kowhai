@@ -42,7 +42,7 @@ export async function folderSuggestionsFeature({ evidence }) {
     const twin = snapshot.papers.find((paper) => paper.csl.title.startsWith("Digital twins"));
     const flow = snapshot.papers.find((paper) => paper.csl.title.startsWith("Physics-informed"));
 
-    await window.getByTestId("nav-review").click();
+    await window.getByTestId("nav-tasks").click();
     await window.getByTestId("review-tab-folders").click();
     const emptyShown = await window.getByTestId("classify-empty").isVisible();
 

@@ -23,7 +23,7 @@ export function isChangeCommand(word: string | undefined): boolean {
 
 export function changeUsage(program: string): string {
   return [
-    "Ask for a folder change. Nothing changes until the person accepts it in Kowhai (待確認, 資料夾變更):",
+    "Ask for a folder change. Nothing changes until the person accepts it in Kowhai (任務, 資料夾變更):",
     `       ${program} new-folder <name> [--in <folder>] --reason <why>          make an empty folder`,
     `       ${program} copy <paper...> --to <folder> [--create] --reason <why>   put papers in a folder as well`,
     `       ${program} move <paper...> --from <folder> --to <folder> [--create] --reason <why>`,

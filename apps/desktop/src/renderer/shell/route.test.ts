@@ -14,6 +14,10 @@ describe("parseRoute", () => {
     expect(parseRoute("#design")).toEqual({ screen: "design", sample: false });
   });
 
+  it("opens 任務 at the old address of 待確認", () => {
+    expect(parseRoute("#/review", ["tasks"])).toEqual({ screen: "tasks", sample: false });
+  });
+
   it("reads the sample library", () => {
     expect(parseRoute("#/library?sample")).toEqual({ screen: "library", sample: true });
   });

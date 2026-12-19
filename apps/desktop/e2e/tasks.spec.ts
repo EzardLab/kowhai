@@ -42,7 +42,7 @@ test("shows a running task, stops it, and keeps every status after a restart", a
   await expect(first.window.getByTestId("tasks-empty")).toContainText("還沒有任務");
   await expect(first.window.getByTestId("nav-count-tasks")).toHaveCount(0);
   await findPapers(first.window, "loop twins");
-  await expect(first.window.getByTestId("nav-count-tasks")).toHaveText("1");
+  await expect(first.window.getByTestId("nav-tasks")).toHaveAccessibleDescription("1 個進行中");
   await first.window.getByTestId("nav-tasks").click();
   const item = first.window.getByTestId("task-item");
   await expect(item).toHaveAttribute("data-state", "running");
@@ -54,12 +54,13 @@ test("shows a running task, stops it, and keeps every status after a restart", a
   await first.window.getByTestId("nav-tasks").click();
   await item.getByTestId("task-stop").click();
   await expect(item).toHaveAttribute("data-state", "cancelled", { timeout: 15_000 });
-  await expect(first.window.getByTestId("nav-count-tasks")).toHaveCount(0);
+  await expect(first.window.getByTestId("nav-tasks")).toHaveAccessibleDescription("");
   await first.app.close();
 
   const second = await launch(userDataDir, { FAKE_CLAUDE_MODE: "replay", FAKE_CLAUDE_REPLAY: stream });
   await findPapers(second.window, "digital twins of heated test loops");
   await second.window.getByTestId("nav-tasks").click();
+  await second.window.locator('[data-testid="tasks-filter"][data-filter="all"]').click();
   const items = second.window.getByTestId("task-item");
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toHaveAttribute("data-state", "succeeded", { timeout: 15_000 });
@@ -70,7 +71,15 @@ test("shows a running task, stops it, and keeps every status after a restart", a
   await expect(items.getByTestId("task-subject")).toHaveText("loop twins");
   await second.window.locator('[data-testid="tasks-filter"][data-filter="all"]').click();
   await items.nth(0).getByTestId("task-review").click();
-  await expect(second.window.getByTestId("find-screen")).toBeVisible();
+  await expect(second.window.getByTestId("found-count")).toHaveText("3 篇等你確認");
+  await expect(second.window.getByTestId("nav-count-tasks")).toHaveText("3");
+  await second.window.getByTestId("find-confirm").first().click();
+  await expect(second.window.getByTestId("found-count")).toHaveText("2 篇等你確認");
+  await expect(second.window.getByTestId("nav-count-tasks")).toHaveText("2");
+  await second.window.getByTestId("nav-library").click();
+  await expect(second.window.getByTestId("library-row")).toHaveCount(1);
+  await second.window.getByTestId("nav-tasks").click();
+  await expect(second.window.getByTestId("found-count")).toHaveText("2 篇等你確認");
   await second.app.close();
 });
 

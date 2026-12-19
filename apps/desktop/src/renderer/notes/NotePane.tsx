@@ -177,7 +177,7 @@ function NoteEditor({ library, paper, viewerId, onJump }: NotePaneProps) {
             )}
             {claims.waiting === 0 ? null : (
               <p className="panel-empty" data-testid="note-claims-waiting">
-                {`還有 ${String(claims.waiting)} 則論點在「待確認」，確認後才能引用。`}
+                {`還有 ${String(claims.waiting)} 則論點在「任務」等你確認，確認後才能引用。`}
               </p>
             )}
           </div>

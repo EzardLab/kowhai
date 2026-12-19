@@ -6,8 +6,8 @@ import { _electron as electron, expect, test, type ElectronApplication, type Loc
 async function launch(userDataDir: string): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   const window = await app.firstWindow();
-  await window.getByTestId("nav-review").click();
-  await expect(window.getByTestId("review-screen")).toBeVisible();
+  await window.getByTestId("nav-tasks").click();
+  await expect(window.getByTestId("tasks-screen")).toBeVisible();
   return { app, window };
 }
 
@@ -19,9 +19,9 @@ async function claimCard(window: Page, text: string): Promise<(page: Page) => Lo
   return (page) => page.locator(`[data-testid="review-claim"][data-claim-id="${id}"]`);
 }
 
-test("shows the empty state when no agent claims wait", async () => {
+test("opens on every task when nothing waits", async () => {
   const { app, window } = await launch(mkdtempSync(join(tmpdir(), "kowhai-review-empty-")));
-  await expect(window.getByTestId("review-empty")).toBeVisible();
+  await expect(window.getByTestId("tasks-empty")).toBeVisible();
   await app.close();
 });
 
@@ -36,7 +36,7 @@ test("confirms, edits and rejects agent claims, and keeps the result after a res
   await expect(window.getByTestId("review-claim")).toHaveCount(4);
   await expect(window.getByTestId("review-quote-note")).toHaveCount(2);
   await expect(window.getByTestId("review-page")).toHaveText(["第 2 頁", "第 5 頁", "第 8 頁", "第 8 頁"]);
-  await expect(window.getByTestId("nav-count-review")).toHaveText("4");
+  await expect(window.getByTestId("nav-count-tasks")).toHaveText("4");
   const transformer = await claimCard(window, "Transformer 只用注意力機制");
   const bleu = await claimCard(window, "28.4 BLEU");
   const training = await claimCard(window, "P100");
@@ -49,7 +49,7 @@ test("confirms, edits and rejects agent claims, and keeps the result after a res
   await transformer(window).getByTestId("review-confirm").click();
   await expect(transformer(window)).toHaveAttribute("data-state", "verified");
   await expect(window.getByTestId("review-count")).toHaveText("3 個待確認");
-  await expect(window.getByTestId("nav-count-review")).toHaveText("3");
+  await expect(window.getByTestId("nav-count-tasks")).toHaveText("3");
   await expect(heads(window)).toHaveAttribute("data-selected", "true");
 
   await bleu(window).getByTestId("review-edit").click();

@@ -1,100 +1,92 @@
 import { useState } from "react";
-import type { TaskRecord } from "../../shared/tasks";
-import { useNow } from "../hooks/use-now";
+import { FoundPapers } from "../find-papers/FoundPapers";
+import { groupCandidates } from "../find-papers/find-papers-view";
+import { useClassify } from "../hooks/use-classify";
+import { useFindPapers } from "../hooks/use-find-papers";
+import { useReview } from "../hooks/use-review";
 import { useTasks } from "../hooks/use-tasks";
-import { Button } from "../ui";
-import { filterOptions, groupTasks, kindName, resultLine, reviewScreen, stateName, timeLine, type TaskFilter } from "./tasks-view";
+import { readerJumps } from "../reader/reader-jump";
+import { FolderSuggestions } from "../review/FolderSuggestions";
+import { PaperClaims } from "../review/PaperClaims";
+import { TaskList } from "./TaskList";
+import { allTasks, askedPlaces, firstPlace, placeAfterClaims, resultPlace, type TaskPlace } from "./task-places";
+import { TaskQueue } from "./TaskQueue";
 import "./tasks.css";
 
-interface TaskItemProps {
-  readonly task: TaskRecord;
-  readonly now: Date;
-  readonly onOpen: () => void;
-  readonly onStop: () => void;
-}
+export function TasksScreen({ onOpenReader }: { readonly onOpenReader: () => void }) {
+  const tasks = useTasks();
+  const review = useReview();
+  const folders = useClassify();
+  const found = useFindPapers();
+  const [place, setPlace] = useState<TaskPlace | null>(() => askedPlaces.pending());
+  const papers = review.papers ?? [];
+  const waiting = {
+    folders: folders.suggestions?.length ?? 0,
+    found: groupCandidates(found.candidates ?? []).pending.length,
+    papers,
+  };
+  const loaded =
+    (review.papers !== null || review.error !== null) &&
+    (folders.suggestions !== null || folders.error !== null) &&
+    (found.candidates !== null || found.error !== null);
+  if (place === null && loaded) {
+    setPlace(firstPlace(waiting));
+  }
 
-function TaskItem({ task, now, onOpen, onStop }: TaskItemProps) {
-  return (
-    <li className="tasks-item" data-testid="task-item" data-kind={task.kind} data-state={task.state}>
-      <span className="tasks-state">{stateName(task.state)}</span>
-      <div className="tasks-text">
-        <div>
-          <span className="tasks-kind">{kindName(task.kind)}</span>
-          <strong data-testid="task-subject">{task.subject}</strong>
-        </div>
-        <div className="tasks-result" data-testid="task-result">
-          {resultLine(task)}
-        </div>
-      </div>
-      <span className="tasks-time">{timeLine(task, now)}</span>
-      {task.state === "running" ? (
-        <Button size="sm" data-testid="task-stop" onClick={onStop}>
-          停止
-        </Button>
-      ) : null}
-      {task.waiting > 0 ? (
-        <Button size="sm" data-testid="task-review" onClick={onOpen}>
-          去確認
-        </Button>
-      ) : null}
-    </li>
+  const taskList = (shown: TaskPlace) => (
+    <TaskList
+      {...tasks}
+      filter={shown.kind === "tasks" ? shown.filter : "all"}
+      onOpenResults={(task) => {
+        setPlace(resultPlace(task));
+      }}
+    />
   );
-}
 
-export function TasksScreen({ onOpen }: { readonly onOpen: (viewId: string) => void }) {
-  const { tasks, error, stop } = useTasks();
-  const now = useNow();
-  const [filter, setFilter] = useState<TaskFilter>("all");
-  const groups = groupTasks(tasks ?? [], filter, now);
+  const content = () => {
+    switch (place?.kind) {
+      case undefined:
+        return <p className="k-list-meta">載入中…</p>;
+      case "folders":
+        return <FolderSuggestions {...folders} />;
+      case "found":
+        return <FoundPapers {...found} />;
+      case "tasks":
+        return taskList(place);
+      case "paper": {
+        const paper = papers.find((each) => each.id === place.paperId);
+        if (paper === undefined) {
+          return loaded ? taskList(allTasks) : <p className="k-list-meta">載入中…</p>;
+        }
+        const next = placeAfterClaims(waiting);
+        return (
+          <PaperClaims
+            paper={paper}
+            error={review.error}
+            confirm={review.confirm}
+            reject={review.reject}
+            onOpenPage={(claim) => {
+              onOpenReader();
+              readerJumps.request({ paperId: paper.id, paperTitle: paper.title, page: claim.page - 1 });
+            }}
+            onNext={
+              next === null
+                ? null
+                : () => {
+                    setPlace(next);
+                  }
+            }
+          />
+        );
+      }
+    }
+  };
+
   return (
-    <section className="screen tasks-screen" aria-label="任務" data-testid="tasks-screen">
-      <div className="tasks-body">
-        <h1 className="text-title">任務</h1>
-        <div className="tasks-filters" role="group" aria-label="狀態">
-          {filterOptions(tasks ?? []).map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              className="tasks-filter"
-              aria-pressed={option.id === filter}
-              data-testid="tasks-filter"
-              data-filter={option.id}
-              onClick={() => {
-                setFilter(option.id);
-              }}
-            >
-              {option.label} <span className="tasks-filter-count">{option.count}</span>
-            </button>
-          ))}
-        </div>
-        {error === null ? null : (
-          <p className="tasks-error" role="alert" data-testid="tasks-error">
-            {error}
-          </p>
-        )}
-        {groups.map((group) => (
-          <section key={group.title} className="tasks-group" aria-label={group.title} data-testid="task-group">
-            <h2>{group.title}</h2>
-            <ul>
-              {group.tasks.map((task) => (
-                <TaskItem
-                  key={task.id}
-                  task={task}
-                  now={now}
-                  onOpen={() => {
-                    onOpen(reviewScreen(task.kind));
-                  }}
-                  onStop={() => void stop(task.kind)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-        {tasks === null || groups.length > 0 ? null : (
-          <p className="tasks-empty" data-testid="tasks-empty">
-            {tasks.length === 0 ? "還沒有任務。請 AI 找論文或擷取論點後，會列在這裡。" : "沒有這種狀態的任務。"}
-          </p>
-        )}
+    <section className="screen review-screen" aria-label="任務" data-testid="tasks-screen">
+      <div className="review-layout">
+        <TaskQueue waiting={waiting} tasks={tasks.tasks ?? []} place={place} onPick={setPlace} />
+        <div className="review-main">{content()}</div>
       </div>
     </section>
   );

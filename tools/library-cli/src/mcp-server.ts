@@ -104,7 +104,7 @@ export const mcpTools: readonly McpTool[] = [
     name: "propose_folder_suggestions",
     title: "Propose folder suggestions",
     description:
-      "Suggests a folder for each paper, with a reason. Nothing is filed: the suggestions wait in Kowhai under 待確認, 資料夾變更, until a member accepts or rejects them. Use folderId for an existing folder, or newFolder only with allowNewFolders: true. At most 500 suggestions per call.",
+      "Suggests a folder for each paper, with a reason. Nothing is filed: the suggestions wait in Kowhai under 任務, 資料夾變更, until a member accepts or rejects them. Use folderId for an existing folder, or newFolder only with allowNewFolders: true. At most 500 suggestions per call.",
     inputSchema: {
       type: "object",
       properties: {

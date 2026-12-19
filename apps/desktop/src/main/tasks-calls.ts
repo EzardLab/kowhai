@@ -48,6 +48,10 @@ function stateOf(job: Job, running: ReadonlySet<string>): TaskState {
   return running.has(job.id) ? "running" : "unfinished";
 }
 
+function onlyPaperId({ paperIds }: Job): string | undefined {
+  return paperIds.length === 1 ? paperIds[0] : undefined;
+}
+
 function subjectOf(library: Library, job: Job): string {
   if (job.topic !== undefined) {
     return job.topic;
@@ -80,11 +84,13 @@ export function listTasks(library: Library, runners: readonly JobRunner[]): read
     .reverse()
     .map((job) => {
       const state = stateOf(job, running);
+      const paperId = onlyPaperId(job);
       return {
         id: job.id,
         kind: job.kind,
         state,
         subject: subjectOf(library, job),
+        ...(paperId === undefined ? {} : { paperId }),
         startedAt: job.startedAt,
         ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
         ...(counts.get(job.id) ?? { proposed: 0, waiting: 0 }),

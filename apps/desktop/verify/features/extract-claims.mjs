@@ -67,7 +67,7 @@ export async function extractClaimsFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "extract-claims-report.png"));
     const seen = await readFile(seenFile, "utf8").catch(() => "");
     await window.getByTestId("paper-claims-review").click();
-    await window.getByTestId("review-screen").waitFor({ state: "visible", timeout: 15_000 });
+    await window.getByTestId("tasks-screen").waitFor({ state: "visible", timeout: 15_000 });
     const claimsShown = await waitFor(async () => (await window.getByTestId("review-claim").count()) === 7, 15_000);
     const count = await window.getByTestId("review-count").textContent();
     shots.push(await evidence.screenshot(window, "extract-claims-review.png"));
@@ -75,9 +75,9 @@ export async function extractClaimsFeature({ evidence }) {
       checks: [
         { name: "the PDF opens and joins the library", pass: textShown },
         { name: "請 AI 擷取論點 is ready for a paper with a PDF", pass: readyBefore },
-        { name: "the report says seven claims wait in 待確認", pass: finished && line?.startsWith("AI 提出 7 則論點，等你在「待確認」確認。") === true, actual: line },
+        { name: "the report says seven claims wait in 任務", pass: finished && line?.startsWith("AI 提出 7 則論點，等你在「任務」確認。") === true, actual: line },
         { name: "the AI was given all eight pages and the claims prompt", pass: seen.includes("page-008.txt") && !seen.includes("page-009.txt") && seen.includes("List the paper's main claims") },
-        { name: "到「待確認」 shows the seven claims to review", pass: claimsShown && count === "7 個待確認", actual: count },
+        { name: "去確認 shows the seven claims to review", pass: claimsShown && count === "7 個待確認", actual: count },
       ],
       screenshots: shots,
     };

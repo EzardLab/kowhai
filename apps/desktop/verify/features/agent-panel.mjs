@@ -45,7 +45,7 @@ export async function agentPanelFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "agent-panel-reads-library.png"));
     await say('run kowhai-library new-folder Reactors --reason "Core papers"');
     const askedToChange = await sees("Nothing has changed yet");
-    await window.getByTestId("nav-review").click();
+    await window.getByTestId("nav-tasks").click();
     await window.getByTestId("review-tab-folders").click();
     const waiting = window.getByTestId("classify-suggestion").filter({ hasText: "建立空資料夾" });
     const waits = await waiting.waitFor({ timeout: 10_000 }).then(() => true, () => false);
