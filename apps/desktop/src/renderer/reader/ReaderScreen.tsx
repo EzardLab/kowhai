@@ -20,6 +20,7 @@ import { scrollbarCss } from "../design/scrollbar";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import type { LibraryPaper } from "../library/papers";
 import { EmptyState } from "../shell/EmptyState";
+import { PanelHandle } from "../shell/PanelHandle";
 import { AnnotationItem, Button, IconButton, Tag, type IconName } from "../ui";
 import { jumpFits, readerJumps, type ReaderJump } from "./reader-jump";
 import { readerOpens, storedPaperNotice } from "./reader-open";
@@ -537,6 +538,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
             />
           )}
           <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
+            <PanelHandle panel="reader-annotations" />
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
             </div>
