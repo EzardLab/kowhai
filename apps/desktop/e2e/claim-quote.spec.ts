@@ -48,7 +48,7 @@ test("a confirmed AI claim can be quoted into a note and opens the reader at its
     await first.window.screenshot({ path: test.info().outputPath("claim-quote-note.png") });
 
     await jump.click();
-    await expect(first.window.getByTestId("reader-screen")).toBeVisible();
+    await expect(first.window.getByTestId("notes-screen")).toBeVisible();
     const bar = first.window.getByTestId("reader-jump");
     await expect(bar).toContainText("要跳到「Eight page paper」第 6 頁");
     await first.window.getByTestId("open-pdf").setInputFiles(paperFile());

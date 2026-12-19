@@ -94,8 +94,8 @@ export async function claimQuoteFeature({ evidence }) {
     const jumpLabel = await jump.textContent();
     shots.push(await evidence.screenshot(current.window, "claim-quote-note.png"));
     await jump.click();
-    const readerShown = await waitFor(async () => (await current.window.getByTestId("app-root").getAttribute("data-screen")) === "reader");
     const askShown = await waitFor(async () => ((await current.window.getByTestId("reader-jump").textContent()) ?? "").includes("要跳到「Eight page paper」第 6 頁"));
+    const staysInNotes = (await current.window.getByTestId("app-root").getAttribute("data-screen")) === "notes";
     shots.push(await evidence.screenshot(current.window, "claim-quote-ask.png"));
     await current.window.getByTestId("open-pdf").setInputFiles(paperFile);
     const landed = await waitFor(() => inView(current.window, quotedText), 30_000);
@@ -114,7 +114,7 @@ export async function claimQuoteFeature({ evidence }) {
       checks: [
         { name: "the notes panel lists the one confirmed AI claim and counts the one still waiting", pass: listed === 1 && (listedText ?? "").includes(confirmedClaim) && (waiting ?? "").includes("還有 1 則論點"), actual: { listed, listedText, waiting } },
         { name: "引用到筆記 puts the claim in the note with AI 論點 · 第 6 頁 · 回到原文", pass: quoted === confirmedClaim && jumpLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { quoted, jumpLabel } },
-        { name: "clicking it opens the reader, which asks for this paper's PDF", pass: readerShown && askShown, actual: { readerShown, askShown } },
+        { name: "clicking it without the PDF stays in the notes and asks for this paper's PDF", pass: staysInNotes && askShown, actual: { staysInNotes, askShown } },
         { name: "opening the PDF lands on page 6 with the claim's source line on screen", pass: landed && notPageOne && askGone, actual: { landed, notPageOne, askGone } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
         { name: "the quoted claim is kept after a restart", pass: keptText === confirmedClaim && keptLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { keptText, keptLabel } },

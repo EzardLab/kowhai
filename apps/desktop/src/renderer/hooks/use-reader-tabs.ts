@@ -8,6 +8,7 @@ import { useReaderJump } from "./use-reader-jump";
 
 interface ReaderTabsOptions {
   readonly onShowReader: () => void;
+  readonly onNotOpened: () => void;
   readonly onActivePaper: (paperId: string | null) => void;
 }
 
@@ -36,7 +37,7 @@ function saveTabs(tabs: ReaderTabs): void {
   }
 }
 
-export function useReaderTabs({ onShowReader, onActivePaper }: ReaderTabsOptions): ReaderTabsControl {
+export function useReaderTabs({ onShowReader, onNotOpened, onActivePaper }: ReaderTabsOptions): ReaderTabsControl {
   const [tabs, setTabs] = useState(savedTabs);
   const latestTabs = useRef(tabs);
   const latestOpening = useRef(0);
@@ -85,6 +86,9 @@ export function useReaderTabs({ onShowReader, onActivePaper }: ReaderTabsOptions
         keepTabs(openTab(latestTabs.current, { name: result.fileName, bytes: result.content, paper: result.paper }));
       } else {
         setNotice(storedPaperNotice(result));
+        if (!latestTabs.current.tabs.some((tab) => tab.paperId === paperId)) {
+          onNotOpened();
+        }
       }
     });
   }

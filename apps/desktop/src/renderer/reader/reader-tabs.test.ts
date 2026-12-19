@@ -19,12 +19,12 @@ describe("reader tabs", () => {
     expect(state.activeId).toBe("b");
   });
 
-  it("goes to the open tab instead of opening a paper twice", () => {
+  it("goes to the open tab instead of opening a paper twice, with its annotations read again", () => {
     const before = opened("a", "b");
     const state = openTab(before, paper("a"));
     expect(ids(state)).toEqual(["a", "b"]);
     expect(state.activeId).toBe("a");
-    expect(activeTab(state)?.pdf).toBe(before.tabs[0]?.pdf);
+    expect(activeTab(state)?.pdf?.load).not.toBe(before.tabs[0]?.pdf?.load);
   });
 
   it("keeps the most recently used papers loaded and every tab in place", () => {

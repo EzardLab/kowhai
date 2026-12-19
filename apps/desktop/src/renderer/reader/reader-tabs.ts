@@ -52,7 +52,7 @@ export function openTab(state: ReaderTabs, opened: OpenedPaper): ReaderTabs {
   const pdf: LoadedPdf = { bytes: opened.bytes, paper: opened.paper, load: state.uses + 1 };
   const known = state.tabs.some((tab) => tab.paperId === paperId);
   const tabs = known
-    ? state.tabs.map((tab) => (tab.paperId === paperId && tab.pdf === null ? { ...tab, pdf } : tab))
+    ? state.tabs.map((tab) => (tab.paperId === paperId ? { ...tab, pdf } : tab))
     : [...state.tabs, { paperId, name: opened.name, usedAt: 0, pdf }];
   const selected = selectTab({ ...state, tabs }, paperId);
   return { ...selected, tabs: unloadLeastUsed(selected.tabs) };

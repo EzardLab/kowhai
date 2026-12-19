@@ -81,7 +81,14 @@ export function App() {
     lastPlace.update({ screen });
     navigate(next);
   };
+  const [home, setHome] = useState<Screen>("library");
+  if (route.screen !== "reader" && route.screen !== home) {
+    setHome(route.screen);
+  }
   const reader = useReaderTabs({
+    onNotOpened: () => {
+      go(home);
+    },
     onShowReader: () => {
       go("reader");
     },
@@ -89,10 +96,6 @@ export function App() {
       lastPlace.update({ paperId });
     },
   });
-  const [home, setHome] = useState<Screen>("library");
-  if (route.screen !== "reader" && route.screen !== home) {
-    setHome(route.screen);
-  }
   const onReader = route.screen === "reader" && (reader.active !== undefined || reader.opening);
   const screen = route.screen === "reader" && !onReader ? home : route.screen;
   const fileInput = useRef<HTMLInputElement>(null);

@@ -70,7 +70,7 @@ export async function readerTabsFeature({ evidence }) {
     const longBackOnFive = (await textShown(window)) && (await pageIs(window, "5"));
 
     await window.getByTestId("home-tab").getByRole("tab").click();
-    const libraryIsTab = await window.getByTestId("library-screen").isVisible();
+    const libraryIsTab = await waitFor(() => window.getByTestId("library-screen").isVisible());
     shots.push(await evidence.screenshot(window, "reader-tabs-library.png"));
     await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
     await window.getByTestId("paper-read").click();
