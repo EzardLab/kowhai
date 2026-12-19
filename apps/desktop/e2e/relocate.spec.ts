@@ -68,6 +68,7 @@ test("finds a highlight that lost its place by its words and keeps the new place
     await expect(moving).toHaveAttribute("data-relocate", "yes", { timeout: 30_000 });
     await expect(missing).toHaveAttribute("data-relocate", "yes");
     await expect(moving).toHaveAttribute("data-page", "3");
+    await expect(missing.getByTestId("annotation-delete")).toBeInViewport({ ratio: 1 });
 
     await moving.getByTestId("annotation-relocate").click();
     await expect(moving).toHaveAttribute("data-page", "6");
