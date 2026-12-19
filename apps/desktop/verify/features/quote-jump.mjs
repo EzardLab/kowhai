@@ -98,13 +98,12 @@ async function highlight(window, text) {
   await window.mouse.up();
 }
 
-async function openNote(window) {
-  await window.getByTestId("nav-notes").click();
-  await waitFor(async () => (await window.getByTestId("notes-screen").getAttribute("data-state")) === "ready");
-  const paper = window.getByTestId("notes-paper").filter({ hasText: "eight-page-paper" });
-  await paper.waitFor({ state: "visible", timeout: 15_000 });
-  await paper.click();
-  await window.getByTestId("note-editor").waitFor({ state: "visible", timeout: 15_000 });
+async function openNoteInLibrary(window) {
+  await window.getByTestId("nav-library").click();
+  await window.getByTestId("library-row").filter({ hasText: "eight-page-paper" }).click();
+  const note = window.getByTestId("paper-note");
+  await note.getByTestId("note-editor").waitFor({ state: "visible", timeout: 15_000 });
+  return note;
 }
 
 export async function quoteJumpFeature({ evidence }) {
@@ -123,10 +122,8 @@ export async function quoteJumpFeature({ evidence }) {
     const awayFromQuote = await waitFor(async () => !(await inView(current.window, quotedText)));
     const positions = { pageOneLine: await where(current.window, "Page one opens the paper."), quoteLine: await where(current.window, quotedText) };
 
-    await openNote(current.window);
-    await current.window.getByTestId("note-editor").click();
-    await current.window.getByTestId("note-quote-annotation").first().click();
-    const jump = current.window.getByTestId("note-quote-jump");
+    await current.window.getByTestId("annotation-quote").first().click();
+    const jump = current.window.getByTestId("reader-note").getByTestId("note-quote-jump");
     await jump.waitFor({ state: "visible", timeout: 15_000 });
     const jumpLabel = await jump.textContent();
     shots.push(await evidence.screenshot(current.window, "quote-jump-note.png"));
@@ -138,8 +135,7 @@ export async function quoteJumpFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir);
-    await openNote(current.window);
-    await current.window.getByTestId("note-quote-jump").click();
+    await (await openNoteInLibrary(current.window)).getByTestId("note-quote-jump").click();
     const landedFromStore = await waitFor(() => inView(current.window, quotedText), 30_000);
     const noAskFromStore = (await current.window.getByTestId("reader-jump").count()) === 0;
     shots.push(await evidence.screenshot(current.window, "quote-jump-stored.png"));
@@ -150,8 +146,7 @@ export async function quoteJumpFeature({ evidence }) {
       await rm(join(papers, name));
     }
     current = await launch(userDataDir);
-    await openNote(current.window);
-    await current.window.getByTestId("note-quote-jump").click();
+    await (await openNoteInLibrary(current.window)).getByTestId("note-quote-jump").click();
     const askShown = await waitFor(async () => ((await current.window.getByTestId("reader-jump").textContent()) ?? "").includes("要跳到「eight-page-paper」第 6 頁"));
     const noticeText = await current.window.getByTestId("reader-notice").textContent({ timeout: 5_000 }).catch(() => null);
     shots.push(await evidence.screenshot(current.window, "quote-jump-ask.png"));

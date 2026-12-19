@@ -10,14 +10,20 @@ import {
   type UnsupportedAnnotation,
   type ViewMode,
 } from "@kowhai/reader-bridge";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
+import { addQuote } from "../notes/add-quote";
+import { annotationQuoteContent, claimQuoteContent } from "../notes/notes-model";
+import { PaperNote } from "../notes/PaperNote";
 import { PanelHandle } from "../shell/PanelHandle";
 import { IconButton, type IconName } from "../ui";
 import { AnnotationList } from "./AnnotationList";
 import { layoutMemoryIn } from "./layout-memory";
+import { PanelTabs, type PanelView } from "./PanelTabs";
+import type { ShownClaim } from "./reader-claims";
 import type { ReaderFrame } from "./reader-frame";
 import { jumpFits, pageLabel, readerJumps } from "./reader-jump";
 import { ReaderClaims } from "./ReaderClaims";
@@ -77,11 +83,13 @@ export interface PaperPaneProps {
   readonly authorName: string;
   readonly narrow: boolean;
   readonly frame: ReaderFrame;
+  readonly panelView: PanelView;
+  readonly onPanelView: (view: PanelView) => void;
   readonly onTogglePanel: () => void;
   readonly onToggleReading: () => void;
 }
 
-export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, onTogglePanel, onToggleReading }: PaperPaneProps) {
+export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, panelView, onPanelView, onTogglePanel, onToggleReading }: PaperPaneProps) {
   const { paperId } = pdf.paper;
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>(() => pdf.paper.annotations.map(toStored));
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -91,6 +99,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
   const [page, setPage] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const [ready, setReady] = useState(false);
+  const [noteEditor, setNoteEditor] = useState<Editor | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
   const openingSidebar = useReadingSidebar(frame.reading, () => {
     const handle = reader.current?.handle;
@@ -198,6 +207,27 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
     reader.current?.remove(id).catch(report);
   };
 
+  const quoteInto = (note: Editor, quote: JSONContent) => {
+    if (!note.isDestroyed) {
+      onPanelView("note");
+      addQuote(note, quote);
+    }
+  };
+
+  const quoteAnnotation =
+    noteEditor === null
+      ? null
+      : (annotation: StoredAnnotation) => {
+          quoteInto(noteEditor, annotationQuoteContent(annotation));
+        };
+
+  const quoteClaim =
+    noteEditor === null
+      ? null
+      : (claim: ShownClaim) => {
+          quoteInto(noteEditor, claimQuoteContent(claim));
+        };
+
   const list = inReadingOrder(annotations);
   const tools = (
     <>
@@ -248,20 +278,26 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
         {(screenHidden || !active) && !ready ? null : (
           <iframe data-testid={active ? "reader-frame" : "reader-frame-idle"} title="PDF 閱讀器" src={zoteroReaderPage} onLoad={startReader} />
         )}
-        <aside className="panel" id={panelId(paperId)} aria-label="標註" data-testid={active ? "reader-panel" : "reader-panel-idle"} data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
+        <aside className="panel" id={panelId(paperId)} aria-label="標註和筆記" data-testid={active ? "reader-panel" : "reader-panel-idle"} data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
           <PanelHandle panel="reader-annotations" />
-          <div className="panel-head">
-            <span className="text-label">標註 · {list.length}</span>
+          <PanelTabs view={panelView} onView={onPanelView} />
+          <div className="reader-marks" hidden={panelView !== "marks"}>
+            <div className="panel-head">
+              <span className="text-label">標註 · {list.length}</span>
+            </div>
+            <div className="panel-body">
+              {unsupported.length === 0 ? null : (
+                <p className="panel-note" data-testid="annotation-unsupported" role="status">
+                  {unsupported.length} 個標註讀不到位置，無法保存，已從論文上移除。
+                </p>
+              )}
+              <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onQuote={quoteAnnotation} onRelocate={relocate} onRemove={remove} />
+            </div>
+            <ReaderClaims paperId={paperId} reader={reader} ready={ready} onError={report} onQuote={quoteClaim} />
           </div>
-          <div className="panel-body">
-            {unsupported.length === 0 ? null : (
-              <p className="panel-note" data-testid="annotation-unsupported" role="status">
-                {unsupported.length} 個標註讀不到位置，無法保存，已從論文上移除。
-              </p>
-            )}
-            <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onRelocate={relocate} onRemove={remove} />
-          </div>
-          <ReaderClaims paperId={paperId} reader={reader} ready={ready} onError={report} />
+          <section className="reader-note" aria-label="這篇論文的筆記" data-testid={active ? "reader-note" : "reader-note-idle"} hidden={panelView !== "note"}>
+            <PaperNote paperId={paperId} hint="邊讀邊寫。在「標註與論點」裡按引用圖示（❞），那段文字就會放進這份筆記。" onEditor={setNoteEditor} />
+          </section>
         </aside>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
+import { PaperNote } from "../notes/PaperNote";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { extractButton, extractionLine } from "./claims-extraction";
@@ -33,7 +34,11 @@ export interface LibraryScreenProps {
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims?: ExtractClaimsState;
   readonly onOpenReview?: (paperId: string) => void;
+  readonly noted?: ReadonlySet<string>;
+  readonly onShowReader?: () => void;
 }
+
+const noNotes: ReadonlySet<string> = new Set();
 
 function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: LibraryPaper; readonly claims: ExtractClaimsState; readonly onOpenReview: ((paperId: string) => void) | undefined }) {
   const button = extractButton({ hasPdf: paper.hasPdf, running: claims.running, paperId: paper.id });
@@ -103,11 +108,13 @@ function PaperDetail({
   onOpenPaper,
   claims,
   onOpenReview,
+  onShowReader,
 }: {
   readonly paper: LibraryPaper;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims: ExtractClaimsState | undefined;
   readonly onOpenReview: ((paperId: string) => void) | undefined;
+  readonly onShowReader: (() => void) | undefined;
 }) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)
@@ -139,6 +146,14 @@ function PaperDetail({
           開始閱讀
         </Button>
       </div>
+      {onShowReader === undefined ? null : (
+        <>
+          <p className="text-label">筆記</p>
+          <section className="paper-note" aria-label="這篇論文的筆記" data-testid="paper-note">
+            <PaperNote key={paper.id} paperId={paper.id} hint="在這裡寫這篇論文的筆記。閱讀時，筆記在右邊的側欄。" onShowReader={onShowReader} />
+          </section>
+        </>
+      )}
       {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
       <p className="text-label">標註</p>
       <div className="paper-detail-row">
@@ -154,7 +169,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview }: LibraryScreenProps) {
+export function LibraryScreen({ papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader }: LibraryScreenProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState(savedSort);
@@ -225,9 +240,10 @@ export function LibraryScreen({ papers, collectionName, emptyText, loadError = n
         ) : (
           <PaperTable
             papers={shown}
+            noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} />}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);

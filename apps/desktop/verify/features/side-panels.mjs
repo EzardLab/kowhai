@@ -52,13 +52,6 @@ export async function sidePanelsFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "side-panels-library.png"));
     await window.getByTestId("agent-panel-toggle").click();
 
-    await window.getByTestId("nav-notes").click();
-    await window.getByTestId("notes-paper").first().click();
-    await window.getByTestId("note-editor").waitFor({ state: "visible", timeout: 15_000 });
-    const notesPapers = await drag(window, "notes-papers", 40);
-    const notesQuotes = await drag(window, "notes-quotes", -60);
-    shots.push(await evidence.screenshot(window, "side-panels-notes.png"));
-
     await window.getByTestId("open-pdf").setInputFiles(join(appDir, "e2e/fixtures/eight-page-paper.pdf"));
     const viewer = window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');
     await viewer.locator(".textLayer span").first().waitFor({ state: "visible", timeout: 30_000 });
@@ -78,8 +71,6 @@ export async function sidePanelsFeature({ evidence }) {
       checks: [
         { name: "the 資料夾 column gets 80 px wider", pass: grew(folders, 80), actual: folders },
         { name: "the AI 對話 panel gets 100 px narrower", pass: grew(agent, -100), actual: agent },
-        { name: "the notes paper list gets 40 px wider", pass: grew(notesPapers, 40), actual: notesPapers },
-        { name: "the notes quote panel gets 60 px wider", pass: grew(notesQuotes, 60), actual: notesQuotes },
         { name: "the reader's 標註 panel gets wider over the PDF and narrower again", pass: grew(reader, 120) && grew(readerBack, -40), actual: { reader, readerBack } },
         { name: "the width is kept after a restart", pass: kept === folders.after, actual: { folders, kept } },
         { name: "a double click brings the default width back", pass: reset === folders.before, actual: { folders, reset } },

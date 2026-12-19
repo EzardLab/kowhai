@@ -5,9 +5,10 @@ export interface ClaimCardsProps {
   readonly claims: readonly ShownClaim[];
   readonly missing: ReadonlySet<string>;
   readonly onShow: (claim: ShownClaim) => void;
+  readonly onQuote: ((claim: ShownClaim) => void) | null;
 }
 
-export function ClaimCards({ claims, missing, onShow }: ClaimCardsProps) {
+export function ClaimCards({ claims, missing, onShow, onQuote }: ClaimCardsProps) {
   return (
     <ul className="annotation-list" data-testid="reader-claims">
       {claims.map((claim) => {
@@ -40,6 +41,17 @@ export function ClaimCards({ claims, missing, onShow }: ClaimCardsProps) {
                   onShow(claim);
                 }}
               />
+              {pending ? null : (
+                <IconButton
+                  icon="quote"
+                  label="引用到筆記"
+                  disabled={onQuote === null}
+                  data-testid="reader-claim-quote"
+                  onClick={() => {
+                    onQuote?.(claim);
+                  }}
+                />
+              )}
             </div>
           </li>
         );

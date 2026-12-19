@@ -100,18 +100,18 @@ test("the library is the first tab: papers open from it, closing the last one go
     await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
     await expect(window.getByTestId("reader-tab")).toHaveCount(2);
 
-    await window.getByTestId("nav-notes").click();
-    await expect(window.getByTestId("app-crumb")).toHaveText("筆記");
+    await window.getByTestId("nav-import").click();
+    await expect(window.getByTestId("app-crumb")).toHaveText("匯入");
     await select(window, "sample-paper.pdf");
     await shownText(window);
     await window.getByTestId("home-tab").getByRole("tab").click();
-    await expect(window.getByTestId("notes-screen")).toBeVisible();
+    await expect(window.getByTestId("view-import")).toBeVisible();
     await app.close();
 
     app = await launch();
     window = await app.firstWindow();
     await wideWindow(app, window);
-    await expect(window.getByTestId("notes-screen")).toBeVisible();
+    await expect(window.getByTestId("view-import")).toBeVisible();
     await expect(window.getByTestId("reader-tab")).toHaveText(["eight-page-paper.pdf", "sample-paper.pdf"]);
     await select(window, "eight-page-paper.pdf");
     await shownText(window);
@@ -121,7 +121,7 @@ test("the library is the first tab: papers open from it, closing the last one go
     await shownText(window);
     await tabOf(window, "sample-paper.pdf").getByRole("tab").click({ button: "middle" });
     await expect(window.getByTestId("reader-tab")).toHaveCount(0);
-    await expect(window.getByTestId("notes-screen")).toBeVisible();
+    await expect(window.getByTestId("view-import")).toBeVisible();
     await expect(window.getByTestId("reader-error")).toHaveCount(0);
   } finally {
     await app.close();

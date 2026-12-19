@@ -1,6 +1,6 @@
 # 0012: Notes are edited in a renderer copy of the library, and main accepts only note changes
 
-Date: 2026-12-13. Phase 1 #4.
+Date: 2026-12-13. Phase 1 #4. Where notes are shown has changed: see [0026](0026-notes-in-the-reader.md).
 
 ## Context
 

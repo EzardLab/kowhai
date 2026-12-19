@@ -54,7 +54,7 @@ test("talks to Claude and Codex side by side and keeps the talk while the panel 
   await window.getByTestId("agent-tab").first().click();
   await window.getByTestId("agent-panel-hide").click();
   await expect(window.getByTestId("agent-panel")).toBeHidden();
-  await window.getByTestId("nav-notes").click();
+  await window.getByTestId("nav-import").click();
   await window.getByTestId("agent-panel-toggle").click();
   await expect(screen(window)).toContainText("claude heard [hello paper]");
   await say(window, "still here");

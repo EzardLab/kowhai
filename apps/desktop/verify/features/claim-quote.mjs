@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "vite";
+import { wideWindow } from "../wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const paperFile = join(appDir, "e2e/fixtures/eight-page-paper.pdf");
@@ -43,6 +44,7 @@ async function launch(userDataDir) {
   delete env["KOWHAI_SYNC_FOLDER"];
   const app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir, env });
   const window = await app.firstWindow();
+  await wideWindow(app, window);
   await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
   return { app, window };
 }
@@ -63,13 +65,6 @@ async function inView(window, text) {
   });
 }
 
-async function openNote(window) {
-  await window.getByTestId("nav-notes").click();
-  await window.locator('[data-testid="notes-screen"][data-state="ready"]').waitFor({ state: "visible", timeout: 15_000 });
-  await window.getByTestId("notes-paper").filter({ hasText: "Eight page paper" }).click();
-  await window.getByTestId("note-editor").waitFor({ state: "visible", timeout: 15_000 });
-}
-
 export async function claimQuoteFeature({ evidence }) {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-claim-quote-"));
   const shots = [];
@@ -82,42 +77,40 @@ export async function claimQuoteFeature({ evidence }) {
     ]);
 
     current = await launch(userDataDir);
-    await openNote(current.window);
-    const listed = await current.window.getByTestId("note-claim").count();
-    const listedText = await current.window.getByTestId("note-claim").first().textContent();
-    const waiting = await current.window.getByTestId("note-claims-waiting").textContent();
-    await current.window.getByTestId("note-editor").click();
-    await current.window.getByTestId("note-quote-claim").click();
-    const jump = current.window.getByTestId("note-claim-jump");
+    await current.window.getByTestId("open-pdf").setInputFiles(paperFile);
+    const cards = current.window.getByTestId("reader-claim");
+    const listed = await waitFor(async () => (await cards.count()) === 2);
+    const quotable = await current.window.getByTestId("reader-claim-quote").count();
+    await cards.filter({ hasText: confirmedClaim }).getByTestId("reader-claim-quote").click();
+    const note = current.window.getByTestId("reader-note");
+    const jump = note.getByTestId("note-claim-jump");
     await jump.waitFor({ state: "visible", timeout: 15_000 });
-    const quoted = await current.window.getByTestId("note-claim-text").textContent();
+    const quoted = await note.getByTestId("note-claim-text").textContent();
     const jumpLabel = await jump.textContent();
     shots.push(await evidence.screenshot(current.window, "claim-quote-note.png"));
     await jump.click();
-    const askShown = await waitFor(async () => ((await current.window.getByTestId("reader-jump").textContent()) ?? "").includes("要跳到「Eight page paper」第 6 頁"));
-    const staysInNotes = (await current.window.getByTestId("app-root").getAttribute("data-screen")) === "notes";
-    shots.push(await evidence.screenshot(current.window, "claim-quote-ask.png"));
-    await current.window.getByTestId("open-pdf").setInputFiles(paperFile);
     const landed = await waitFor(() => inView(current.window, quotedText), 30_000);
+    const noteStays = await note.isVisible();
     const notPageOne = (await current.window.getByTestId("reader-page").getAttribute("data-page")) !== "1";
-    const askGone = await waitFor(async () => (await current.window.getByTestId("reader-jump").count()) === 0);
     const errors = await current.window.getByTestId("reader-error").count();
     shots.push(await evidence.screenshot(current.window, "claim-quote-landed.png"));
     await current.app.close();
 
     current = await launch(userDataDir);
-    await openNote(current.window);
-    const keptText = await current.window.getByTestId("note-claim-text").textContent().catch(() => null);
-    const keptLabel = await current.window.getByTestId("note-claim-jump").textContent().catch(() => null);
+    await current.window.getByTestId("nav-library").click();
+    await current.window.getByTestId("library-row").click();
+    const kept = current.window.getByTestId("paper-note");
+    const keptText = await kept.getByTestId("note-claim-text").textContent({ timeout: 15_000 }).catch(() => null);
+    const keptLabel = await kept.getByTestId("note-claim-jump").textContent({ timeout: 5_000 }).catch(() => null);
+    shots.push(await evidence.screenshot(current.window, "claim-quote-library.png"));
 
     return {
       checks: [
-        { name: "the notes panel lists the one confirmed AI claim and counts the one still waiting", pass: listed === 1 && (listedText ?? "").includes(confirmedClaim) && (waiting ?? "").includes("還有 1 則論點"), actual: { listed, listedText, waiting } },
+        { name: "of the two claims beside the PDF, only the confirmed one can be quoted", pass: listed && quotable === 1, actual: { listed, quotable } },
         { name: "引用到筆記 puts the claim in the note with AI 論點 · 第 6 頁 · 回到原文", pass: quoted === confirmedClaim && jumpLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { quoted, jumpLabel } },
-        { name: "clicking it without the PDF stays in the notes and asks for this paper's PDF", pass: staysInNotes && askShown, actual: { staysInNotes, askShown } },
-        { name: "opening the PDF lands on page 6 with the claim's source line on screen", pass: landed && notPageOne && askGone, actual: { landed, notPageOne, askGone } },
+        { name: "clicking it lands on page 6 with the source line on screen and the note still beside it", pass: landed && notPageOne && noteStays, actual: { landed, notPageOne, noteStays } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
-        { name: "the quoted claim is kept after a restart", pass: keptText === confirmedClaim && keptLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { keptText, keptLabel } },
+        { name: "the quoted claim is in the paper's note in the library after a restart", pass: keptText === confirmedClaim && keptLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { keptText, keptLabel } },
       ],
       screenshots: shots,
     };
