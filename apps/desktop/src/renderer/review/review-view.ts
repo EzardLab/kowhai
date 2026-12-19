@@ -36,6 +36,10 @@ export function quoteNote(check: ClaimQuoteCheck): string | undefined {
   return check === "matched" ? undefined : quoteNotes[check];
 }
 
+export function quoteFound(check: ClaimQuoteCheck | undefined): boolean {
+  return check === "matched" || check === "other-page";
+}
+
 function byPage(claims: readonly ReviewClaim[]): readonly ReviewClaim[] {
   return [...claims].sort((a, b) => a.page - b.page);
 }
