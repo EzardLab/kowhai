@@ -266,6 +266,55 @@ export function readChangesReply(value: unknown): ChangesReply | undefined {
     : { ok: true, proposed, skipped };
 }
 
+export type JobStartReply =
+  | { readonly ok: true; readonly taskId: string }
+  | { readonly ok: false; readonly message: string };
+
+export function readJobStartReply(value: unknown): JobStartReply | undefined {
+  const reply = record(value);
+  const taskId = text(reply?.["taskId"]);
+  const message = text(reply?.["message"]);
+  if (reply?.["ok"] === true && taskId !== undefined) {
+    return { ok: true, taskId };
+  }
+  return reply?.["ok"] === false && message !== undefined
+    ? { ok: false, message }
+    : undefined;
+}
+
+export interface CliTask {
+  readonly kind: string;
+  readonly state: string;
+  readonly subject: string;
+  readonly startedAt: string;
+  readonly proposed: number;
+  readonly waiting: number;
+  readonly problem: string | undefined;
+}
+
+function readTask(value: unknown): CliTask | undefined {
+  const task = record(value);
+  const kind = text(task?.["kind"]);
+  const state = text(task?.["state"]);
+  const subject = text(task?.["subject"]);
+  const startedAt = text(task?.["startedAt"]);
+  const problem = text(task?.["problem"]);
+  const proposed = task?.["proposed"];
+  const waiting = task?.["waiting"];
+  return kind === undefined ||
+    state === undefined ||
+    subject === undefined ||
+    startedAt === undefined ||
+    typeof proposed !== "number" ||
+    typeof waiting !== "number"
+    ? undefined
+    : { kind, state, subject, startedAt, proposed, waiting, problem };
+}
+
+export function readTasks(value: unknown): CliTask[] | undefined {
+  return all(value, readTask);
+}
+
 export function readJson(raw: string): unknown {
   return parsed(raw);
 }

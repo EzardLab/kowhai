@@ -1,7 +1,6 @@
 import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, type Job, type Library } from "@kowhai/core";
 import { tasksChannel, type TaskRecord, type TaskState } from "../shared/tasks";
-import { serveLibraryCall, type IpcHandle } from "./library-calls";
-import type { LibraryHost } from "./library-host";
+import type { LibraryCall } from "./library-calls";
 
 export interface JobRunner {
   readonly runningJob: string | undefined;
@@ -94,6 +93,6 @@ export function listTasks(library: Library, runners: readonly JobRunner[]): read
     });
 }
 
-export function serveTasks(ipc: IpcHandle, host: LibraryHost, runners: readonly JobRunner[]): void {
-  serveLibraryCall(ipc, host, { channel: tasksChannel, parse: () => true, run: (served) => listTasks(served.library, runners) });
+export function tasksCall(runners: readonly JobRunner[]): LibraryCall<true, readonly TaskRecord[]> {
+  return { channel: tasksChannel, parse: () => true, run: (host) => listTasks(host.library, runners) };
 }

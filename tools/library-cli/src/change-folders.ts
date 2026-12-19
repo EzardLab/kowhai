@@ -66,7 +66,7 @@ function findPlace(folders: readonly CliFolder[], wanted: string, create: boolea
   return cut < 0 ? newPlace(folders, wanted, undefined) : newPlace(folders, wanted.slice(cut + pathSeparator.length).trim(), wanted.slice(0, cut));
 }
 
-function findPaperId(library: CliLibrary, wanted: string): Found<string> {
+export function findPaperId(library: CliLibrary, wanted: string): Found<string> {
   const key = wanted.toLowerCase();
   const exact = library.papers.find((paper) => paper.id === wanted || paper.doi?.toLowerCase() === key);
   if (exact !== undefined) {
