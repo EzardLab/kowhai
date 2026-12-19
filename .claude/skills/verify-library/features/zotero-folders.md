@@ -5,8 +5,8 @@ Zotero keeps papers in folders (collections), which can sit inside each other. B
 ## Sub-features
 
 - Import: picking a `.rdf` file on `import-file` adds new papers as usual, then creates each folder (or reuses one with the same name under the same parent) and puts the file's papers in it. Papers that were already in the library, matched by DOI, arXiv id or title and year, go in too. `import-summary` ends with "放進 N 個資料夾"; `import-folders` lists each folder path with its paper count, for example "Thermal hydraulics / Thermal striping（1 篇）". Importing the same file twice adds nothing new.
-- Side bar: `nav-collections` under 資料夾 lists top-level folders sorted by name, each a `nav-collection` button with its paper count. A folder with subfolders has `nav-collection-toggle` (▸ / ▾) to show them. With no folders, `nav-collections-empty` says "還沒有資料夾".
-- Filtering: clicking a `nav-collection` opens the library screen with only that folder's papers (not its subfolders', like Zotero's default) and `library-title` set to the folder's path. The folder's button gets `aria-current="page"` and 全部論文 loses it. A folder with no papers shows `collection-empty`. Clicking 全部論文 (`nav-library`) shows the whole library.
+- Side bar: `nav-collections` under 資料夾 lists top-level folders sorted by name, each a `nav-collection` button with its paper count, its subfolders' papers included and each paper counted once. A folder with subfolders has `nav-collection-toggle` (▸ / ▾) to show them. With no folders, `nav-collections-empty` says "還沒有資料夾".
+- Filtering: clicking a `nav-collection` opens the library screen with the papers of that folder and every folder below it, as many as its count says, and `library-title` set to the folder's path. The folder's button gets `aria-current="page"` and 全部論文 loses it. A folder with no papers shows `collection-empty`. Clicking 全部論文 (`nav-library`) shows the whole library.
 - Sync: folders are part of the library, so they reach other computers with the next sync and the 資料夾 column reloads when they change.
 
 ## How to get to it (user POV)

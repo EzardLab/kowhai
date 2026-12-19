@@ -2,7 +2,7 @@ import { addPaper, addToPaperCollection, createPaperCollection, removeFromPaperC
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { driveFileScope } from "@kowhai/sync";
+import { driveFileScope, driveFolderPage } from "@kowhai/sync";
 import { FakeDrive } from "@kowhai/sync/testing";
 import { describe, expect, it } from "vitest";
 import { AccountBindingFile } from "./account-binding-file";
@@ -62,7 +62,7 @@ const ada = { permissionId: "perm-ada", emailAddress: "ada@example.com", display
 const bob = { permissionId: "perm-bob", emailAddress: "bob@example.com", displayName: "Bob" };
 
 async function setup(
-  options: { readonly client?: typeof client | undefined; readonly saved?: string; readonly dataDir?: string; readonly user?: typeof ada } = {},
+  options: { readonly client?: typeof client | undefined; readonly saved?: string; readonly dataDir?: string; readonly user?: typeof ada; readonly openUrl?: (url: string) => Promise<void> } = {},
 ) {
   const dataDir = options.dataDir ?? (await mkdtemp(join(tmpdir(), "kowhai-account-")));
   const drive = new FakeDrive({ user: options.user ?? ada });
@@ -77,7 +77,7 @@ async function setup(
     tokens,
     binding: new AccountBindingFile(dataDir),
     host,
-    openUrl: browserThatConsents,
+    openUrl: options.openUrl ?? browserThatConsents,
     fetch: server.fetch,
   });
   return { drive, server, tokens, host, account, dataDir };
@@ -149,6 +149,43 @@ describe("GoogleAccount", () => {
     expect(server.revoked).toEqual(["refresh-saved"]);
     expect(await tokens.load()).toBeUndefined();
     expect(host.status.mode).toBe("off");
+  });
+
+  it("opens the Drive folder it syncs to, for the signed-in account", async () => {
+    const opened: string[] = [];
+    const openUrl = (url: string): Promise<void> => {
+      opened.push(url);
+      return Promise.resolve();
+    };
+    const { account, host, drive } = await setup({ saved: "refresh-saved", openUrl });
+    await account.start();
+    await account.ready();
+    await host.syncNow();
+    expect(await account.openDrive()).toEqual({ state: "signed-in", message: "", email: "ada@example.com" });
+    expect(opened).toHaveLength(1);
+    expect(opened[0]?.startsWith(driveFolderPage)).toBe(true);
+    expect(new URL(opened[0] ?? "").searchParams.get("authuser")).toBe("ada@example.com");
+    expect(drive.folderCount("Kowhai")).toBe(1);
+    await account.signOut();
+    expect((await account.openDrive()).state).toBe("signed-out");
+    expect(opened).toHaveLength(1);
+  });
+
+  it("says why when the Drive folder cannot be reached, and opens nothing", async () => {
+    const opened: string[] = [];
+    const openUrl = (url: string): Promise<void> => {
+      opened.push(url);
+      return Promise.resolve();
+    };
+    const { account, drive } = await setup({ saved: "refresh-saved", openUrl });
+    await account.start();
+    await account.ready();
+    drive.setOffline(true);
+    const status = await account.openDrive();
+    expect(status.state).toBe("signed-in");
+    expect(status.message).toContain("could not open its Google Drive folder");
+    expect(account.status.message).toBe("");
+    expect(opened).toEqual([]);
   });
 
   it("signs out by itself when Google no longer accepts the sign-in", async () => {

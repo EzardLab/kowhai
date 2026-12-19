@@ -26,6 +26,10 @@ Colours, type, spacing and components for the Kowhai desktop app. The values liv
 | Type classes | `text-display`, `text-title`, `text-heading`, `text-body`, `text-body-strong`, `text-small`, `text-label`, `text-paper-title`, `text-quote`, `text-mono` |
 | Fonts | `--font-sans`, `--font-serif`, `--font-mono` |
 
+## Scrollbars
+
+`design/scrollbar.ts` draws every scrollbar on Windows and Linux: a transparent 12 px track with a 6 px rounded thumb in `line-strong`, `ink-muted` on hover and `brand` while dragged. macOS keeps its own scrollbars, which hide by themselves, and Windows high contrast keeps the system ones. The same CSS goes into zotero/reader's frames, and the agent terminal gets the same colours through its xterm theme. Gold is not used: it means the person.
+
 ## Themes
 
 The window follows the system setting. Setting `data-theme="light"` or `data-theme="dark"` on `<html>` overrides it.

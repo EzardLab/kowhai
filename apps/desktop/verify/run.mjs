@@ -13,6 +13,7 @@ import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
+import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
@@ -24,10 +25,13 @@ import { folderOrganizingFeature } from "./features/folder-organizing.mjs";
 import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
 import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
+import { libraryColumnsFeature } from "./features/library-columns.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
+import { openDriveFeature } from "./features/open-drive.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
+import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
@@ -128,7 +132,7 @@ const features = {
     await window.getByTestId("library-search").fill("鉛");
     const filtered = await rows.count();
     await window.evaluate(() => {
-      globalThis.location.hash = "";
+      globalThis.location.hash = "#/library";
       globalThis.location.reload();
     });
     await window.getByTestId("library-empty").waitFor({ state: "visible", timeout: 15_000 });
@@ -368,7 +372,9 @@ const features = {
       );
       const scheduleText = await bOn.window.getByTestId("sync-schedule").textContent();
       await bOn.window.getByTestId("auto-sync").uncheck();
-      const autoOff = (await bOn.window.evaluate(() => globalThis.kowhai.sync.overview())).autoSync === false;
+      const autoOff = await waitFor(
+        async () => (await bOn.window.evaluate(() => globalThis.kowhai.sync.overview())).autoSync === false,
+      );
       const shotA = await evidence.screenshot(aOn.window, "sync-folder-a.png");
       const shotB = await evidence.screenshot(bOn.window, "sync-folder-b.png");
       return {
@@ -551,6 +557,7 @@ const features = {
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
+  "last-place": lastPlaceFeature,
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
@@ -584,7 +591,7 @@ const features = {
     await window.getByTestId("theme-system").click();
     const systemTheme = await window.evaluate(() => globalThis.document.documentElement.dataset["theme"] ?? null);
     await window.evaluate(() => {
-      window.location.hash = "";
+      window.location.hash = "#/library";
       window.location.reload();
     });
     await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });
@@ -683,11 +690,14 @@ const features = {
   },
   "zotero-pdfs": zoteroPdfsFeature,
   "two-column-nav": twoColumnNavFeature,
+  "library-columns": libraryColumnsFeature,
   "sync-progress": syncProgressFeature,
   "agent-socket": agentSocketFeature,
   "folder-suggestions": folderSuggestionsFeature,
   "library-mcp": libraryMcpFeature,
+  scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
+  "open-drive": openDriveFeature,
 };
 
 async function loadSeed() {

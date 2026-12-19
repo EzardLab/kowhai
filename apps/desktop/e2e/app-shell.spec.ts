@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 
 test("opens on the empty library and moves between the screens", async () => {
-  const app = await electron.launch({ args: ["."] });
+  const app = await electron.launch({ args: [".", `--user-data-dir=${mkdtempSync(join(tmpdir(), "kowhai-e2e-shell-"))}`] });
   const window = await app.firstWindow();
 
   await expect(window.getByTestId("library-screen")).toBeVisible();
@@ -32,7 +32,7 @@ test("opens on the empty library and moves between the screens", async () => {
 });
 
 test("lists, selects and searches the sample library", async () => {
-  const app = await electron.launch({ args: ["."] });
+  const app = await electron.launch({ args: [".", `--user-data-dir=${mkdtempSync(join(tmpdir(), "kowhai-e2e-shell-"))}`] });
   const window = await app.firstWindow();
   await window.evaluate("location.hash = '#/library?sample'");
 

@@ -520,7 +520,7 @@ body {
 .library-line {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3.5rem 9rem 3rem 10rem 3rem;
+  grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 9rem)) minmax(40px, var(--library-year, 3rem)) minmax(40px, var(--library-venue, 10rem)) 3rem;
   gap: var(--space-3);
   align-items: center;
   width: 100%;
@@ -615,11 +615,53 @@ body {
   background: var(--surface-sunken);
 }
 
+.library-head-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.library-column-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--space-3));
+  width: var(--space-3);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.library-column-handle::after {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: calc(50% - 1px);
+  width: 1px;
+  background: var(--line-strong);
+  content: "";
+}
+
+.library-column-handle:hover::after,
+.library-column-handle:active::after {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--brand);
+}
+
+.library-column-handle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .library-sort {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   height: var(--control-sm);
   padding: 0;
   border: 0;
@@ -654,18 +696,18 @@ body {
 
 @container (max-width: 640px) {
   .library-line {
-    grid-template-columns: minmax(0, 1fr) 3.5rem 8rem 3rem 3rem;
+    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 8rem)) minmax(40px, var(--library-year, 3rem)) 3rem;
   }
 
   .library-cell-venue,
-  .library-sort-venue {
+  .library-head-cell-venue {
     display: none;
   }
 }
 
 @container (max-width: 480px) {
   .library-line {
-    grid-template-columns: minmax(0, 1fr) 3rem 6rem 2.5rem;
+    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3rem)) minmax(40px, var(--library-author, 6rem)) minmax(40px, var(--library-year, 2.5rem));
     gap: var(--space-2);
   }
 

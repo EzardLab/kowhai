@@ -65,6 +65,13 @@ export function readerViewControls(reader: object): ReaderViewControls {
   };
 }
 
+export async function whenInitialized(reader: object): Promise<void> {
+  const view: unknown = Reflect.get(reader, "_primaryView");
+  if (typeof view === "object" && view !== null) {
+    await (Reflect.get(view, "initializedPromise") as unknown);
+  }
+}
+
 interface PageView {
   readonly view: object;
   readonly options: object;
@@ -129,7 +136,7 @@ function framesIn(node: Node): readonly HTMLIFrameElement[] {
   return element.nodeName === "IFRAME" ? [element as HTMLIFrameElement, ...nested] : nested;
 }
 
-function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTMLIFrameElement, doc: Document) => void): void {
+export function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTMLIFrameElement, doc: Document) => void): void {
   const doc = frame.contentDocument;
   if (doc === null) {
     return;

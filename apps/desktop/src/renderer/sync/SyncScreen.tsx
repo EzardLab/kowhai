@@ -9,6 +9,7 @@ function GoogleControls(props: {
   readonly account: GoogleAccountStatus | null;
   readonly onSignIn: () => void;
   readonly onSignOut: () => void;
+  readonly onOpenDrive: () => void;
 }) {
   const { account } = props;
   if (account === null || account.state === "unavailable") {
@@ -23,6 +24,10 @@ function GoogleControls(props: {
               已登入 {account.email}
             </span>
           )}
+          <Button data-testid="google-open-drive" title="在瀏覽器打開 Kowhai 的雲端資料夾" onClick={props.onOpenDrive}>
+            <Icon name="folder" size={14} />
+            打開 Google Drive
+          </Button>
           <Button data-testid="google-sign-out" onClick={props.onSignOut}>
             登出 Google
           </Button>
@@ -103,6 +108,9 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
           }}
           onSignOut={() => {
             void google.signOut().then(refreshStatus);
+          }}
+          onOpenDrive={() => {
+            void google.openDrive().then(refreshStatus);
           }}
         />
         {shownError === null ? null : (

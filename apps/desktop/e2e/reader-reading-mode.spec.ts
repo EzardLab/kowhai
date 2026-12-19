@@ -9,6 +9,10 @@ const shortcut = process.platform === "darwin" ? "Meta+Shift+KeyF" : "Control+Sh
 async function openPaper(window: Page) {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
+  return shownPaper(window);
+}
+
+async function shownPaper(window: Page) {
   const reader = window.frameLocator('[data-testid="reader-frame"]');
   await expect(reader.frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });
   return reader;
@@ -76,7 +80,7 @@ test("reading mode hides the icon rail for the PDF, works from inside the PDF an
   app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
   window = await app.firstWindow();
   await sizeWindow(app, window, 1440, 900);
-  await openPaper(window);
+  await shownPaper(window);
   await expect(window.getByTestId("app-nav")).toBeHidden();
   await window.getByTestId("reader-reading-mode").click();
   await expect(window.getByTestId("app-nav")).toBeVisible();
