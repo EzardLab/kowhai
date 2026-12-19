@@ -1,9 +1,9 @@
-import { addPaper, addToPaperCollection, createPaperCollection, ensureMember, getPaperCollection, listJobs, listPaperCollections, openLibrary, type Result } from "@kowhai/core";
+import { addPaper, addToPaperCollection, createPaperCollection, ensureMember, getPaper, getPaperCollection, listJobs, listPaperCollections, openLibrary, type Result } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { isClassifySuggestions } from "../shared/classify";
 import { parseFolderChanges } from "../shared/folder-changes";
-import { acceptSuggestion, pendingSuggestions, type ClassifyHost } from "./classify-calls";
+import { acceptSuggestion, pendingSuggestions, rejectSuggestion, type ClassifyHost } from "./classify-calls";
 import { proposeFolderChanges } from "./folder-change-calls";
 
 function must<T>(result: Result<T>): T {
@@ -59,6 +59,38 @@ describe("folder changes asked for by an agent", () => {
     expect(folders.get("Reactors")?.paperIds).toEqual([]);
   });
 
+  it("deletes a paper or a folder only when a member accepts, and keeps what is rejected", () => {
+    const { host, paper, reactors, fusion } = seeded();
+    const inner = must(createPaperCollection(host.library, host.owner().id, "Cores", reactors)).id;
+    must(createPaperCollection(host.library, host.owner().id, "Fuel", inner));
+    const outcome = proposeFolderChanges(host, [
+      { kind: "delete-paper", paperId: "missing", reason: "r" },
+      { kind: "create", newFolder: { name: "fusion" }, reason: "r" },
+      { kind: "delete-folder", folderId: reactors, reason: "r" },
+      { kind: "delete-folder", folderId: fusion, reason: "r" },
+      { kind: "delete-paper", paperId: paper, reason: "r" },
+    ]);
+    expect(outcome).toEqual({ ok: true, proposed: 3, skipped: [{ index: 0, reason: "paper-not-found" }, { index: 1, reason: "collection-exists" }] });
+    const pending = pendingSuggestions(host);
+    expect(isClassifySuggestions(pending)).toBe(true);
+    expect(pending.map((item) => [item.paperTitle, item.target])).toEqual([
+      [undefined, { kind: "delete-folder", folderId: reactors, folderPath: "Reactors", subfolders: 2 }],
+      [undefined, { kind: "delete-folder", folderId: fusion, folderPath: "Fusion", subfolders: 0 }],
+      ["Molten salt", { kind: "delete-paper" }],
+    ]);
+    expect(listPaperCollections(host.library)).toHaveLength(4);
+    expect(getPaper(host.library, paper)).toBeDefined();
+
+    const [ofReactors, ofFusion, ofPaper] = pending.map((item) => item.id);
+    expect(acceptSuggestion(host, ofReactors ?? "")).toEqual({ ok: true });
+    expect(rejectSuggestion(host, { suggestionId: ofFusion ?? "", reason: "" })).toEqual({ ok: true });
+    expect(listPaperCollections(host.library).map((folder) => folder.name)).toEqual(["Fusion"]);
+    expect(getPaper(host.library, paper)).toBeDefined();
+    expect(acceptSuggestion(host, ofPaper ?? "")).toEqual({ ok: true });
+    expect(getPaper(host.library, paper)).toBeUndefined();
+    expect(pendingSuggestions(host)).toEqual([]);
+  });
+
   it("says which changes were left out and why", () => {
     const { host, paper, reactors, fusion } = seeded();
     const outcome = proposeFolderChanges(host, [
@@ -82,11 +114,13 @@ describe("folder changes asked for by an agent", () => {
 });
 
 describe("parseFolderChanges", () => {
-  it("reads the three kinds", () => {
+  it("reads every kind", () => {
     const changes = [
       { kind: "create", newFolder: { name: "A", parentId: "f1" }, reason: "r" },
       { kind: "copy", paperId: "p1", to: { folderId: "f1" }, reason: "r" },
       { kind: "move", paperId: "p1", fromFolderId: "f1", to: { newFolder: { name: "B" } }, reason: "r" },
+      { kind: "delete-paper", paperId: "p1", reason: "r" },
+      { kind: "delete-folder", folderId: "f1", reason: "r" },
     ];
     expect(parseFolderChanges({ changes })).toEqual(changes);
   });
@@ -102,6 +136,9 @@ describe("parseFolderChanges", () => {
       { ...copy, to: { folderId: "f1", newFolder: { name: "B" } } },
       { ...copy, kind: "move" },
       { kind: "create", reason: "r" },
+      { kind: "delete-paper", folderId: "f1", reason: "r" },
+      { kind: "delete-folder", paperId: "p1", reason: "r" },
+      { kind: "delete-folder", folderId: "f1" },
     ];
     for (const change of refused) {
       expect(parseFolderChanges({ changes: [change] }), JSON.stringify(change)).toBeUndefined();
