@@ -6,6 +6,7 @@ export interface GoogleAccount {
   readonly error: string | null;
   readonly signIn: () => Promise<void>;
   readonly signOut: () => Promise<void>;
+  readonly openDrive: () => Promise<void>;
 }
 
 export function useGoogleAccount(): GoogleAccount {
@@ -44,5 +45,7 @@ export function useGoogleAccount(): GoogleAccount {
 
   const signOut = useCallback(() => run(() => window.kowhai.google.signOut()), [run]);
 
-  return { account, error, signIn, signOut };
+  const openDrive = useCallback(() => run(() => window.kowhai.google.openDrive()), [run]);
+
+  return { account, error, signIn, signOut, openDrive };
 }

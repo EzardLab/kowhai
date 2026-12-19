@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GoogleDriveStore } from "./google-drive-store";
+import { driveFolderPage, GoogleDriveStore } from "./google-drive-store";
 import { RemoteStoreError } from "./remote-store";
 import { FakeDrive } from "./testing";
 
@@ -48,6 +48,27 @@ describe("GoogleDriveStore against the fake Drive", () => {
     await storeFor(drive).create("device-a.kowhai", bytes(1));
     await storeFor(drive).create("device-b.kowhai", bytes(2));
     expect(drive.folderCount("Kowhai")).toBe(1);
+  });
+
+  it("gives the page of the folder it syncs to, for the signed-in account", async () => {
+    const drive = new FakeDrive();
+    const store = storeFor(drive);
+    await store.create("device-a.kowhai", bytes(1));
+    const page = new URL(await store.folderPage("ada+papers@example.com"));
+    expect(page.href.startsWith(driveFolderPage)).toBe(true);
+    expect(page.searchParams.get("authuser")).toBe("ada+papers@example.com");
+    expect(await storeFor(drive).folderPage("")).toBe(`${page.origin}${page.pathname}`);
+    expect(drive.folderCount("Kowhai")).toBe(1);
+  });
+
+  it("gives the page of a new folder when the person deleted the old one", async () => {
+    const drive = new FakeDrive();
+    const store = storeFor(drive);
+    const before = await store.folderPage("");
+    drive.trash("Kowhai");
+    const after = await store.folderPage("");
+    expect(after).not.toBe(before);
+    expect(await store.folderPage("")).toBe(after);
   });
 
   it("keeps libraries apart by their id", async () => {

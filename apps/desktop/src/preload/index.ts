@@ -222,6 +222,7 @@ const bridge: KowhaiBridge = {
     status: () => invokeGoogle(ipcChannels.googleStatus),
     signIn: () => invokeGoogle(ipcChannels.googleSignIn),
     signOut: () => invokeGoogle(ipcChannels.googleSignOut),
+    openDrive: () => invokeGoogle(ipcChannels.googleOpenDrive),
   },
   versions: {
     list: async (): Promise<readonly VersionSummary[]> => {
