@@ -65,6 +65,13 @@ export function readerViewControls(reader: object): ReaderViewControls {
   };
 }
 
+export async function whenInitialized(reader: object): Promise<void> {
+  const view: unknown = Reflect.get(reader, "_primaryView");
+  if (typeof view === "object" && view !== null) {
+    await (Reflect.get(view, "initializedPromise") as unknown);
+  }
+}
+
 interface PageView {
   readonly view: object;
   readonly options: object;

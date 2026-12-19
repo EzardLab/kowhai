@@ -39,6 +39,10 @@ const reader = (window) => window.frameLocator('[data-testid="reader-frame"]');
 async function open(window) {
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(paperFile);
+  return paperShown(window);
+}
+
+function paperShown(window) {
   return waitFor(() => reader(window).frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().isVisible(), 30_000);
 }
 
@@ -86,7 +90,7 @@ export async function readerReadingModeFeature({ evidence }) {
     await current.app.close();
 
     current = await launch(userDataDir, 1440, 900);
-    const reopened = current.sized && (await open(current.window));
+    const reopened = current.sized && (await paperShown(current.window));
     const kept = await waitFor(async () => !(await current.window.getByTestId("app-nav").isVisible()));
     await current.window.getByTestId("reader-reading-mode").click();
     const navBack = await waitFor(() => current.window.getByTestId("app-nav").isVisible());

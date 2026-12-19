@@ -43,7 +43,7 @@ export interface ReaderScreenProps {
   readonly hidden: boolean;
   readonly authorName: string;
   readonly papersToReopen: readonly LibraryPaper[];
-  readonly onOpened: (name: string) => void;
+  readonly onOpened: (name: string, paperId: string) => void;
   readonly onReadingChange: (reading: boolean) => void;
 }
 
@@ -260,6 +260,8 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
   const reading = frame.reading;
   const [viewMode, setViewMode] = useState<ViewMode | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
+  const latestOpening = useRef(0);
+  const [ready, setReady] = useState(false);
   const openingSidebar = useReadingMode({
     reading,
     onReadingChange,
@@ -279,7 +281,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
     onShortcut: toggleReading,
   });
   const jump = useReaderJump(readerJumps, (wanted) => {
-    if (pdf === null || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
+    if (pdf === null || !ready || reader.current === null || !jumpFits(wanted, pdf.paper.paperId)) {
       return false;
     }
     reader.current.jumpTo(wanted.annotationId, wanted.page);
@@ -292,6 +294,7 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
 
   const showPdf = (opened: OpenedPdf) => {
     reader.current = null;
+    setReady(false);
     setAnnotations(opened.paper.annotations.map(toStored));
     setNeedsRelocation(new Set());
     setNotFound(new Set());
@@ -301,7 +304,18 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
     setPage(null);
     setViewMode(null);
     setPdf(opened);
-    onOpened(opened.name);
+    onOpened(opened.name, opened.paper.paperId);
+  };
+
+  const startOpening = (open: (isLatest: () => boolean) => Promise<void>) => {
+    latestOpening.current += 1;
+    const opening = latestOpening.current;
+    const isLatest = () => latestOpening.current === opening;
+    open(isLatest).catch((reason: unknown) => {
+      if (isLatest()) {
+        report(reason);
+      }
+    });
   };
 
   const choosePdf = (event: ChangeEvent<HTMLInputElement>) => {
@@ -311,26 +325,29 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
       return;
     }
     const openedAt = event.timeStamp;
-    const open = async () => {
+    startOpening(async (isLatest) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const paper = await window.kowhai.reader.openPaper({ sha256: await sha256Hex(bytes), fileName: file.name, content: bytes });
-      showPdf({ name: file.name, bytes, openedAt, paper });
-    };
-    open().catch(report);
+      if (isLatest()) {
+        showPdf({ name: file.name, bytes, openedAt, paper });
+      }
+    });
   };
 
   const openStored = (paperId: string) => {
     const openedAt = performance.now();
-    const open = async () => {
+    startOpening(async (isLatest) => {
       const result = await window.kowhai.reader.openStoredPaper(paperId);
+      if (!isLatest()) {
+        return;
+      }
       if (result.kind === "opened") {
         showPdf({ name: result.fileName, bytes: result.content, openedAt, paper: result.paper });
       } else {
         setError(null);
         setNotice(storedPaperNotice(result));
       }
-    };
-    open().catch(report);
+    });
   };
 
   usePaperRequests(readerOpens, readerJumps, pdf?.paper.paperId, openStored);
@@ -365,6 +382,9 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
         sidebar: { sidebarOpen, sidebarWidth, sidebarView },
         onSidebarChange: readerLayout.update,
         shortcuts: { platform, onShortcut: toggleReading },
+        onReady: () => {
+          setReady(true);
+        },
         onPageChange: setPage,
         onViewStateChange: (view) => {
           readerViews.remember(paperId, view);
@@ -507,13 +527,15 @@ export function ReaderScreen({ hidden, authorName, papersToReopen, onOpened, onR
         </div>
       ) : (
         <div className="reader-body" data-testid="reader-body" data-narrow={String(narrow)}>
-          <iframe
-            key={`${pdf.name}-${pdf.openedAt}`}
-            data-testid="reader-frame"
-            title="PDF 閱讀器"
-            src={zoteroReaderPage}
-            onLoad={startReader}
-          />
+          {hidden && !ready ? null : (
+            <iframe
+              key={`${pdf.name}-${pdf.openedAt}`}
+              data-testid="reader-frame"
+              title="PDF 閱讀器"
+              src={zoteroReaderPage}
+              onLoad={startReader}
+            />
+          )}
           <aside className="panel" id="reader-annotation-panel" aria-label="標註" data-testid="reader-panel" data-floats={String(frame.panelFloats)} hidden={!frame.panelShown}>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>

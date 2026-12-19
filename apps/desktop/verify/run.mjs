@@ -31,6 +31,7 @@ import { openDriveFeature } from "./features/open-drive.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
+import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
@@ -131,7 +132,7 @@ const features = {
     await window.getByTestId("library-search").fill("鉛");
     const filtered = await rows.count();
     await window.evaluate(() => {
-      globalThis.location.hash = "";
+      globalThis.location.hash = "#/library";
       globalThis.location.reload();
     });
     await window.getByTestId("library-empty").waitFor({ state: "visible", timeout: 15_000 });
@@ -551,6 +552,7 @@ const features = {
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "reader-resume": readerResumeFeature,
+  "last-place": lastPlaceFeature,
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
@@ -584,7 +586,7 @@ const features = {
     await window.getByTestId("theme-system").click();
     const systemTheme = await window.evaluate(() => globalThis.document.documentElement.dataset["theme"] ?? null);
     await window.evaluate(() => {
-      window.location.hash = "";
+      window.location.hash = "#/library";
       window.location.reload();
     });
     await window.getByTestId("app-root").waitFor({ state: "visible", timeout: 15_000 });

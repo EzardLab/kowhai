@@ -30,7 +30,7 @@ function baseEnv(): Record<string, string> {
 }
 
 async function selfTest(env: Record<string, string>): Promise<AgentSelfTestResult> {
-  const app = await electron.launch({ args: ["."], env: { ...baseEnv(), ...env } });
+  const app = await electron.launch({ args: [".", `--user-data-dir=${mkdtempSync(join(tmpdir(), "kowhai-e2e-self-test-"))}`], env: { ...baseEnv(), ...env } });
   try {
     const window = await app.firstWindow();
     await expect(window.getByTestId("app-root")).toBeVisible();

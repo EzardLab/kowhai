@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
@@ -32,15 +32,25 @@ import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
+import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
 
 function loadAppIcon(): Electron.NativeImage {
   return nativeImage.createFromPath(appIconPath(app.getAppPath()));
 }
 
+function openingBounds(saved: Electron.Rectangle | undefined): Partial<Electron.Rectangle> {
+  if (saved === undefined) {
+    return { width: 1200, height: 800 };
+  }
+  const workAreas = screen.getAllDisplays().map((display) => display.workArea);
+  return reachableBounds(saved, workAreas, screen.getPrimaryDisplay().workArea);
+}
+
 function createWindow(): void {
+  const dataDir = app.getPath("userData");
+  const place = loadWindowPlace(dataDir);
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    ...openingBounds(place?.bounds),
     show: false,
     title: "Kowhai",
     icon: loadAppIcon(),
@@ -53,7 +63,17 @@ function createWindow(): void {
     },
   });
   window.once("ready-to-show", () => {
+    if (place?.maximized === true) {
+      window.maximize();
+    }
     window.show();
+  });
+  window.on("close", () => {
+    try {
+      saveWindowPlace(dataDir, { bounds: window.getNormalBounds(), maximized: window.isMaximized() });
+    } catch (error) {
+      console.error("Failed to save where the window was", error);
+    }
   });
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
   const loaded = devServerUrl === undefined
