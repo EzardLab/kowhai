@@ -54,11 +54,6 @@ test("resizes every side panel by dragging its edge and remembers the widths", a
   await drag(window, "notes-quotes", -60);
   expect(await panelWidth(window, "notes-quotes")).toBe(380);
 
-  await window.getByTestId("nav-review").click();
-  await expect(window.getByTestId("review-quote")).toBeVisible();
-  await drag(window, "review-quote", -100);
-  expect(await panelWidth(window, "review-quote")).toBe(420);
-
   await window.getByTestId("nav-reader").click();
   await window.getByTestId("open-pdf").setInputFiles(fixture("eight-page-paper.pdf"));
   const viewer = window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]');

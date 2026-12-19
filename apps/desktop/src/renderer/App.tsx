@@ -9,6 +9,7 @@ import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { useRoute } from "./hooks/use-route";
 import { useTasks } from "./hooks/use-tasks";
+import { useWaitingCounts } from "./hooks/use-waiting-counts";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { LibraryScreen } from "./library/LibraryScreen";
@@ -18,7 +19,7 @@ import { readerOpens } from "./reader/reader-open";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace, reopenLastPaper } from "./shell/last-place";
-import { libraryPress, railGroups } from "./shell/rail";
+import { libraryPress, railGroups, waitingState } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
@@ -50,6 +51,7 @@ export function App() {
   const library = useLibraryNote();
   const realLibrary = useLibraryPapers();
   const claims = useExtractClaims();
+  const waiting = useWaitingCounts();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const [pdfName, setPdfName] = useState<string | null>(null);
@@ -134,6 +136,8 @@ export function App() {
     library: { tip: libraryTip },
     reader: pdfName === null ? {} : { tip: pdfName },
     sync: { tip: shortSync(library.status), dot: library.status?.state ?? "loading" },
+    review: waitingState(waiting.review),
+    "find-papers": waitingState(waiting.findPapers),
   };
   const collectionId = folder.kind === "collection" ? folder.id : null;
   const openReview = () => {

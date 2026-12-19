@@ -41,18 +41,18 @@ test("a member reviews an agent's folder suggestions grouped by folder: rejects 
   });
   expect(first.value).toMatchObject({ ok: true, skipped: [] });
 
-  await expect(window.getByTestId("classify-count")).toHaveText("2 個待確認，分到 2 個資料夾");
+  await expect(window.getByTestId("classify-count")).toHaveText("2 個待確認");
   await expect(window.getByTestId("review-tab-folders")).toContainText("2");
   await expect(window.getByTestId("classify-folder")).toHaveText(["Reactors", "Thermal hydraulics"]);
   await expect(group(window, "Thermal hydraulics").getByText("新資料夾，同意時會建立")).toBeVisible();
-  await expect(row(window, "Digital twins").getByTestId("classify-reason")).toHaveText("AI 的理由：About reactor cores");
+  await expect(row(window, "Digital twins").getByTestId("classify-reason")).toHaveText("About reactor cores");
   await expect(window.getByTestId("classify-accept-group")).toHaveCount(0);
 
   await row(window, "Digital twins").getByTestId("classify-reject").click();
   await row(window, "Digital twins").getByTestId("classify-reject-reason").fill("先不要分");
   await row(window, "Digital twins").getByTestId("classify-reject-save").click();
   await expect(window.getByTestId("classify-suggestion")).toHaveCount(1);
-  await expect(window.getByTestId("classify-count")).toHaveText("1 個待確認，分到 1 個資料夾");
+  await expect(window.getByTestId("classify-count")).toHaveText("1 個待確認");
 
   await row(window, "Physics-informed").getByTestId("classify-accept").click();
   await expect(window.getByTestId("classify-empty")).toBeVisible();

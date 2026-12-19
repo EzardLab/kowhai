@@ -59,7 +59,7 @@ The two kōwhai flowers in the logo are the idea: the gold one is you, the ivory
 ### Work with AI agents
 
 - **Your own Claude Code**: Kowhai calls the `claude` command on your computer, so the agent runs on your own subscription and no account is shared.
-- **Folder suggestions**: Claude Code can read your library and propose which folder each paper belongs in. Each proposal waits under 待確認 › 分類建議 until you accept or reject it.
+- **Folder suggestions**: Claude Code can read your library and propose which folder each paper belongs in. Each proposal waits under 待確認 › 資料夾變更 until you accept or reject it.
 - **A CLI and an MCP server** for agents: list, search and propose, but never accept. See [Use it with Claude Code](#use-it-with-claude-code).
 
 The interface is in Traditional Chinese for now.

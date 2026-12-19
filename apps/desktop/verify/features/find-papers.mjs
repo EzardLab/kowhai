@@ -69,7 +69,7 @@ export async function findPapersFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "find-papers-empty.png"));
     await window.getByTestId("find-topic").fill("digital twins of heated test loops");
     await window.getByTestId("find-start").click();
-    await window.getByTestId("find-report").waitFor({ state: "visible", timeout: 30_000 });
+    await window.getByTestId("find-report-line").waitFor({ state: "visible", timeout: 30_000 });
     const headline = await window.getByTestId("find-report-line").textContent();
     const skipped = await window.getByTestId("find-skipped").locator("li").count();
     const foundCount = await count(window);

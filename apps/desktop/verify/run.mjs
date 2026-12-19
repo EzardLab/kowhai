@@ -486,7 +486,9 @@ const features = {
       await window.getByTestId("review-claim").first().waitFor({ state: "visible", timeout: 15_000 });
       return { app, window };
     };
-    const card = (window, index) => window.getByTestId("review-claim").nth(index);
+    const claimTexts = ["Transformer 只用注意力機制", "28.4 BLEU", "P100", "多頭注意力"];
+    const claimIds = [];
+    const card = (window, index) => window.locator(`[data-testid="review-claim"][data-claim-id="${claimIds[index]}"]`);
     const stateOf = (window, index) => card(window, index).getAttribute("data-state");
     const shots = [];
     let app;
@@ -497,7 +499,10 @@ const features = {
       const title = await window.getByTestId("review-title").textContent();
       const countBefore = await window.getByTestId("review-count").textContent();
       const cards = await window.getByTestId("review-claim").count();
-      const flags = await window.getByTestId("review-quote-flag").count();
+      const flags = await window.getByTestId("review-quote-note").count();
+      for (const text of claimTexts) {
+        claimIds.push(await window.getByTestId("review-claim").filter({ hasText: text }).getAttribute("data-claim-id"));
+      }
       for (const theme of ["light", "dark"]) {
         await window.evaluate((value) => {
           globalThis.document.documentElement.dataset["theme"] = value;
@@ -507,8 +512,7 @@ const features = {
       await window.evaluate(() => {
         delete globalThis.document.documentElement.dataset["theme"];
       });
-      await card(window, 2).click();
-      const flaggedCheck = await window.getByTestId("review-quote").getAttribute("data-check");
+      const flaggedCheck = await card(window, 2).getByTestId("review-quote").getAttribute("data-check");
       await card(window, 0).getByTestId("review-confirm").click();
       await waitFor(async () => (await stateOf(window, 0)) === "verified");
       await card(window, 1).getByTestId("review-edit").click();
@@ -520,6 +524,7 @@ const features = {
       await card(window, 2).getByTestId("review-reject-save").click();
       await waitFor(async () => (await stateOf(window, 2)) === "rejected");
       const countAfter = await window.getByTestId("review-count").textContent();
+      await window.getByTestId("review-handled").locator("summary").click();
       shots.push(await evidence.screenshot(window, "review-done.png"));
       await app.close();
       app = undefined;
@@ -532,8 +537,8 @@ const features = {
         checks: [
           { name: "the sample paper's claims open", pass: title === "Attention Is All You Need", actual: title },
           { name: "four claims wait at the start", pass: countBefore === "4 個待確認" && cards === 4, actual: { countBefore, cards } },
-          { name: "two quotes are flagged 引文不符", pass: flags === 2, actual: flags },
-          { name: "the quote panel explains a quote that was not found", pass: flaggedCheck === "not-found", actual: flaggedCheck },
+          { name: "two quotes say why they do not match the paper", pass: flags === 2, actual: flags },
+          { name: "the row explains a quote that was not found", pass: flaggedCheck === "not-found", actual: flaggedCheck },
           { name: "confirm, edit and reject leave one claim waiting", pass: countAfter === "1 個待確認", actual: countAfter },
           { name: "the review is kept after a restart", pass: JSON.stringify(states) === JSON.stringify(["verified", "verified", "rejected", "pending"]), actual: states },
           { name: "the edited text and the reason are kept", pass: edited === "在 WMT 2014 英德翻譯拿到 28.4 BLEU。" && reason === "退回原因：原文找不到這句", actual: { edited, reason } },
