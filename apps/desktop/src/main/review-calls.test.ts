@@ -118,7 +118,7 @@ describe("review calls in main", () => {
     expect(claim?.state).toBe("verified");
     expect(claim?.text).toBe("Transformer 不用遞迴也不用卷積。");
     expect(listReview(host.library)[0]?.claims[0]).toMatchObject({ state: "verified", originalText: "Transformer 只用注意力機制，完全不用遞迴或卷積。" });
-    expect(confirmClaim(host, { claimId })).toEqual({ ok: false, message: "這筆主張已經處理過，或已不存在。" });
+    expect(confirmClaim(host, { claimId })).toEqual({ ok: false, message: "這個論點已經處理過，或已不存在。" });
   });
 
   it("rejects a claim only with a reason", () => {

@@ -91,15 +91,15 @@ export async function folderSuggestionsFeature({ evidence }) {
 
     return {
       checks: [
-        { name: "the 分類建議 tab shows an empty state when no suggestion waits", pass: emptyShown, actual: emptyShown },
-        { name: "an agent's proposal through the socket appears without a reload", pass: first.value?.ok === true && countText === "2 個待確認，分到 2 個資料夾", actual: { proposed: first.value, countText } },
+        { name: "資料夾變更 shows an empty state when no suggestion waits", pass: emptyShown, actual: emptyShown },
+        { name: "an agent's proposal through the socket appears without a reload", pass: first.value?.ok === true && countText === "2 個待確認", actual: { proposed: first.value, countText } },
         { name: "suggestions are grouped by target folder, existing folders first", pass: folders.join("|") === "Reactors|Thermal hydraulics", actual: folders },
         { name: "a folder that does not exist yet is marked as created on accept", pass: newTag, actual: newTag },
         { name: "rejecting with a reason removes the suggestion and leaves the paper unfiled", pass: reactorsAfterReject.length === 0, actual: reactorsAfterReject },
         { name: "accepting a new-folder suggestion creates the folder with the paper in it", pass: thermal.length === 1 && thermal[0] === flow.id, actual: thermal },
         {
-          name: "整組同意 accepts every suggestion in the group",
-          pass: second.value?.ok === true && groupLabel === "整組同意（2）" && reactorsAfterGroup.length === 2 && reactorsAfterGroup.includes(twin.id) && reactorsAfterGroup.includes(flow.id),
+          name: "全部同意 accepts every suggestion in the group",
+          pass: second.value?.ok === true && groupLabel === "全部同意（2）" && reactorsAfterGroup.length === 2 && reactorsAfterGroup.includes(twin.id) && reactorsAfterGroup.includes(flow.id),
           actual: { groupLabel, reactorsAfterGroup },
         },
       ],

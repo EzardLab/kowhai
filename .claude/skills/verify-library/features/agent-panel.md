@@ -11,7 +11,7 @@ A panel on the right of every screen with one terminal per tab, each running the
 - `agent-terminal-over` says why a talk is over ("對話已結束（代碼 0）。", "找不到 Codex。…"), with `agent-terminal-restart` ("重新開始").
 - Ctrl+V pastes. Ctrl+C copies when text is selected and interrupts the agent otherwise.
 - The agent reads the library with `kowhai-library` (decision `docs/decisions/0022-library-read-commands.md`). Main writes it to `agent-commands` and its guide `KOWHAI.md` to `agent`, both in the user data folder.
-- The agent asks for folder changes with `kowhai-library new-folder`, `copy` and `move` (decision `docs/decisions/0023-agent-folder-changes.md`). They wait in 待確認, 分類建議.
+- The agent asks for folder changes with `kowhai-library new-folder`, `copy` and `move` (decision `docs/decisions/0023-agent-folder-changes.md`). They wait in 待確認, 資料夾變更.
 - Main: `apps/desktop/src/main/agent-terminal.ts`, `agent-terminal-ipc.ts`, `start-agent-terminal.ts`; page: `renderer/hooks/use-agent-terminal.ts`, `renderer/agent-panel/`.
 
 ## How to get to it (user POV)

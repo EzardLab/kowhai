@@ -133,7 +133,7 @@ export function proposeClassification(host: ClassifyHost, input: ClassifyPropose
   };
 }
 
-const handled = "這筆分類建議已經處理過，或已不存在。";
+const handled = "這個資料夾變更已經處理過，或已不存在。";
 
 function pendingById(library: Library, suggestionId: string) {
   const found = getCollectionSuggestion(library, suggestionId);
