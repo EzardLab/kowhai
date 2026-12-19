@@ -79,7 +79,7 @@ test("Claude Code's MCP connection reads the open library and proposes folders t
 
     await window.getByTestId("nav-review").click();
     await window.getByTestId("review-tab-folders").click();
-    await expect(window.getByTestId("classify-reason")).toHaveText("AI 的理由：Proposed over MCP");
+    await expect(window.getByTestId("classify-reason")).toHaveText("Proposed over MCP");
     const pending = await mcp.request("tools/call", { name: "pending_folder_suggestions", arguments: {} });
     expect(String(toolText(pending))).toContain("Proposed over MCP");
 

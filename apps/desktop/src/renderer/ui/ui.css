@@ -360,6 +360,7 @@
 }
 
 .k-list {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
@@ -477,7 +478,7 @@
 }
 
 .k-reject-input {
-  flex: 1 1 200px;
+  flex: 1 1 120px;
   min-width: 0;
   height: var(--control-sm);
   font-size: 13px;
