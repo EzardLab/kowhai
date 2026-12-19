@@ -10,6 +10,7 @@ import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
+import { useTabKeys } from "./hooks/use-tab-keys";
 import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCount } from "./hooks/use-waiting-count";
 import { FolderColumn } from "./library/FolderColumn";
@@ -18,6 +19,7 @@ import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
+import { tabBeside } from "./reader/reader-tabs";
 import { ReaderMessages } from "./reader/ReaderMessages";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
@@ -101,6 +103,27 @@ export function App() {
   });
   const onReader = route.screen === "reader" && (reader.active !== undefined || reader.opening);
   const screen = route.screen === "reader" && !onReader ? home : route.screen;
+  const closePaper = (paperId: string) => {
+    reader.close(paperId, onReader);
+    if (onReader && reader.tabs.tabs.length === 1) {
+      go(home);
+    }
+  };
+  const pressTabShortcut = useTabKeys(window.kowhai.platform, (shortcut) => {
+    const shownId = onReader ? reader.tabs.activeId : null;
+    if (shortcut === "close-tab") {
+      if (shownId !== null) {
+        closePaper(shownId);
+      }
+      return;
+    }
+    const next = tabBeside(reader.tabs, shownId, shortcut === "next-tab" ? 1 : -1);
+    if (next === null) {
+      go(home);
+    } else {
+      reader.select(next);
+    }
+  });
   const fileInput = useRef<HTMLInputElement>(null);
   const pickPdf = () => {
     fileInput.current?.click();
@@ -206,12 +229,7 @@ export function App() {
             go(home);
           }}
           onSelect={reader.select}
-          onClose={(paperId) => {
-            reader.close(paperId, onReader);
-            if (onReader && reader.tabs.tabs.length === 1) {
-              go(home);
-            }
-          }}
+          onClose={closePaper}
         />
         <input ref={fileInput} className="visually-hidden" data-testid="open-pdf" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="選擇 PDF" onChange={choosePdf} />
         <div className="app-bar-end">
@@ -304,7 +322,7 @@ export function App() {
               {activeView.render({ navigate: go })}
             </section>
           )}
-          <ReaderScreen reader={reader} hidden={!onReader} authorName="我" onReadingChange={onReadingChange} />
+          <ReaderScreen reader={reader} hidden={!onReader} authorName="我" onReadingChange={onReadingChange} onTabShortcut={pressTabShortcut} />
         </main>
         {agentPanel === "unopened" ? null : (
           <AgentPanel

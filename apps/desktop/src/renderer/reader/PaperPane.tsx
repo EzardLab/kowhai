@@ -1,12 +1,14 @@
 import {
   openAnnotatedReader,
   readingModeShortcutLabel,
+  isTabShortcut,
   spreadAllowed,
   spreadModes,
   zoteroReaderPage,
   type AnnotatedReader,
   type SpreadMode,
   type StoredAnnotation,
+  type TabShortcut,
   type UnsupportedAnnotation,
   type ViewMode,
 } from "@kowhai/reader-bridge";
@@ -87,9 +89,10 @@ export interface PaperPaneProps {
   readonly onPanelView: (view: PanelView) => void;
   readonly onTogglePanel: () => void;
   readonly onToggleReading: () => void;
+  readonly onTabShortcut: (shortcut: TabShortcut) => void;
 }
 
-export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, panelView, onPanelView, onTogglePanel, onToggleReading }: PaperPaneProps) {
+export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame, panelView, onPanelView, onTogglePanel, onToggleReading, onTabShortcut }: PaperPaneProps) {
   const { paperId } = pdf.paper;
   const [annotations, setAnnotations] = useState<readonly StoredAnnotation[]>(() => pdf.paper.annotations.map(toStored));
   const [needsRelocation, setNeedsRelocation] = useState<ReadonlySet<string>>(new Set());
@@ -149,7 +152,16 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
         css: scrollbarCss(platform),
         sidebar: { sidebarOpen, sidebarWidth, sidebarView },
         onSidebarChange: readerLayout.update,
-        shortcuts: { platform, onShortcut: onToggleReading },
+        shortcuts: {
+          platform,
+          onShortcut: (shortcut) => {
+            if (isTabShortcut(shortcut)) {
+              onTabShortcut(shortcut);
+            } else {
+              onToggleReading();
+            }
+          },
+        },
         onReady: () => {
           setReady(true);
         },

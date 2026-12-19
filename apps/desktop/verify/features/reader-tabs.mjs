@@ -75,6 +75,14 @@ export async function readerTabsFeature({ evidence }) {
     await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
     await window.getByTestId("paper-read").click();
     const goesToOpenTab = (await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf")) && (await tabs.count()) === 4;
+    await textShown(window);
+    await window.frameLocator('[data-testid="reader-frame"]').frameLocator('iframe[src*="viewer.html"]').locator(".textLayer span").first().click();
+    await window.keyboard.press("Control+Tab");
+    const nextByKey = await waitFor(async () => (await nameShown(window)) === "sample-paper.pdf");
+    await window.keyboard.press("Control+Shift+Tab");
+    const backByKey = await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf");
+    await window.keyboard.press(process.platform === "darwin" ? "Meta+KeyW" : "Control+KeyW");
+    const closedByKey = await waitFor(async () => (await tabs.count()) === 3);
     while ((await tabs.count()) > 0) {
       await tabs.first().getByTestId("reader-tab-close").click();
     }
@@ -88,6 +96,7 @@ export async function readerTabsFeature({ evidence }) {
         { name: "with four tabs, three papers stay loaded and the least recently used one is not", pass: shortUnloaded && loadedCount === 3, actual: { shortUnloaded, loadedCount } },
         { name: "a tab that was unloaded loads again at its page", pass: shortBack && longUnloaded && longBackOnFive, actual: { shortBack, longUnloaded, longBackOnFive } },
         { name: "the library is the first tab, its 開始閱讀 goes to the open tab, and closing the last paper goes back to it", pass: libraryIsTab && goesToOpenTab && backInLibrary, actual: { libraryIsTab, goesToOpenTab, backInLibrary } },
+        { name: "Ctrl+Tab from inside the PDF goes to the next tab, Ctrl+Shift+Tab back, and Ctrl+W closes the tab", pass: nextByKey && backByKey && closedByKey, actual: { nextByKey, backByKey, closedByKey } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,

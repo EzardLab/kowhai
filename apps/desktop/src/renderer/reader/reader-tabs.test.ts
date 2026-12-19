@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeTab, closeTab, formatTabs, loadedLimit, noReaderTabs, openTab, parseTabs, selectTab, type OpenedPaper, type ReaderTabs } from "./reader-tabs";
+import { activeTab, closeTab, formatTabs, loadedLimit, noReaderTabs, openTab, parseTabs, selectTab, tabBeside, type OpenedPaper, type ReaderTabs } from "./reader-tabs";
 
 function paper(id: string): OpenedPaper {
   return { name: `${id}.pdf`, bytes: new Uint8Array([1]), paper: { paperId: id, title: id, annotations: [], viewerId: "me", members: [] } };
@@ -71,6 +71,13 @@ describe("reader tabs", () => {
   it("starts without tabs when nothing usable was saved", () => {
     expect(parseTabs(null)).toEqual(noReaderTabs);
     expect(parseTabs("paper=a")).toEqual(noReaderTabs);
+  });
+
+  it("steps through the library and the papers in a ring", () => {
+    const state = opened("a", "b");
+    expect([null, "a", "b"].map((id) => tabBeside(state, id, 1))).toEqual(["a", "b", null]);
+    expect([null, "a", "b"].map((id) => tabBeside(state, id, -1))).toEqual(["b", null, "a"]);
+    expect(tabBeside(noReaderTabs, null, 1)).toBeNull();
   });
 
   it("ignores a tab that is not open", () => {
