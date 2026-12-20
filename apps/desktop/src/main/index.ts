@@ -29,6 +29,7 @@ import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
 import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
+import { relatedPapersCall } from "./related-papers-calls";
 import { tasksCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
@@ -239,6 +240,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveReview(ipcMain, host);
   serveClassify(ipcMain, host);
   serveFindPapers(ipcMain, host, jobs.findPapers);
+  serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(ipcMain, host, jobs.claims);
   serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims]));
   serveLibraryCall(ipcMain, host, importExportFileCall);

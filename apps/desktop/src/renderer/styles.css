@@ -1277,3 +1277,16 @@ body {
   flex: none;
   gap: var(--space-1);
 }
+
+.paper-related {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.paper-related-known {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
