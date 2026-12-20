@@ -28,5 +28,5 @@ export { readZoteroRdf } from "./zotero-rdf";
 export type { RdfCollection, RdfItem, RdfResult } from "./zotero-rdf";
 export { identifyPdf, maxLookups, pagesSearched, pdfIdentifiers, pdfSha256 } from "./pdf-import";
 export type { PageTextReader, PdfFile, PdfIdentification } from "./pdf-import";
-export { addImportedPdf, attachImportedFile, paperWithFile } from "./pdf-library";
+export { addImportedPdf, attachFileToPaper, attachImportedFile, paperWithFile } from "./pdf-library";
 export type { FileAttachOutcome, ImportedFile, PdfAddOutcome } from "./pdf-library";

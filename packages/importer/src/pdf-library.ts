@@ -1,4 +1,4 @@
-import { addPaper, getMember, listPapers, setPaperFile, type Library, type Paper } from "@kowhai/core";
+import { addPaper, getMember, getPaper, listPapers, setPaperFile, type Library, type Paper } from "@kowhai/core";
 import type { ImportedPaper } from "./csl";
 import { matchingPaper } from "./dedupe";
 import type { PdfFile } from "./pdf-import";
@@ -48,9 +48,15 @@ export type FileAttachOutcome =
 
 export function attachImportedFile(library: Library, paper: ImportedPaper, file: ImportedFile): FileAttachOutcome {
   const target = matchingPaper(listPapers(library), paper);
-  if (target === undefined) {
-    return { kind: "not-in-library" };
-  }
+  return target === undefined ? { kind: "not-in-library" } : attachTo(library, target, file);
+}
+
+export function attachFileToPaper(library: Library, paperId: string, file: PdfFile): FileAttachOutcome {
+  const target = getPaper(library, paperId);
+  return target === undefined ? { kind: "not-in-library" } : attachTo(library, target, file);
+}
+
+function attachTo(library: Library, target: Paper, file: ImportedFile | PdfFile): FileAttachOutcome {
   if (target.sha256 === file.sha256) {
     return { kind: "already-attached", paper: target };
   }
@@ -61,6 +67,6 @@ export function attachImportedFile(library: Library, paper: ImportedPaper, file:
   if (holder !== undefined) {
     return { kind: "file-on-other-paper", paper: holder };
   }
-  const attached = setPaperFile(library, target.id, { sha256: file.sha256 });
+  const attached = setPaperFile(library, target.id, file);
   return attached.ok ? { kind: "attached", paper: attached.value } : { kind: "failed", message: attached.message };
 }

@@ -217,6 +217,8 @@ export function App() {
             onShowReader: () => {
               go("reader");
             },
+            onAttachPdf: async (paperId: string, file: File) =>
+              window.kowhai.importer.attachPdf({ paperId, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
           })}
     />
   );

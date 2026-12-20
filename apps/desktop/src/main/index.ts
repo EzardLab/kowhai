@@ -19,7 +19,7 @@ import { collectionCall } from "./collection-calls";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
-import { importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
+import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
@@ -245,6 +245,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
+  serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPages));
   serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {

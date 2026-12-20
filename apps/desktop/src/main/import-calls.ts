@@ -3,6 +3,7 @@ import { sha256Of } from "@kowhai/sync";
 import {
   addImportedPapers,
   addImportedPdf,
+  attachFileToPaper,
   attachImportedFile,
   fileImportedCollections,
   findIdentifiers,
@@ -18,8 +19,11 @@ import {
 } from "@kowhai/importer";
 import {
   importChannels,
+  parseAttachPdfInput,
   parseExportFileInput,
   parsePdfInput,
+  type AttachPdfInput,
+  type AttachPdfResult,
   type ImportExportFileInput,
   type ImportPdfInput,
   type ImportReport,
@@ -215,6 +219,43 @@ export async function importPdf(
     case "failed":
       return problem(input.fileName, outcome.message);
   }
+}
+
+function readFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return `無法讀取這個 PDF：${message.replace(unreadablePrefix, "")}`;
+}
+
+export async function attachPdf(host: LibraryHost, readPages: PageTextReader, input: AttachPdfInput): Promise<AttachPdfResult> {
+  let pages: readonly string[];
+  try {
+    pages = await readPages(input.bytes);
+  } catch (error) {
+    return { ok: false, message: readFailure(error) };
+  }
+  const outcome = attachFileToPaper(host.library, input.paperId, { sha256: sha256Of(input.bytes), pageCount: pages.length });
+  switch (outcome.kind) {
+    case "attached":
+    case "already-attached":
+      await host.savePaperFile(input.bytes);
+      return { ok: true };
+    case "has-other-file":
+      return { ok: false, message: "這篇已經有另一個 PDF，沒有換掉它" };
+    case "file-on-other-paper":
+      return { ok: false, message: `這個 PDF 已經是「${paperLabel(outcome.paper)}」的，沒有再放一次` };
+    case "not-in-library":
+      return { ok: false, message: "書庫裡找不到這篇論文" };
+    case "failed":
+      return { ok: false, message: outcome.message };
+  }
+}
+
+export function attachPdfCall(readPages: PageTextReader): LibraryCall<AttachPdfInput, AttachPdfResult> {
+  return {
+    channel: importChannels.attachPdf,
+    parse: parseAttachPdfInput,
+    run: (host, input) => attachPdf(host, readPages, input),
+  };
 }
 
 export const importExportFileCall: LibraryCall<ImportExportFileInput, ImportReport> = {
