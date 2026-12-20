@@ -26,4 +26,4 @@ End state that proves it: eight passing checks and screenshots `library-keyboard
 ## Gotchas
 
 - In `#/library?sample` the papers are placeholders, so `Enter` opens nothing there; the driver uses real PDFs.
-- `Enter` uses the same open path as a double click on a line (pull request #175) once both are merged.
+- `Enter` uses the same open path as a double click on a line: it selects the paper and opens it.

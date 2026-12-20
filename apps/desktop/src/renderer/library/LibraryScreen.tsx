@@ -181,6 +181,10 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
   const selected = papers.find((paper) => paper.id === selectedId);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const searchArea = useRef<HTMLDivElement>(null);
+  const openPaper = (paper: LibraryPaper) => {
+    onView({ ...view, selectedId: paper.id });
+    onOpenPaper(paper);
+  };
   useLibraryKeys(papers.length > 0, (key) => {
     const search = searchArea.current?.querySelector<HTMLInputElement>('[data-testid="library-search"]');
     const outcome = keyOutcome(key, { view, ids: shown.map((paper) => paper.id), detailsOpen });
@@ -195,7 +199,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
       case "open": {
         const paper = shown.find((shownPaper) => shownPaper.id === outcome.paperId);
         if (paper !== undefined) {
-          onOpenPaper(paper);
+          openPaper(paper);
         }
         return;
       }
@@ -285,6 +289,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
               setDetailsOpen(next.detailsOpen);
               onView({ ...view, selectedId: next.selectedId });
             }}
+            onOpen={openPaper}
           />
         )}
       </div>
