@@ -22,6 +22,7 @@ import { askClaudeFeature } from "./features/ask-claude.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { relatedPapersFeature } from "./features/related-papers.mjs";
+import { summaryCardFeature } from "./features/summary-card.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
@@ -573,6 +574,7 @@ const features = {
   "ask-claude": askClaudeFeature,
   "find-papers": findPapersFeature,
   "related-papers": relatedPapersFeature,
+  "summary-card": summaryCardFeature,
   tasks: tasksFeature,
   "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,

@@ -33,6 +33,7 @@ import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type P
 import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
 import { claims } from "./claims";
+import { summaries } from "./summaries";
 import { findPapers } from "./find-papers";
 import { search } from "./search";
 import { tasks } from "./tasks";
@@ -311,6 +312,7 @@ const bridge: KowhaiBridge = {
   },
   findPapers,
   claims,
+  summaries,
   tasks,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),

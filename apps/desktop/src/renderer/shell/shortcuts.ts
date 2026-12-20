@@ -179,6 +179,7 @@ export const shortcutSections: readonly ShortcutSection[] = [
         keys: same("Esc"),
         sources: [renderer("review/ClaimEditForm.tsx"), renderer("ui/RejectForm.tsx")],
       },
+      { id: "summary-form", what: "修改 AI 摘要時：取消", keys: same("Esc"), sources: [renderer("summary/SummaryActions.tsx")] },
     ],
   },
   {

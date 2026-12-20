@@ -32,6 +32,7 @@ import type { ShownClaim } from "./reader-claims";
 import type { ReaderFrame } from "./reader-frame";
 import { jumpFits, pageLabel, readerJumps } from "./reader-jump";
 import { ReaderClaims } from "./ReaderClaims";
+import { PaperSummaryCard } from "../summary/PaperSummaryCard";
 import { inReadingOrder, storeFor, toStored } from "./reader-store";
 import type { LoadedPdf } from "./reader-tabs";
 import { viewMemoryIn } from "./view-memory";
@@ -307,6 +308,9 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
           <PanelHandle panel="reader-annotations" />
           <PanelTabs view={panelView} onView={onPanelView} />
           <div className="reader-marks" hidden={panelView !== "marks"}>
+            <div className="reader-summary">
+              <PaperSummaryCard paperId={paperId} hasPdf testId={active ? "reader-summary" : "reader-summary-idle"} />
+            </div>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
             </div>
