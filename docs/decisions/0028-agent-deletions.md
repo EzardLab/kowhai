@@ -17,11 +17,15 @@ They wait in 任務, 資料夾變更, under 刪除資料夾 and 刪除論文. Ea
 - **A paper:** the paper with its highlights, comments, note and claims, and its place in every folder. The same as `removePaper`.
 - **A folder:** the folder and the folders inside it. Its papers stay in the library. The same as deleting it in the 資料夾 column.
 
+In the same transaction it rejects, in the name of the member who approved, every pending suggestion that can no longer happen: folder changes for the deleted paper, folder changes into, out of or under a deleted folder, and deletions of the folders inside a deleted folder. Their reason says the paper or folder was deleted.
+
 ## Why each choice
 
 - **Apart from folder suggestions.** Every folder suggestion ends in a folder, and its types say so. An older Kowhai ignores the new part, so it can never take a deletion for something else.
 - **An approval whose paper or folder has already gone succeeds.** The end state is the one that was asked for, and the suggestion does not stay stuck.
 
+- **What waits on a deleted item is rejected, not left.** Otherwise it stays in 資料夾變更, and 同意 fails on it every time.
+- **A batch from the agent is all or nothing.** `checkRemovals` reads every deletion before `folders:propose` saves anything, so a deletion that cannot be read does not leave the batch's folder changes behind.
 - **No 全部同意 for deletions.** One click should not delete many papers with their notes.
 
 ## Limits
