@@ -69,3 +69,42 @@ test("resizes the library columns by dragging and remembers the widths", async (
   expect(await widthOf(head(second.window, "title"))).toBe(titleBefore);
   await second.app.close();
 });
+
+test("hides and shows library columns from the column menu and remembers the choice", async () => {
+  const userData = mkdtempSync(join(tmpdir(), "kowhai-e2e-hidden-columns-"));
+  const first = await openSample(userData);
+  const head = (window: Page, column: string) => window.locator(`[data-column="${column}"]`);
+  const choice = (window: Page, column: string) => window.locator(`[data-testid="library-columns-menu-item"][data-item="${column}"]`);
+  const titleBefore = await widthOf(head(first.window, "title"));
+
+  await head(first.window, "year").click({ button: "right" });
+  await expect(first.window.getByTestId("library-columns-menu")).toBeVisible();
+  await expect(choice(first.window, "title")).toBeDisabled();
+  await expect(choice(first.window, "venue")).toHaveAttribute("aria-checked", "true");
+  await choice(first.window, "venue").click();
+  await expect(head(first.window, "venue")).toBeHidden();
+  await expect(first.window.getByTestId("library-row").first().locator(".library-cell-venue")).toBeHidden();
+  expect(await widthOf(head(first.window, "title"))).toBeGreaterThan(titleBefore);
+
+  await first.window.getByTestId("library-choose-columns").click();
+  await expect(choice(first.window, "venue")).toHaveAttribute("aria-checked", "false");
+  await choice(first.window, "pdf").click();
+  await expect(head(first.window, "pdf")).toBeHidden();
+  await expect(first.window.getByTestId("library-row-pdf").first()).toBeHidden();
+  expect(await widthOf(head(first.window, "author"))).toBe(144);
+
+  const authorBefore = await widthOf(head(first.window, "author"));
+  await dragHandle(first.window, "library-resize-author", -40);
+  expect(await widthOf(head(first.window, "author"))).toBe(authorBefore + 40);
+  await first.window.screenshot({ path: test.info().outputPath("library-hidden-columns.png") });
+  await first.app.close();
+
+  const second = await openSample(userData);
+  await expect(head(second.window, "pdf")).toBeHidden();
+  await expect(head(second.window, "venue")).toBeHidden();
+  await second.window.getByTestId("library-choose-columns").click();
+  await choice(second.window, "pdf").click();
+  await expect(head(second.window, "pdf")).toBeVisible();
+  await expect(second.window.getByTestId("library-row-pdf").first()).toBeVisible();
+  await second.app.close();
+});
