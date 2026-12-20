@@ -56,5 +56,22 @@ test("a member edits a paper's details from the library, and the changed ones ar
   await expect(detail.getByTestId("paper-detail-source")).toContainText("Nature");
   await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(3);
 
+  const venueMark = detail.locator('[data-testid="paper-detail-mark"][data-detail="venue"]');
+  await detail.getByTestId("paper-details-edit").click();
+  await form.getByTestId("paper-details-field-venue").fill("Natur");
+  await form.getByTestId("paper-details-field-venue").press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(venueMark).toHaveCount(1);
+  await expect(detail.getByTestId("paper-detail-source")).toContainText("Natur");
+
+  await detail.getByTestId("paper-details-edit").click();
+  await form.getByTestId("paper-details-field-venue").fill("");
+  await form.getByTestId("paper-details-field-venue").press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(venueMark).toHaveCount(0);
+  await expect(detail.getByTestId("paper-detail-source")).toContainText("Nature");
+  await expect(detail.getByTestId("paper-detail-cleared")).toHaveText("DOI已清空");
+  await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(3);
+
   await app.close();
 });

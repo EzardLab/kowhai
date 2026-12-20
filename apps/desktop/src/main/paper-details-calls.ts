@@ -1,4 +1,4 @@
-import { editPaperDetails, getMember, getPaper, paperDetailEdits, type LibraryError, type Paper } from "@kowhai/core";
+import { editPaperDetails, getMember, getPaper, paperDetailEdits, resetPaperDetails, type LibraryError, type Paper } from "@kowhai/core";
 import {
   paperDetailNames,
   paperDetailsChannels,
@@ -91,6 +91,12 @@ function message(error: LibraryError): string {
 }
 
 export function changePaperDetails(host: LibraryHost, change: PaperDetailsChange): PaperDetailsOutcome {
+  if (change.reset !== undefined && change.reset.length > 0) {
+    const reset = resetPaperDetails(host.library, change.paperId, change.reset);
+    if (!reset.ok) {
+      return { ok: false, message: message(reset.error) };
+    }
+  }
   const result = editPaperDetails(host.library, host.owner().id, change.paperId, change.edit);
   return result.ok ? { ok: true } : { ok: false, message: message(result.error) };
 }

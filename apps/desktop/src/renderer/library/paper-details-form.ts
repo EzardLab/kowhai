@@ -4,7 +4,7 @@ export type DetailsForm = Readonly<Record<PaperDetailName, string>>;
 
 export type DetailsErrors = Partial<Record<PaperDetailName, string>>;
 
-export type CheckedForm = { readonly ok: true; readonly edit: PaperDetailsEdit } | { readonly ok: false; readonly errors: DetailsErrors };
+export type CheckedForm = { readonly ok: true; readonly edit: PaperDetailsEdit; readonly reset: readonly PaperDetailName[] } | { readonly ok: false; readonly errors: DetailsErrors };
 
 export const detailLabels: Readonly<Record<PaperDetailName, string>> = {
   title: "標題",
@@ -167,13 +167,20 @@ function cleared(name: PaperDetailName): Parsed<PaperDetailsEdit> {
   }
 }
 
-export function checkForm(values: PaperDetailValues, form: DetailsForm): CheckedForm {
+const nobody: ReadonlySet<PaperDetailName> = new Set();
+
+export function checkForm(values: PaperDetailValues, form: DetailsForm, edited: ReadonlySet<PaperDetailName> = nobody): CheckedForm {
   const initial = formFrom(values);
   let edit: PaperDetailsEdit = {};
+  const reset: PaperDetailName[] = [];
   const errors: DetailsErrors = {};
   for (const name of paperDetailNames) {
     const text = form[name].trim();
     if (text === initial[name].trim()) {
+      continue;
+    }
+    if (text.length === 0 && edited.has(name)) {
+      reset.push(name);
       continue;
     }
     const parsed = text.length === 0 ? cleared(name) : parseDetail(name, text, values);
@@ -183,7 +190,7 @@ export function checkForm(values: PaperDetailValues, form: DetailsForm): Checked
       errors[name] = parsed.error;
     }
   }
-  return Object.keys(errors).length === 0 ? { ok: true, edit } : { ok: false, errors };
+  return Object.keys(errors).length === 0 ? { ok: true, edit, reset } : { ok: false, errors };
 }
 
 const twoDigits = (value: number): string => String(value).padStart(2, "0");

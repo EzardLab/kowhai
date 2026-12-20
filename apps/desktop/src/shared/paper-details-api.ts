@@ -16,6 +16,7 @@ export interface PaperDetailsEdit {
 export interface PaperDetailsChange {
   readonly paperId: string;
   readonly edit: PaperDetailsEdit;
+  readonly reset?: readonly PaperDetailName[];
 }
 
 export type PaperDetailsOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
@@ -126,13 +127,24 @@ function edit(value: unknown): PaperDetailsEdit | undefined {
   };
 }
 
+const isDetailName = (value: unknown): value is PaperDetailName => paperDetailNames.some((name) => name === value);
+
+function resetNames(value: unknown): readonly PaperDetailName[] | undefined {
+  return Array.isArray(value) && value.length <= paperDetailNames.length && value.every(isDetailName) ? value : undefined;
+}
+
 export function parsePaperDetailsChange(value: unknown): PaperDetailsChange | undefined {
   if (!isObject(value)) {
     return undefined;
   }
   const paperId: unknown = Reflect.get(value, "paperId");
   const parsed = edit(Reflect.get(value, "edit"));
-  return text(paperId, longestId) && parsed !== undefined ? { paperId, edit: parsed } : undefined;
+  const rawReset: unknown = Reflect.get(value, "reset");
+  const reset = rawReset === undefined ? undefined : resetNames(rawReset);
+  if (!text(paperId, longestId) || parsed === undefined || (rawReset !== undefined && reset === undefined)) {
+    return undefined;
+  }
+  return reset === undefined ? { paperId, edit: parsed } : { paperId, edit: parsed, reset };
 }
 
 export function parsePaperId(value: unknown): string | undefined {

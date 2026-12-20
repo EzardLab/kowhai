@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type SubmitEvent } from "react";
-import type { PaperDetailName, PaperDetailsBridge, PaperDetailsView } from "../../shared/paper-details-api";
+import { paperDetailNames, type PaperDetailName, type PaperDetailsBridge, type PaperDetailsView } from "../../shared/paper-details-api";
 import { usePaperDetails } from "../hooks/use-paper-details";
 import { Button, TextField } from "../ui";
 import { EditedMark } from "./EditedMark";
@@ -25,11 +25,13 @@ const clearable = ["year", "venue", "doi", "abstract"] as const;
 export function MarkedDetails({
   paper,
   view,
+  missing,
   error,
   onEdit,
 }: {
   readonly paper: LibraryPaper;
   readonly view: PaperDetailsView | null;
+  readonly missing: boolean;
   readonly error: string | null;
   readonly onEdit: () => void;
 }) {
@@ -86,6 +88,11 @@ export function MarkedDetails({
           ))}
         </p>
       )}
+      {missing ? (
+        <p className="paper-detail-source paper-details-failure" role="status" data-testid="paper-details-missing">
+          找不到這篇論文，可能已經在另一台電腦刪掉了，所以不能編輯。
+        </p>
+      ) : null}
       {error === null ? null : (
         <p className="paper-detail-source paper-details-failure" role="alert" data-testid="paper-details-load-error">
           讀不到這篇論文的資料，所以還不能編輯：{error}
@@ -107,6 +114,7 @@ function DetailsEditor({
   readonly onDone: () => void;
 }) {
   const [base] = useState(view.values);
+  const [edited] = useState(() => new Set(paperDetailNames.filter((name) => view.edits[name] !== undefined)));
   const [form, setForm] = useState<DetailsForm>(() => formFrom(base));
   const [errors, setErrors] = useState<DetailsErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -117,19 +125,19 @@ function DetailsEditor({
     if (saving) {
       return;
     }
-    const checked = checkForm(base, form);
+    const checked = checkForm(base, form, edited);
     if (!checked.ok) {
       setErrors(checked.errors);
       return;
     }
     setErrors({});
-    if (Object.keys(checked.edit).length === 0) {
+    if (Object.keys(checked.edit).length === 0 && checked.reset.length === 0) {
       onDone();
       return;
     }
     setSaving(true);
     setFailure(null);
-    source.editPaperDetails({ paperId, edit: checked.edit }).then(
+    source.editPaperDetails({ paperId, edit: checked.edit, reset: checked.reset }).then(
       (outcome) => {
         setSaving(false);
         if (outcome.ok) {
@@ -214,7 +222,7 @@ function DetailsEditor({
 }
 
 function EditableDetails({ paper, source }: { readonly paper: LibraryPaper; readonly source: PaperDetailsBridge }) {
-  const { view, error } = usePaperDetails(source, paper.id, paper);
+  const { view, error, missing } = usePaperDetails(source, paper.id, paper);
   const [editing, setEditing] = useState(false);
   if (editing && view !== null) {
     return (
@@ -232,6 +240,7 @@ function EditableDetails({ paper, source }: { readonly paper: LibraryPaper; read
     <MarkedDetails
       paper={paper}
       view={view}
+      missing={missing}
       error={error}
       onEdit={() => {
         setEditing(true);

@@ -83,6 +83,22 @@ export async function editPaperDetailsFeature({ evidence }) {
     const stillThree = (await marks.count()) === 3;
     shots.push(await evidence.screenshot(window, "edit-details-cancelled.png"));
 
+    await detail.getByTestId("paper-details-edit").click();
+    await form.getByTestId("paper-details-field-venue").fill("Natur");
+    await form.getByTestId("paper-details-field-venue").press("Enter");
+    const venueEdited = await waitFor(async () => (await form.count()) === 0 && (await mark("venue").count()) === 1);
+    await detail.getByTestId("paper-details-edit").click();
+    await form.getByTestId("paper-details-field-venue").fill("");
+    await form.getByTestId("paper-details-field-venue").press("Enter");
+    const venueBack = await waitFor(
+      async () =>
+        (await form.count()) === 0 &&
+        (await mark("venue").count()) === 0 &&
+        (await textOf(detail.getByTestId("paper-detail-source"))).includes("Nature") &&
+        (await marks.count()) === 3,
+    );
+    shots.push(await evidence.screenshot(window, "edit-details-reset.png"));
+
     return {
       checks: [
         { name: "the Zotero export adds 20 papers", pass: imported },
@@ -95,6 +111,7 @@ export async function editPaperDetailsFeature({ evidence }) {
         },
         { name: "the title, year and cleared DOI carry a mark and nothing else does; the title's tooltip says who changed it and when", pass: marked && tip, actual: { marked, tipText } },
         { name: "Esc closes the form without saving the venue", pass: cancelled && venueKept && stillThree, actual: { cancelled, venueKept, stillThree } },
+        { name: "emptying the venue someone edited brings back the imported one, with no venue mark", pass: venueEdited && venueBack, actual: { venueEdited, venueBack } },
       ],
       screenshots: shots,
     };

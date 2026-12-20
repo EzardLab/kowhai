@@ -9,7 +9,9 @@ A member fixes a paper's title, authors, year, venue, DOI or abstract from the p
 - Enter saves (in the abstract, Shift+Enter starts a new line), Esc cancels. Only fields whose text changed are sent.
 - Main (`library:edit-paper-details`, `apps/desktop/src/main/paper-details-calls.ts`) saves through `editPaperDetails` as the library's owner; `library:paper-details` reads the values and `paperDetailEdits` with member names.
 - `paper-detail-mark` (with `data-detail`) sits next to each changed detail: the title, an author list, venue or year in the source line, the DOI and the abstract. Hover or focus it for `paper-detail-mark-tip`: "標題：Ezard 在 2026/12/20 14:03 改過".
-- Clearing a field clears that detail: year, venue, DOI and abstract are sent as empty (null), authors as an empty list. A cleared detail is listed in `paper-detail-cleared` ("DOI已清空") with its mark. The title cannot be empty: clearing it shows "標題不能空白" under the field and the form stays open.
+- Clearing a field someone edited (`paperDetailEdits` has it) goes back to the imported value: the form sends it in `reset` with the edit, and main calls `resetPaperDetails` from `packages/core` before `editPaperDetails`, so the imported value shows again with no mark (decision 0029).
+- Clearing a field nobody edited clears that detail: year, venue, DOI and abstract are sent as empty (null), authors as an empty list. A cleared detail is listed in `paper-detail-cleared` ("DOI已清空") with its mark. The title cannot be empty: clearing an unedited title shows "標題不能空白" under the field and the form stays open.
+- If main finds no such paper (removed, for example on another device), `paper-details-missing` says so next to the disabled 編輯.
 - Authors are only re-read when the authors field changed, and a name the paper already had is kept as it was, so a literal name with a comma or semicolon ("Huldra Team, Equinor") is not split.
 - An imported paper can be larger than an edit may be (thousands of authors, very long names or abstract): the details still load, and only what an edit sends is limited. If the details fail to load, `paper-details-load-error` says why next to the disabled 編輯.
 - Not shown in the sample library (`#/library?sample`).
@@ -27,8 +29,9 @@ Import a Zotero export, open 全部論文, click a paper, click 編輯, change t
 3. Types "15 年" as the year and presses Enter: refused under the field. Screenshot `edit-details-refused`.
 4. Year 2016, title "Deep learning, reviewed", DOI cleared, Enter: the form closes, the title, row and year change, the DOI is gone and listed as "DOI已清空", and only title, year and DOI carry a mark; the title mark's tooltip names who and when. Screenshot `edit-details-marked`.
 5. 編輯, venue "Science", Esc: nothing saved, still three marks. Screenshot `edit-details-cancelled`.
+6. 編輯, venue "Natur", Enter: a venue mark. 編輯, venue emptied, Enter: "Nature" is back, no venue mark, still three marks. Screenshot `edit-details-reset`.
 
-End state that proves it: six passing checks and the four screenshots.
+End state that proves it: seven passing checks and the five screenshots.
 
 ## Gotchas
 
