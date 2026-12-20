@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type SubmitEvent } from "react";
 import type { PaperDetailName, PaperDetailsBridge, PaperDetailsView } from "../../shared/paper-details-api";
 import { usePaperDetails } from "../hooks/use-paper-details";
 import { Button, TextField } from "../ui";
@@ -84,7 +84,7 @@ function DetailsEditor({
   const [saving, setSaving] = useState(false);
   const edited = new Set(Object.keys(view.edits).filter((name): name is PaperDetailName => name in detailLabels));
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const save = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) {
       return;
