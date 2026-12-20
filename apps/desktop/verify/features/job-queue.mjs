@@ -69,7 +69,9 @@ export async function jobQueueFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "job-queue-find.png"));
 
     await window.getByTestId("nav-tasks").click();
-    const running = await window.locator('[data-testid="task-item"][data-state="running"]').count();
+    const runningTasks = window.locator('[data-testid="task-item"][data-state="running"]');
+    await runningTasks.nth(2).waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
+    const running = await runningTasks.count();
     const waitingResult = await task(window, "natural circulation").getByTestId("task-result").textContent();
     const tip = await window.getByTestId("nav-tasks").getAttribute("aria-description");
     for (const theme of ["light", "dark"]) {
