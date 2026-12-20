@@ -34,7 +34,7 @@ test("the icon rail moves between sections and the folders column shows only on 
 
   await window.getByTestId("nav-collection").filter({ hasText: "機器學習" }).click();
   await expect(window.getByTestId("library-title")).toHaveText("機器學習");
-  await expect(window.getByTestId("app-crumb")).toHaveText("書庫");
+  await expect(window.getByTestId("nav-library")).toHaveAttribute("aria-current", "page");
   await window.screenshot({ path: test.info().outputPath("nav-library.png") });
 
   await window.getByTestId("nav-sync").click();
