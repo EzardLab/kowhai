@@ -18,6 +18,8 @@ ${libraryCommand} annotations <id>                        the person's highlight
 ${libraryCommand} note <id>                               the person's own note
 ${libraryCommand} claims <id>                             claims agents proposed, and which ones a person confirmed
 ${libraryCommand} summary <id>                            the paper's AI summary, and whether a person confirmed it
+${libraryCommand} comparisons                             comparison tables (比較表)
+${libraryCommand} comparison <table>                      a table's answers per paper, and which wait for a person
 ${libraryCommand} folders                                 the folders papers are filed in
 \`\`\`
 
@@ -41,12 +43,13 @@ ${libraryCommand} waiting                                 changes that still wai
 - Ask to delete only what the person named or clearly described. When you are not sure which papers or folders they mean, list them and ask first.
 - You cannot rename folders. The person does that in the 資料夾 column.
 
-When the person wants papers found on a topic, a paper's main claims listed for review, or a short summary of a paper, start Kowhai's own job for it:
+When the person wants papers found on a topic, a paper's main claims listed for review, a short summary of a paper, or a comparison table filled in, start Kowhai's own job for it:
 
 \`\`\`
 ${libraryCommand} find-papers "<topic>"                   search the web for papers on a topic
 ${libraryCommand} extract-claims <id>                     list the main claims of a paper that has a PDF
 ${libraryCommand} summarize <id>                          write a three-sentence summary of a paper that has a PDF
+${libraryCommand} compare-fill <table> [id]               answer the empty cells of a comparison table, or of one paper's row
 ${libraryCommand} tasks                                   the latest jobs, how they ended and what waits
 \`\`\`
 
