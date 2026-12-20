@@ -17,7 +17,8 @@ function rangeFrom(value: unknown): Range | undefined {
   if (typeof value !== "object" || value === null || Reflect.get(value, "collapsed") === true) {
     return undefined;
   }
-  const pageIndex: unknown = Reflect.get(value, "pageIndex");
+  const position: unknown = Reflect.get(value, "position");
+  const pageIndex: unknown = typeof position === "object" && position !== null ? Reflect.get(position, "pageIndex") : undefined;
   const text: unknown = Reflect.get(value, "text");
   return typeof pageIndex === "number" && Number.isInteger(pageIndex) && pageIndex >= 0 && typeof text === "string" ? { pageIndex, text } : undefined;
 }

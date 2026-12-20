@@ -20,11 +20,11 @@ export function isControlCharacter(char: string): boolean {
 }
 
 function clean(text: string): string {
-  return collapseWhitespace([...text].filter((char) => !isControlCharacter(char)).join(""));
+  return collapseWhitespace(Array.from(text).filter((char) => !isControlCharacter(char)).join(""));
 }
 
 function shortened(text: string): string {
-  const chars = [...text];
+  const chars = Array.from(text);
   return chars.length > maxQuoteLength ? `${chars.slice(0, maxQuoteLength).join("")}…` : text;
 }
 

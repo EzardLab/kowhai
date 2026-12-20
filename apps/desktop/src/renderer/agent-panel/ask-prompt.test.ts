@@ -23,7 +23,7 @@ describe("askPrompt", () => {
 
   it("drops control characters a PDF could carry into the terminal", () => {
     const prompt = askPrompt({ ...ask, title: "T\u001b[201~itle", quote: "a\u0007b\u009bc\rd" });
-    expect([...prompt].filter(isControlCharacter)).toEqual([]);
+    expect(Array.from(prompt).filter(isControlCharacter)).toEqual([]);
     expect(prompt).toContain("「T[201~itle」");
     expect(prompt).toContain("「abc d」");
   });

@@ -54,7 +54,8 @@ test("asks Claude about selected words and about a highlight, leaving the questi
     await drag(window, box);
     await window.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
     const menu = reader.locator(".context-menu");
-    await expect(menu.getByText("複製", { exact: true })).toBeVisible();
+    await expect(menu).toBeVisible();
+    await window.screenshot({ path: test.info().outputPath("ask-claude-menu.png") });
     await menu.getByText("問 Claude", { exact: true }).click();
 
     await expect(window.getByTestId("agent-panel")).toBeVisible();

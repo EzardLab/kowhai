@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { askAboutSelectionLabel, selectionFromRanges, withAskItem } from "./selection";
 import type { ContextMenuGroups } from "./view-menu";
 
-const range = (pageIndex: number, text: string, collapsed = false) => ({ collapsed, pageIndex, text, position: { pageIndex, rects: [[1, 2, 3, 4]] } });
+const range = (pageIndex: number, text: string) => ({ anchorOffset: 0, headOffset: text.length, rects: [[1, 2, 3, 4]], text, position: { pageIndex, rects: [[1, 2, 3, 4]] }, sortIndex: "00000|000001|00010" });
 
 describe("selectionFromRanges", () => {
   it("reads the selected words and their page", () => {
@@ -19,9 +19,10 @@ describe("selectionFromRanges", () => {
   it("finds nothing when there is no selection, a collapsed one, or one without words", () => {
     expect(selectionFromRanges(undefined)).toBeUndefined();
     expect(selectionFromRanges([])).toBeUndefined();
-    expect(selectionFromRanges([range(0, "x", true)])).toBeUndefined();
+    expect(selectionFromRanges([{ collapsed: true, anchorOffset: 3, headOffset: 3, rects: [], text: "" }])).toBeUndefined();
     expect(selectionFromRanges([range(0, "  \n ")])).toBeUndefined();
-    expect(selectionFromRanges([{ collapsed: false, pageIndex: "1", text: "x" }])).toBeUndefined();
+    expect(selectionFromRanges([{ text: "x", position: { pageIndex: "1" } }])).toBeUndefined();
+    expect(selectionFromRanges([{ text: "x", pageIndex: 1 }])).toBeUndefined();
   });
 });
 
