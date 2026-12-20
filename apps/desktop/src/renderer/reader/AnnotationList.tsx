@@ -1,4 +1,5 @@
 import type { StoredAnnotation } from "@kowhai/reader-bridge";
+import { CopyQuoteButton } from "../citations/CopyQuoteButton";
 import { annotationColorFor, describeAnnotation } from "../shell/annotation-view";
 import { AnnotationItem, Button, IconButton, Tag } from "../ui";
 import { annotationSwatches } from "./reader-store";
@@ -63,6 +64,7 @@ export function AnnotationList({ annotations, needsRelocation, notFound, authorN
                   onQuote?.(annotation);
                 }}
               />
+              <CopyQuoteButton annotationId={annotation.id} disabled={(annotation.quote?.exact.trim() ?? "") === ""} />
               <IconButton
                 icon="ask"
                 label="問 Claude 這段文字"

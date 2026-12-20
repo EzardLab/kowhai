@@ -48,6 +48,7 @@ export function TaskQueue({ waiting, tasks, place, onPick }: TaskQueueProps) {
       <Group title="等你確認">
         {item("資料夾變更", waiting.folders, { kind: "folders" }, "review-tab-folders")}
         {item("找到的論文", waiting.found, { kind: "found" }, "review-tab-found")}
+        {item("AI 摘要", waiting.summaries, { kind: "summaries" }, "review-tab-summaries")}
         {open.map(paperItem)}
       </Group>
       <Group title="所有任務">

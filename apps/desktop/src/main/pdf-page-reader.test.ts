@@ -52,6 +52,7 @@ describe("explainPdfError", () => {
     { kind: "timed-out", seconds: 30 },
     { kind: "out-of-memory", megabytes: 1536 },
     { kind: "crashed", message: "exit code 134" },
+    { kind: "too-much-text", characters: 2_000_000, limit: 1_000_000 },
   ];
 
   it.each(errors)("says why a PDF could not be read: $kind", (error) => {

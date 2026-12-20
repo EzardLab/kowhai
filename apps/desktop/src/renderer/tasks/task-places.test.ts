@@ -12,20 +12,22 @@ const done = paper("done", ["verified", "rejected"]);
 
 describe("task places", () => {
   it("opens the first thing that waits, else every task", () => {
-    expect(firstPlace({ folders: 1, found: 2, papers: [open] })).toEqual({ kind: "folders" });
-    expect(firstPlace({ folders: 0, found: 2, papers: [open] })).toEqual({ kind: "found" });
-    expect(firstPlace({ folders: 0, found: 0, papers: [done, open] })).toEqual({ kind: "paper", paperId: "open" });
-    expect(firstPlace({ folders: 0, found: 0, papers: [done] })).toEqual(allTasks);
+    expect(firstPlace({ folders: 1, found: 2, summaries: 1, papers: [open] })).toEqual({ kind: "folders" });
+    expect(firstPlace({ folders: 0, found: 2, summaries: 1, papers: [open] })).toEqual({ kind: "found" });
+    expect(firstPlace({ folders: 0, found: 0, summaries: 1, papers: [open] })).toEqual({ kind: "summaries" });
+    expect(firstPlace({ folders: 0, found: 0, summaries: 0, papers: [done, open] })).toEqual({ kind: "paper", paperId: "open" });
+    expect(firstPlace({ folders: 0, found: 0, summaries: 0, papers: [done] })).toEqual(allTasks);
   });
 
   it("goes on to another paper's claims first, then to whatever waits, then stops", () => {
-    expect(placeAfterClaims({ folders: 1, found: 0, papers: [done, open] })).toEqual({ kind: "paper", paperId: "open" });
-    expect(placeAfterClaims({ folders: 0, found: 3, papers: [done] })).toEqual({ kind: "found" });
-    expect(placeAfterClaims({ folders: 0, found: 0, papers: [done] })).toBeNull();
+    expect(placeAfterClaims({ folders: 1, found: 0, summaries: 0, papers: [done, open] })).toEqual({ kind: "paper", paperId: "open" });
+    expect(placeAfterClaims({ folders: 0, found: 3, summaries: 0, papers: [done] })).toEqual({ kind: "found" });
+    expect(placeAfterClaims({ folders: 0, found: 0, summaries: 2, papers: [done] })).toEqual({ kind: "summaries" });
+    expect(placeAfterClaims({ folders: 0, found: 0, summaries: 0, papers: [done] })).toBeNull();
   });
 
   it("counts everything that waits and keeps finished papers apart", () => {
-    expect(waitingTotal({ folders: 1, found: 3, papers: [open, done] })).toBe(6);
+    expect(waitingTotal({ folders: 1, found: 3, summaries: 2, papers: [open, done] })).toBe(8);
     expect(papersByProgress([done, open])).toEqual({ waiting: [open], done: [done] });
   });
 
@@ -34,6 +36,7 @@ describe("task places", () => {
     expect(resultPlace({ kind: "classify", paperId: "p" })).toEqual({ kind: "folders" });
     expect(resultPlace({ kind: "extract-claims", paperId: "p" })).toEqual({ kind: "paper", paperId: "p" });
     expect(resultPlace({ kind: "extract-claims" })).toEqual(allTasks);
+    expect(resultPlace({ kind: "summarize", paperId: "p" })).toEqual({ kind: "summaries" });
   });
 
   it("tells places apart", () => {
@@ -41,5 +44,6 @@ describe("task places", () => {
     expect(samePlace(allTasks, { kind: "tasks", filter: "failed" })).toBe(false);
     expect(samePlace({ kind: "found" }, { kind: "found" })).toBe(true);
     expect(samePlace({ kind: "found" }, { kind: "folders" })).toBe(false);
+    expect(samePlace({ kind: "summaries" }, { kind: "summaries" })).toBe(true);
   });
 });

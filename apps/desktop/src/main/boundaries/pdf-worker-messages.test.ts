@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { maxMessageCharacters, maxPageCharacters, maxReplyPages, maxTextCharacters } from "../pdf-worker-protocol";
 import { parsePdfWorkerReply, parsePdfWorkerRequest } from "./pdf-worker-messages";
 
 describe("parsePdfWorkerRequest", () => {
@@ -49,5 +50,36 @@ describe("parsePdfWorkerReply", () => {
     "reply",
   ])("refuses a reply it did not ask for: %j", (value) => {
     expect(parsePdfWorkerReply(value, "pages")).toBeUndefined();
+  });
+
+  it("turns a page with too much text into a typed error", () => {
+    const page = "x".repeat(maxPageCharacters + 1);
+    expect(parsePdfWorkerReply({ id: 1, answer: { task: "pages", ok: true, pages: ["a", page] } }, "pages")?.answer).toEqual({
+      ok: false,
+      error: { kind: "too-much-text", characters: maxPageCharacters + 1, limit: maxPageCharacters },
+    });
+  });
+
+  it("turns pages with too much text in all into a typed error", () => {
+    const page = "x".repeat(maxPageCharacters);
+    const count = Math.floor(maxTextCharacters / maxPageCharacters) + 1;
+    expect(parsePdfWorkerReply({ id: 1, answer: { task: "pages", ok: true, pages: Array.from({ length: count }, () => page) } }, "pages")?.answer).toEqual({
+      ok: false,
+      error: { kind: "too-much-text", characters: count * maxPageCharacters, limit: maxTextCharacters },
+    });
+  });
+
+  it("accepts the worker's own too-much-text report", () => {
+    const error = { kind: "too-much-text", characters: 5, limit: 4 };
+    expect(parsePdfWorkerReply({ id: 1, answer: { ok: false, error } }, "pages")?.answer).toEqual({ ok: false, error });
+  });
+
+  it("refuses more pages than a PDF may have", () => {
+    expect(parsePdfWorkerReply({ id: 1, answer: { task: "pages", ok: true, pages: Array.from({ length: maxReplyPages + 1 }, () => "") } }, "pages")).toBeUndefined();
+  });
+
+  it("shortens a long error message", () => {
+    const answer = parsePdfWorkerReply({ id: 1, answer: { ok: false, error: { kind: "unreadable", message: "y".repeat(maxMessageCharacters * 10) } } }, "pages")?.answer;
+    expect(answer).toEqual({ ok: false, error: { kind: "unreadable", message: "y".repeat(maxMessageCharacters) } });
   });
 });

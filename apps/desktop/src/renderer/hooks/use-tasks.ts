@@ -55,6 +55,8 @@ export function useTasks(): TasksState {
         await window.kowhai.findPapers.cancel();
       } else if (kind === "extract-claims") {
         await window.kowhai.claims.cancel();
+      } else if (kind === "summarize") {
+        await window.kowhai.summaries.cancel();
       }
     } catch (reason) {
       setError(message(reason));

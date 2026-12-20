@@ -1,8 +1,10 @@
 import type { TabShortcut } from "@kowhai/reader-bridge";
 import { useState } from "react";
 import { useMediaQuery } from "../hooks/use-media-query";
+import { usePanelAsk } from "../hooks/use-panel-ask";
 import type { ReaderTabsControl } from "../hooks/use-reader-tabs";
 import { useReadingMode } from "../hooks/use-reading-mode";
+import { readerPanelAsks } from "./panel-asks";
 import type { PanelView } from "./PanelTabs";
 import { PaperPane, readerLayout } from "./PaperPane";
 import { closedNarrowChoice, narrowReaderQuery, readerFrame, toggledNarrowChoice } from "./reader-frame";
@@ -30,6 +32,14 @@ export function ReaderScreen({ reader, hidden, authorName, toolSlot, onReadingCh
   }
   const frame = readerFrame({ pdfOpen: active !== undefined, narrow, readingMode, panelOpen, narrowChoice });
   useReadingMode({ reading: frame.reading, onReadingChange, keysActive: !hidden && active !== undefined, platform: window.kowhai.platform, onShortcut: toggleReading });
+  usePanelAsk(readerPanelAsks, active?.paperId, (view) => {
+    setPanelView(view);
+    if (narrow) {
+      setNarrowChoice((choice) => ({ ...choice, panel: true }));
+    } else if (!panelOpen) {
+      setPanelOpen(readerLayout.update({ panelOpen: true }).panelOpen);
+    }
+  });
 
   const togglePanel = () => {
     if (narrow) {

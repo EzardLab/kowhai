@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasPdfHeader, maxPdfBytes, screenPdfBytes } from "./pdf-worker-protocol";
+import { hasPdfHeader, maxPageCharacters, maxPdfBytes, maxTextCharacters, screenPdfBytes, tooMuchText } from "./pdf-worker-protocol";
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
@@ -38,5 +38,20 @@ describe("screenPdfBytes", () => {
 
   it("uses a 200 MB limit by default", () => {
     expect(maxPdfBytes).toBe(200 * 1024 * 1024);
+  });
+});
+
+describe("tooMuchText", () => {
+  it("lets ordinary page texts through", () => {
+    expect(tooMuchText(["a page", "another page"])).toBeUndefined();
+  });
+
+  it("refuses one page over the page limit", () => {
+    expect(tooMuchText(["ok", "x".repeat(maxPageCharacters + 1)])).toEqual({ kind: "too-much-text", characters: maxPageCharacters + 1, limit: maxPageCharacters });
+  });
+
+  it("caps the text at 1 million characters a page and 50 million in all", () => {
+    expect(maxPageCharacters).toBe(1_000_000);
+    expect(maxTextCharacters).toBe(50_000_000);
   });
 });

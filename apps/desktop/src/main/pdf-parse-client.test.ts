@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultPdfParseLimits, PdfParseClient, type PdfParseLimits } from "./pdf-parse-client";
-import { maxPdfBytes } from "./pdf-worker-protocol";
+import { maxPageCharacters, maxPdfBytes } from "./pdf-worker-protocol";
 import { FakePdfWorker, FakeWorkers, inProcessPdfWorker, silentPdfWorker } from "./testing/fake-pdf-worker";
 
 const samplePath = join(import.meta.dirname, "../../e2e/fixtures/sample-paper.pdf");
@@ -90,6 +90,20 @@ describe("PdfParseClient", () => {
     expect(await client.pages(await readFile(samplePath))).toMatchObject({ ok: false, error: { kind: "crashed" } });
     expect(workers.spawned[0]?.killed).toBe(true);
     expect(await client.pages(await readFile(samplePath))).toMatchObject({ ok: true });
+  });
+
+  it("refuses a reply with more text than main will take", async () => {
+    const flood = new FakeWorkers(
+      () =>
+        new FakePdfWorker((request, worker) => {
+          worker.reply({ id: request.id, answer: { task: "pages", ok: true, pages: ["x".repeat(maxPageCharacters + 1)] } });
+        }),
+    );
+    const client = new PdfParseClient(flood.spawn, limits);
+    expect(await client.pages(await readFile(samplePath))).toEqual({
+      ok: false,
+      error: { kind: "too-much-text", characters: maxPageCharacters + 1, limit: maxPageCharacters },
+    });
   });
 
   it("reuses one worker for PDFs read one after another", async () => {
