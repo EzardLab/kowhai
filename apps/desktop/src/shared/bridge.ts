@@ -7,6 +7,7 @@ import type { ReaderBridge } from "./reader";
 import type { ClaimsBridge } from "./claims";
 import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
+import type { SummariesBridge } from "./summaries";
 import type { AgentTerminalBridge } from "./agent-terminal";
 
 export type AgentSelfTestResult =
@@ -143,6 +144,7 @@ export interface KowhaiBridge {
   readonly classify: ClassifyBridge;
   readonly findPapers: FindPapersBridge;
   readonly claims: ClaimsBridge;
+  readonly summaries: SummariesBridge;
   readonly tasks: TasksBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;

@@ -31,6 +31,7 @@ import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } 
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { agentTerminal } from "./agent-terminal";
 import { claims } from "./claims";
+import { summaries } from "./summaries";
 import { findPapers } from "./find-papers";
 import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
@@ -294,6 +295,7 @@ const bridge: KowhaiBridge = {
   },
   findPapers,
   claims,
+  summaries,
   tasks,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
