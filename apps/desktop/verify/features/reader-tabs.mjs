@@ -88,6 +88,10 @@ export async function readerTabsFeature({ evidence }) {
     const backByKey = await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf");
     await window.keyboard.press(process.platform === "darwin" ? "Meta+KeyW" : "Control+KeyW");
     const closedByKey = await waitFor(async () => (await tabs.count()) === 3);
+    await window.getByTestId("home-tab").getByRole("tab").click();
+    await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).dblclick();
+    const openedByDoubleClick = (await waitFor(async () => (await nameShown(window)) === "eight-page-paper.pdf" && (await tabs.count()) === 4)) && (await textShown(window));
+    shots.push(await evidence.screenshot(window, "reader-tabs-double-click.png"));
     while ((await tabs.count()) > 0) {
       await tabs.first().getByTestId("reader-tab-close").click();
     }
@@ -103,6 +107,7 @@ export async function readerTabsFeature({ evidence }) {
         { name: "the library is the first tab, its 開始閱讀 goes to the open tab, and closing the last paper goes back to it", pass: libraryIsTab && goesToOpenTab && backInLibrary, actual: { libraryIsTab, goesToOpenTab, backInLibrary } },
         { name: "coming back to the library keeps the search and the open paper", pass: searchKept },
         { name: "Ctrl+Tab from inside the PDF goes to the next tab, Ctrl+Shift+Tab back, and Ctrl+W closes the tab", pass: nextByKey && backByKey && closedByKey, actual: { nextByKey, backByKey, closedByKey } },
+        { name: "double-clicking a paper in the library opens it in a new tab", pass: openedByDoubleClick },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
       ],
       screenshots: shots,
