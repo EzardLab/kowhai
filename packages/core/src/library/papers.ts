@@ -1,4 +1,5 @@
 import * as Y from "yjs";
+import { withEditedDetails } from "./detail-edits";
 import { requireMember } from "./members";
 import { paperSchema } from "./schemas";
 import {
@@ -58,12 +59,12 @@ export function insertPaper(library: Library, input: NewPaper & { readonly added
 }
 
 export function getPaper(library: Library, id: string): Paper | undefined {
-  const parsed = paperSchema.safeParse(readEntry(library, "papers", id));
+  const parsed = paperSchema.safeParse(withEditedDetails(readEntry(library, "papers", id)));
   return parsed.success ? parsed.data : undefined;
 }
 
 export function listPapers(library: Library): Paper[] {
-  return parsedList(paperSchema, readAll(library, "papers")).sort(byTimeThenId((paper) => paper.addedAt));
+  return parsedList(paperSchema, readAll(library, "papers").map(withEditedDetails)).sort(byTimeThenId((paper) => paper.addedAt));
 }
 
 export function requirePaper(library: Library, id: string): Result<Paper> {

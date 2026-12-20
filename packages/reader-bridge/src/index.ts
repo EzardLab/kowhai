@@ -48,6 +48,7 @@ export type { ClaimMark } from "./claim-marks";
 export { closeTabShortcutLabel, isTabShortcut, readerShortcut, readingModeShortcutLabel, type ReaderShortcut, type ShortcutKey, type TabShortcut } from "./shortcuts";
 export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
 export { annotationsNeedingRelocation } from "./relocate";
+export { askAboutSelectionLabel, selectionFromRanges, withAskItem, type ReaderSelection } from "./selection";
 export type { ReaderLocation } from "./boundaries/reader-window";
 export { locationFor, pageIndexFromViewState, parseRememberedViews, parseViewState, viewStateHandler, type SavedViewState, type ViewStateListeners } from "./view-state";
 export { createAnnotationSession, type AnnotationSession, type AnnotationSessionOptions, type AnnotationStore, type UnsupportedAnnotation } from "./session";
