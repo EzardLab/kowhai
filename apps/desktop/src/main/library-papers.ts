@@ -1,4 +1,4 @@
-import { getReadingStatus, listAnnotations, listClaims, listPaperCollections, listPapers } from "@kowhai/core";
+import { getReadingStatus, listClaims, listPaperCollections, listPapers, listVisibleAnnotations } from "@kowhai/core";
 import { ipcChannels, type LibraryPapersSnapshot } from "../shared/bridge";
 import type { LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
@@ -24,7 +24,7 @@ export function libraryPapersSnapshot(host: LibraryHost): LibraryPapersSnapshot 
       ...(found.parentId === undefined ? {} : { parentId: found.parentId }),
       paperIds: found.paperIds,
     })),
-    annotations: papers.flatMap((paper) => listAnnotations(host.library, paper.id, viewerId).map((annotation) => ({ paperId: annotation.paperId }))),
+    annotations: listVisibleAnnotations(host.library, viewerId).map((annotation) => ({ paperId: annotation.paperId })),
     claims: listClaims(host.library).map((claim) => ({ paperId: claim.paperId, state: claim.state })),
   };
 }
