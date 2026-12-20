@@ -1,4 +1,5 @@
 import { closeTabShortcutLabel, readingModeShortcutLabel, type ReaderShortcut, type ShortcutKey } from "@kowhai/reader-bridge";
+import type { LibraryKey } from "../library/library-keys";
 import type { KeyPress, ReviewKey } from "../review/review-keys";
 
 export type KeyPlatform = "mac" | "other";
@@ -22,6 +23,10 @@ export interface ReaderShortcutRow extends ShortcutRow {
 
 export interface ReviewShortcutRow extends ShortcutRow {
   readonly press: KeyPress;
+}
+
+export interface LibraryShortcutRow extends ShortcutRow {
+  readonly presses: readonly KeyPress[];
 }
 
 const renderer = (path: string): string => `apps/desktop/src/renderer/${path}`;
@@ -81,6 +86,17 @@ export const reviewShortcutRows: Readonly<Record<ReviewKey, ReviewShortcutRow>> 
   reject: { id: "review-reject", what: "退回這筆", keys: same("R"), press: reviewPress("r"), sources: reviewSources },
 };
 
+const librarySources = [renderer("hooks/use-library-keys.ts")];
+
+export const libraryShortcutRows: Readonly<Record<LibraryKey, LibraryShortcutRow>> = {
+  next: { id: "library-next", what: "選下一篇論文", keys: same("J", "↓"), presses: [reviewPress("j"), reviewPress("ArrowDown")], sources: librarySources },
+  previous: { id: "library-previous", what: "選上一篇論文", keys: same("K", "↑"), presses: [reviewPress("k"), reviewPress("ArrowUp")], sources: librarySources },
+  open: { id: "library-open", what: "在分頁裡打開選取的論文", keys: same("Enter"), presses: [reviewPress("Enter")], sources: librarySources },
+  details: { id: "library-details", what: "顯示或收起選取論文的詳細資料", keys: same("Space"), presses: [reviewPress(" ")], sources: librarySources },
+  search: { id: "library-search", what: "跳到搜尋欄", keys: same("/"), presses: [reviewPress("/")], sources: librarySources },
+  escape: { id: "library-escape", what: "先清除搜尋，再取消選取", keys: same("Esc"), presses: [reviewPress("Escape")], sources: librarySources },
+};
+
 export const shortcutSheetRow: ShortcutRow = {
   id: "shortcut-sheet",
   what: "打開這份快捷鍵說明（不在輸入欄位時）",
@@ -103,6 +119,18 @@ export const shortcutSections: readonly ShortcutSection[] = [
         keys: same("Esc"),
         sources: [renderer("hooks/use-dismiss.ts"), renderer("ui/IconButton.tsx")],
       },
+    ],
+  },
+  {
+    id: "library",
+    title: "書庫",
+    rows: [
+      libraryShortcutRows.next,
+      libraryShortcutRows.previous,
+      libraryShortcutRows.open,
+      libraryShortcutRows.details,
+      libraryShortcutRows.search,
+      libraryShortcutRows.escape,
     ],
   },
   {

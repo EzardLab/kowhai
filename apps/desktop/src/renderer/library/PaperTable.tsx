@@ -25,15 +25,17 @@ interface PaperLineProps {
   readonly paper: LibraryPaper;
   readonly hasNote: boolean;
   readonly selected: boolean;
+  readonly expanded: boolean;
   readonly onSelect: () => void;
 }
 
-function PaperLine({ paper, hasNote, selected, onSelect }: PaperLineProps) {
+function PaperLine({ paper, hasNote, selected, expanded, onSelect }: PaperLineProps) {
   return (
     <button
       type="button"
       className={classes("library-line", selected && "library-line-selected")}
-      aria-expanded={selected}
+      aria-expanded={expanded}
+      data-selected={selected}
       title={`${paper.title}\n${paper.authors}`}
       data-testid="library-row"
       data-paper-id={paper.id}
@@ -75,6 +77,7 @@ export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, on
               paper={paper}
               hasNote={noted.has(paper.id)}
               selected={paper.id === selectedId}
+              expanded={paper.id === selectedId && detail !== null}
               onSelect={() => {
                 onSelect(paper);
               }}
