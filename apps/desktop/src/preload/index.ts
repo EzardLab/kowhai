@@ -283,6 +283,15 @@ const bridge: KowhaiBridge = {
       }
       return value;
     },
+    onChanged: (listener: () => void): (() => void) => {
+      const handler = (): void => {
+        listener();
+      };
+      ipcRenderer.on(versionChannels.changed, handler);
+      return () => {
+        ipcRenderer.off(versionChannels.changed, handler);
+      };
+    },
   },
   sync: {
     overview: () => invokeOverview(ipcChannels.syncOverview),

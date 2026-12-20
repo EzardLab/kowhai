@@ -14,6 +14,7 @@ export interface VersionsServiceOptions {
   readonly host: VersionsHost;
   readonly dir: string;
   readonly now?: () => Date;
+  readonly onChanged?: () => void;
 }
 
 export const exportFolderName = "kowhai-library";
@@ -45,9 +46,11 @@ export class VersionsService {
   readonly #host: VersionsHost;
   readonly #history: VersionHistory;
   readonly #now: () => Date;
+  readonly #onChanged: () => void;
 
   constructor(options: VersionsServiceOptions) {
     this.#host = options.host;
+    this.#onChanged = options.onChanged ?? (() => undefined);
     this.#now = options.now ?? (() => new Date());
     this.#history = new VersionHistory({ dir: options.dir, now: this.#now, newId: () => versionId(this.#now()) });
   }
@@ -71,6 +74,9 @@ export class VersionsService {
   async saveAuto(): Promise<boolean> {
     const owner = this.#host.owner();
     const result = await this.#history.save(this.#host.library.doc, { reason: "auto", viewerId: owner.id, authorName: owner.name });
+    if (result.saved) {
+      this.#onChanged();
+    }
     return result.saved;
   }
 

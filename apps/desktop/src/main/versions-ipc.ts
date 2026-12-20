@@ -27,7 +27,15 @@ function logFailure(what: string): (error: unknown) => void {
 }
 
 export function serveVersions(host: VersionsHost, onRestored: () => void = () => undefined): VersionsService {
-  const service = new VersionsService({ host, dir: join(app.getPath("userData"), "versions") });
+  const service = new VersionsService({
+    host,
+    dir: join(app.getPath("userData"), "versions"),
+    onChanged: () => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.webContents.send(versionChannels.changed);
+      }
+    },
+  });
   ipcMain.handle(versionChannels.list, () => service.list());
   ipcMain.handle(versionChannels.save, (_event, label: unknown) => {
     if (typeof label !== "string") {
