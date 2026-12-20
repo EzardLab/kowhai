@@ -1,7 +1,7 @@
 import { detailEdits, detailKey, paperDetails, paperDetailsEditSchema, type DetailEdit, type PaperAuthor, type PaperDetail, type PaperDetailValues } from "./detail-edits";
 import { requireMember } from "./members";
 import { requirePaper } from "./papers";
-import { check, entry, fail, ok, readEntry, transact, type Library } from "./store";
+import { check, entry, fail, readEntry, transact, type Library } from "./store";
 import type { Paper, Result } from "./types";
 
 export interface PaperDetailsEdit {
