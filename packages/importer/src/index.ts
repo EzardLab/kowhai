@@ -30,3 +30,4 @@ export { identifyPdf, maxLookups, pagesSearched, pdfIdentifiers, pdfSha256 } fro
 export type { PageTextReader, PdfFile, PdfIdentification } from "./pdf-import";
 export { addImportedPdf, attachFileToPaper, attachImportedFile, fileAttachRefusal, importedFileRefusal, importedPdfRefusal, paperWithFile } from "./pdf-library";
 export type { ChosenFile, FileAttachOutcome, ImportedFile, PdfAddOutcome } from "./pdf-library";
+export { paperFromFileName, titleFromFileName, untitledPdf } from "./pdf-file-title";

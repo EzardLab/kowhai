@@ -1,10 +1,10 @@
 name: CI
 
+# No run on push to main: the merge queue already checked the exact commit that
+# lands on main (decision 0033).
 on:
   pull_request:
   merge_group:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
 
@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version-changed: ${{ steps.version.outputs.changed }}
+      systems: ${{ steps.systems.outputs.list }}
     steps:
       - uses: actions/checkout@v4
         if: ${{ github.event_name == 'merge_group' }}
@@ -48,106 +49,199 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-  check:
-    name: check (${{ matrix.os }})
+      # Pull requests and the merge queue run the whole check on Linux only. A
+      # release tag (package.yml calls this workflow), manual runs, and a merge
+      # queue run that changes the app version check all three systems
+      # (decisions 0019 and 0020).
+      - name: Which systems run the whole check?
+        id: systems
+        shell: bash
+        env:
+          ALL_SYSTEMS: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || steps.version.outputs.changed == 'true' }}
+        run: |
+          if [ "$ALL_SYSTEMS" = "true" ]; then
+            list='["ubuntu-latest","macos-latest","windows-latest"]'
+          else
+            list='["ubuntu-latest"]'
+          fi
+          echo "Whole check on: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  # The check is split into jobs that run at the same time, so a type or lint
+  # error shows in about a minute and the whole check takes about as long as
+  # its slowest part (decision 0033).
+  static:
+    name: static (${{ matrix.os }})
     needs: scope
-    # Pull requests, the merge queue and pushes to main run the whole check on
-    # Linux only. The macOS and Windows checks still report, from a short Linux
-    # job, because the ruleset requires their names. A release tag (package.yml
-    # calls this workflow), manual runs, and a merge queue run that changes the
-    # app version check all three systems (decisions 0019 and 0020).
-    runs-on: ${{ (matrix.os == 'ubuntu-latest' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.scope.outputs.version-changed == 'true') && matrix.os || 'ubuntu-latest' }}
-    env:
-      FULL_RUN: ${{ matrix.os == 'ubuntu-latest' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.scope.outputs.version-changed == 'true' }}
-    timeout-minutes: 20
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.scope.outputs.systems) }}
     steps:
-      - name: Leave ${{ matrix.os }} to the release
-        if: ${{ env.FULL_RUN != 'true' }}
-        run: echo "The whole check runs on Linux only here. A release tag, a manual run or a version change in the merge queue checks ${{ matrix.os }}."
-
       - uses: actions/checkout@v4
-        if: ${{ env.FULL_RUN == 'true' }}
 
       - uses: pnpm/action-setup@v4
-        if: ${{ env.FULL_RUN == 'true' }}
 
       - uses: actions/setup-node@v4
-        if: ${{ env.FULL_RUN == 'true' }}
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install
-        if: ${{ env.FULL_RUN == 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        if: ${{ env.FULL_RUN == 'true' }}
         run: pnpm typecheck
 
       - name: Lint
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         run: pnpm lint
 
       - name: Dependency boundaries
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         run: pnpm depcheck
 
       - name: Unit and property tests
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         run: pnpm test
 
       - name: Check Google OAuth secrets
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: node tools/check-google-oauth-env.mjs
 
+  e2e:
+    name: e2e (${{ matrix.os }}, ${{ matrix.shard }}/2)
+    needs: scope
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.scope.outputs.systems) }}
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
       - name: Build desktop app
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: pnpm build
 
       - name: Allow the Electron sandbox on Ubuntu
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
+        if: ${{ runner.os == 'Linux' }}
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: End-to-end tests (Linux)
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
-        run: xvfb-run -a pnpm e2e
+        if: ${{ runner.os == 'Linux' }}
+        run: xvfb-run -a pnpm --filter @kowhai/desktop exec playwright test --shard=${{ matrix.shard }}/2
 
       - name: End-to-end tests
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os != 'Linux' }}
-        run: pnpm e2e
-
-      - name: Verify library (Linux)
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os == 'Linux' }}
-        run: xvfb-run -a pnpm verify
-
-      - name: Verify library
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' && runner.os != 'Linux' }}
-        run: pnpm verify
+        if: ${{ runner.os != 'Linux' }}
+        run: pnpm --filter @kowhai/desktop exec playwright test --shard=${{ matrix.shard }}/2
 
       - name: Upload screenshots and traces
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-${{ matrix.os }}
+          name: e2e-${{ matrix.os }}-${{ matrix.shard }}
           path: apps/desktop/test-results/
           if-no-files-found: ignore
 
+  verify:
+    name: verify (${{ matrix.os }})
+    needs: scope
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.scope.outputs.systems) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build desktop app
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: pnpm build
+
+      - name: Allow the Electron sandbox on Ubuntu
+        if: ${{ runner.os == 'Linux' }}
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Verify library (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        run: xvfb-run -a pnpm verify
+
+      - name: Verify library
+        if: ${{ runner.os != 'Linux' }}
+        run: pnpm verify
+
       - name: Upload verify evidence
-        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: verify-${{ matrix.os }}
           path: verify-artifacts/
           if-no-files-found: ignore
+
+  # The ruleset requires these three names. Each passes only when every part
+  # of the check passed; a system that did not run the whole check this time
+  # says so and follows the Linux result.
+  check:
+    name: check (${{ matrix.os }})
+    needs: [scope, static, e2e, verify]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Did every part pass?
+        shell: bash
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          STATIC: ${{ needs.static.result }}
+          E2E: ${{ needs.e2e.result }}
+          VERIFY: ${{ needs.verify.result }}
+          RAN_HERE: ${{ contains(needs.scope.outputs.systems, matrix.os) }}
+        run: |
+          echo "scope: $SCOPE, static: $STATIC, e2e: $E2E, verify: $VERIFY"
+          if [ "$RAN_HERE" != "true" ]; then
+            echo "The whole check ran on Linux only here. A release tag, a manual run or a version change in the merge queue checks ${{ matrix.os }}."
+          fi
+          for result in "$SCOPE" "$STATIC" "$E2E" "$VERIFY"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A part of the check did not pass."
+              exit 1
+            fi
+          done

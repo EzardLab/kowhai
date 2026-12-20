@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
+import { useLibraryKeys } from "../hooks/use-library-keys";
 import { PaperNote } from "../notes/PaperNote";
-import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { AttachPdf, type AttachPdfHandler } from "./AttachPdf";
 import { extractButton, extractionLine } from "./claims-extraction";
+import type { ImportField } from "./first-run";
+import { FirstRun } from "./FirstRun";
+import { clickRow, keyOutcome } from "./library-keys";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
+import { RelatedPapers } from "./RelatedPapers";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
 const sortStorageKey = "kowhai.library.sort";
@@ -40,6 +44,7 @@ export interface LibraryScreenProps {
   readonly onOpenReview?: (paperId: string) => void;
   readonly noted?: ReadonlySet<string>;
   readonly onShowReader?: () => void;
+  readonly onImport?: (field: ImportField) => void;
   readonly onAttachPdf?: AttachPdfHandler;
 }
 
@@ -163,6 +168,7 @@ function PaperDetail({
         </>
       )}
       {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
+      <RelatedPapers paperId={paper.id} />
       <p className="text-label">標註</p>
       <div className="paper-detail-row">
         <ReaderMark reader="person" label={`我 ${paper.personCount} 個`} />
@@ -177,16 +183,47 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onAttachPdf }: LibraryScreenProps) {
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onImport, onAttachPdf }: LibraryScreenProps) {
   const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const searchArea = useRef<HTMLDivElement>(null);
+  const openPaper = (paper: LibraryPaper) => {
+    onView({ ...view, selectedId: paper.id });
+    onOpenPaper(paper);
+  };
+  useLibraryKeys(papers.length > 0, (key) => {
+    const search = searchArea.current?.querySelector<HTMLInputElement>('[data-testid="library-search"]');
+    const outcome = keyOutcome(key, { view, ids: shown.map((paper) => paper.id), detailsOpen });
+    if (key === "escape" && search instanceof HTMLInputElement && document.activeElement === search) {
+      search.blur();
+    }
+    switch (outcome.kind) {
+      case "view":
+        setDetailsOpen(outcome.detailsOpen);
+        onView(outcome.view);
+        return;
+      case "open": {
+        const paper = shown.find((shownPaper) => shownPaper.id === outcome.paperId);
+        if (paper !== undefined) {
+          openPaper(paper);
+        }
+        return;
+      }
+      case "search":
+        search?.focus();
+        return;
+      case "none":
+        return;
+    }
+  });
 
   return (
     <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
       <div className="library-list">
-        <div className="screen-head">
+        <div className="screen-head" ref={searchArea}>
           <div className="screen-head-top">
             <div className="screen-head-grow">
               <h1 className="text-title" data-testid="library-title">
@@ -228,17 +265,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
           </p>
         ) : papers.length === 0 ? (
           <div className="library-empty">
-            <EmptyState
-              title="書庫還沒有論文"
-              testId="library-empty"
-              actions={
-                <Button variant="primary" onClick={onPickPdf}>
-                  開啟 PDF 來讀
-                </Button>
-              }
-            >
-              之後可以用 DOI、arXiv 編號、PDF 或 Zotero 匯出檔把論文加進來。現在可以先開一個 PDF 來讀和標註。
-            </EmptyState>
+            <FirstRun onPickPdf={onPickPdf} onImport={onImport} />
           </div>
         ) : shown.length === 0 ? (
           <p className="library-no-match" data-testid="library-no-match">
@@ -250,19 +277,18 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} onAttachPdf={onAttachPdf} />}
+            detail={selected === undefined || !detailsOpen ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} onAttachPdf={onAttachPdf} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
               saveSort(next);
             }}
             onSelect={(paper) => {
-              onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
+              const next = clickRow({ selectedId, detailsOpen }, paper.id);
+              setDetailsOpen(next.detailsOpen);
+              onView({ ...view, selectedId: next.selectedId });
             }}
-            onOpen={(paper) => {
-              onView({ ...view, selectedId: paper.id });
-              onOpenPaper(paper);
-            }}
+            onOpen={openPaper}
           />
         )}
       </div>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { PaperCandidateView } from "../../shared/find-papers";
 import type { FindPapersState } from "../hooks/use-find-papers";
 import { AgentReason, Button, RejectForm, ReviewBadge } from "../ui";
+import { CandidateMarks } from "./CandidateMarks";
 import { citationLine, identifierLine, stateLabel, type CandidateGroups } from "./find-papers-view";
 
 const rejectReasons = ["跟主題無關", "已經讀過", "品質不夠"];
@@ -32,6 +33,7 @@ function CandidateRow({ candidate, onConfirm, onReject }: CandidateRowProps) {
         </p>
         {citation === "" ? null : <p className="k-list-meta">{citation}</p>}
         {identifiers === "" ? null : <p className="k-list-meta text-mono">{identifiers}</p>}
+        <CandidateMarks candidate={candidate} />
         <AgentReason testId="find-candidate-reason">{candidate.reason}</AgentReason>
         {candidate.state === "rejected" ? (
           <p className="k-list-meta" data-testid="find-reject-reason-shown">{`退回原因：${candidate.rejectReason ?? ""}`}</p>

@@ -21,6 +21,8 @@ export type { FoundPaper, PapersParse } from "./boundaries/papers-output";
 export { cleanTopic, defaultFoundPapers, findPapers, findPapersPrompt, findPapersTools } from "./find-papers";
 export type { FindPapersError, FindPapersOptions, FindPapersResult } from "./find-papers";
 export { findPapersSummary, paperKeys, runFindPapersJob } from "./find-papers-job";
+export { maxSeedText, relatedPapersInput, relatedPapersPrompt, relatedTopic } from "./related-papers";
+export type { RelatedPapersInput, RelatedSeed } from "./related-papers";
 export type { FindPapersJobError, FindPapersJobInput, FindPapersJobResult, FoundPaperOutcome, FoundPaperReport, LookedUpPaper, PaperLookup, PaperLookupResult } from "./find-papers-job";
 export { classifyJsonSchema, maxSuggestionsPerBatch, parseClassifyOutput } from "./boundaries/classify-output";
 export type { ClassifyOutput, ClassifyParse, RawSuggestion } from "./boundaries/classify-output";

@@ -13,10 +13,11 @@ interface AnnotationListProps {
   readonly onShow: (id: string) => void;
   readonly onRelocate: (id: string) => void;
   readonly onQuote: ((annotation: StoredAnnotation) => void) | null;
+  readonly onAsk: (annotation: StoredAnnotation) => void;
   readonly onRemove: (id: string) => void;
 }
 
-export function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, onRecolor, onComment, onShow, onRelocate, onQuote, onRemove }: AnnotationListProps) {
+export function AnnotationList({ annotations, needsRelocation, notFound, authorNameOf, onRecolor, onComment, onShow, onRelocate, onQuote, onAsk, onRemove }: AnnotationListProps) {
   if (annotations.length === 0) {
     return <p className="panel-empty">在左邊的論文上選取文字，就會在這裡出現標註。</p>;
   }
@@ -60,6 +61,15 @@ export function AnnotationList({ annotations, needsRelocation, notFound, authorN
                 data-testid="annotation-quote"
                 onClick={() => {
                   onQuote?.(annotation);
+                }}
+              />
+              <IconButton
+                icon="ask"
+                label="問 Claude 這段文字"
+                disabled={(annotation.quote?.exact ?? "") === ""}
+                data-testid="annotation-ask"
+                onClick={() => {
+                  onAsk(annotation);
                 }}
               />
               {lost && !missing ? (

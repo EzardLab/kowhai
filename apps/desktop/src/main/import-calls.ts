@@ -12,6 +12,7 @@ import {
   findIdentifiers,
   identifyPdf,
   pagesSearched,
+  paperFromFileName,
   parseZoteroExport,
   type ExportResult,
   type FileAttachOutcome,
@@ -207,23 +208,31 @@ export async function importPdf(
     if (found.reason === "unreadable") {
       return problem(input.fileName, `無法讀取這個 PDF：${found.message.replace(unreadablePrefix, "")}`);
     }
-    if (found.reason === "no-identifier") {
-      return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+    if (input.orFileName !== true) {
+      if (found.reason === "no-identifier") {
+        return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+      }
+      return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
     }
-    return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
   }
+  const paper = found.ok ? found.paper : paperFromFileName(input.fileName);
   const by = host.owner().id;
-  const refused = importedPdfRefusal(host.library, by, found.paper, found.file.sha256);
+  const refused = importedPdfRefusal(host.library, by, paper, found.file.sha256);
   if (refused === undefined || refused.kind === "already-in-library") {
     await host.savePaperFile(input.bytes);
   }
-  const outcome = refused ?? addImportedPdf(host.library, by, found.paper, found.file);
+  const outcome = refused ?? addImportedPdf(host.library, by, paper, found.file);
   switch (outcome.kind) {
     case "added":
     case "attached":
-      return { ...nothing, added: [paperLabel(outcome.paper)] };
+      return {
+        ...nothing,
+        added: [paperLabel(outcome.paper)],
+        paperIds: [outcome.paper.id],
+        ...(found.ok || outcome.kind === "attached" ? {} : { fromFileName: true }),
+      };
     case "already-in-library":
-      return { ...nothing, repeated: [paperLabel(outcome.paper)] };
+      return { ...nothing, repeated: [paperLabel(outcome.paper)], paperIds: [outcome.paper.id] };
     case "has-other-file":
       return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");
     case "failed":

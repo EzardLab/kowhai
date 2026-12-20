@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { libraryPress, railGroups } from "./rail";
+import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./rail";
 import type { AppView } from "./view-registry";
 
 const view = (overrides: Partial<AppView>): AppView => ({
@@ -43,5 +43,25 @@ describe("libraryPress", () => {
 
   it("opens the folders list over the library on a narrow window", () => {
     expect(libraryPress({ onLibrary: true, narrow: true })).toBe("toggle-popover");
+  });
+});
+
+describe("keepsAskedPlace", () => {
+  it("keeps the place in 任務 when the rail goes back to it from a paper", () => {
+    expect(keepsAskedPlace({ id: "tasks", onReader: true, home: "tasks" })).toBe(true);
+  });
+
+  it("drops it when the rail goes anywhere else", () => {
+    expect(keepsAskedPlace({ id: "import", onReader: true, home: "tasks" })).toBe(false);
+    expect(keepsAskedPlace({ id: "tasks", onReader: false, home: "tasks" })).toBe(false);
+  });
+});
+
+describe("railLabel", () => {
+  it("names any screen on the rail, and the library when the screen is not on it", () => {
+    const groups = railGroups([view({ id: "tasks", label: "任務", section: "work" })]);
+    expect(railLabel(groups, "tasks")).toBe("任務");
+    expect(railLabel(groups, "sync")).toBe("同步");
+    expect(railLabel(groups, "unknown")).toBe("書庫");
   });
 });
