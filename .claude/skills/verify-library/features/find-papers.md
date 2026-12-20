@@ -10,7 +10,7 @@ The 找論文 screen (工作 in the icon rail). A person writes a topic, the age
 - Pending cards have `find-confirm` ("加入書庫", adds the paper to the library through core) and `find-reject` (opens ready-made reasons `find-reject-quick`, which reject at once, and `find-reject-reason` with `find-reject-save`, disabled until a reason is typed).
 - Handled cards sit under `find-done` ("處理過的 N 篇"); a rejected card shows `find-reject-reason-shown` and still shows the agent's reason (`find-candidate-reason`).
 - The icon rail shows how many wait in `nav-count-find-papers`.
-- Data comes from main through `window.kowhai.findPapers` (`find-papers:start`, `cancel`, `running`, `candidates`, `confirm`, `reject`; `apps/desktop/src/main/find-papers-calls.ts`) and the list refreshes on every library change.
+- Data comes from main through `window.kowhai.findPapers` (`find-papers:start`, `running`, `candidates`, `confirm`, `reject`; `apps/desktop/src/main/find-papers-calls.ts`) and the list refreshes on every library change. 停止 goes through `window.kowhai.tasks.stop(id)` ([job-queue](job-queue.md)).
 
 ## How to get to it (user POV)
 

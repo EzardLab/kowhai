@@ -1,5 +1,5 @@
 import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, listRemovalSuggestions, type Job, type Library } from "@kowhai/core";
-import { parseTaskId, tasksChannel, tasksStopChannel, type TaskRecord, type TaskState } from "../shared/tasks";
+import { parseTaskId, tasksChannel, tasksStopAllChannel, tasksStopChannel, type TaskRecord, type TaskState } from "../shared/tasks";
 import type { ActiveJob, JobScheduler } from "./job-scheduler";
 import type { LibraryCall } from "./library-calls";
 
@@ -116,6 +116,10 @@ export function listTasks(library: Library, queue: JobQueue): readonly TaskRecor
 
 export function tasksCall(queue: JobQueue): LibraryCall<true, readonly TaskRecord[]> {
   return { channel: tasksChannel, parse: () => true, run: (host) => listTasks(host.library, queue) };
+}
+
+export function tasksStopAllCall(scheduler: Pick<JobScheduler, "stopAll">): LibraryCall<true, number> {
+  return { channel: tasksStopAllChannel, parse: () => true, run: () => scheduler.stopAll() };
 }
 
 export function tasksStopCall(scheduler: Pick<JobScheduler, "cancel">): LibraryCall<string, boolean> {

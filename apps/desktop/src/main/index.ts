@@ -31,8 +31,8 @@ import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
 import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
 import { relatedPapersCall } from "./related-papers-calls";
-import { JobScheduler } from "./job-scheduler";
-import { tasksCall, tasksStopCall } from "./tasks-calls";
+import { JobScheduler, stopJobsForQuit } from "./job-scheduler";
+import { tasksCall, tasksStopAllCall, tasksStopCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -202,9 +202,6 @@ function agentJobs(host: LibraryHost): AgentJobs {
   scheduler.onChange(() => {
     sendToWindows(tasksChangedChannel, null);
   });
-  app.on("will-quit", () => {
-    scheduler.cancelAll();
-  });
   return { scheduler, findPapers, claims };
 }
 
@@ -252,6 +249,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveClaims(ipcMain, host, jobs.claims);
   serveLibraryCall(ipcMain, host, tasksCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, tasksStopCall(jobs.scheduler));
+  serveLibraryCall(ipcMain, host, tasksStopAllCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
@@ -272,6 +270,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
     event.preventDefault();
     void runQuitSteps(
       [
+        { name: "AI jobs", run: () => stopJobsForQuit(jobs.scheduler) },
         { name: "agent socket", run: () => agents?.close() ?? Promise.resolve() },
         { name: "library", run: () => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }) },
         { name: "library lock", run: () => lock.release() },

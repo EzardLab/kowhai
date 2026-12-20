@@ -1,5 +1,5 @@
 import { ipcRenderer } from "electron";
-import { isTaskList, tasksChangedChannel, tasksChannel, tasksStopChannel, type TasksBridge } from "../shared/tasks";
+import { isTaskList, tasksChangedChannel, tasksChannel, tasksStopAllChannel, tasksStopChannel, type TasksBridge } from "../shared/tasks";
 
 export const tasks: TasksBridge = {
   list: async () => {
@@ -13,6 +13,13 @@ export const tasks: TasksBridge = {
     const value: unknown = await ipcRenderer.invoke(tasksStopChannel, id);
     if (typeof value !== "boolean") {
       throw new Error(`Main returned an unexpected answer for ${tasksStopChannel}`);
+    }
+    return value;
+  },
+  stopAll: async () => {
+    const value: unknown = await ipcRenderer.invoke(tasksStopAllChannel, null);
+    if (typeof value !== "number") {
+      throw new Error(`Main returned an unexpected answer for ${tasksStopAllChannel}`);
     }
     return value;
   },

@@ -39,6 +39,14 @@ const stateNames: Readonly<Record<TaskState, string>> = {
 
 const stateOrder: readonly TaskState[] = ["running", "queued", "succeeded", "failed", "cancelled", "unfinished"];
 
+export function activeCount(tasks: readonly TaskRecord[]): number {
+  return tasks.filter((task) => task.state === "running" || task.state === "queued").length;
+}
+
+export function stopAllQuestion(count: number): string {
+  return `要停止全部 ${String(count)} 個 AI 工作嗎？排隊中的不會開始，進行中的會中止，已經提出的結果會留著。`;
+}
+
 export function kindName(kind: TaskKind): string {
   return kindNames[kind];
 }

@@ -116,11 +116,11 @@ describe("FindPapersService", () => {
     expect(finder.scheduler.cancel(second.id)).toBe(true);
     expect(await second.result).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
     expect(listJobs(host.library)).toHaveLength(1);
-    expect(finder.cancel()).toBe(true);
+    expect(finder.scheduler.cancel(first.id)).toBe(true);
     releases[0]?.();
     expect(await first.result).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
     expect(finder.running).toBe(false);
-    expect(finder.cancel()).toBe(false);
+    expect(finder.scheduler.stopAll()).toBe(0);
     expect(listJobs(host.library)[0]).toMatchObject({ outcome: "cancelled" });
   });
 

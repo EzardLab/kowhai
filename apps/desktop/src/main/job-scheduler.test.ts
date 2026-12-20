@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JobScheduler, maxRunningJobs, type JobRequest } from "./job-scheduler";
+import { JobScheduler, maxQueuedJobs, maxRunningJobs, quittingMessage, stopJobsForQuit, type JobRequest } from "./job-scheduler";
 
 interface Held {
   readonly key: string;
@@ -9,8 +9,8 @@ interface Held {
   readonly startJob: (jobId: string) => void;
 }
 
-function harness(limit?: number) {
-  const scheduler = new JobScheduler({ ...(limit === undefined ? {} : { limit }), now: () => "2026-12-20T10:00:00.000Z" });
+function harness(limit?: number, queueLimit?: number) {
+  const scheduler = new JobScheduler({ ...(limit === undefined ? {} : { limit }), ...(queueLimit === undefined ? {} : { queueLimit }), now: () => "2026-12-20T10:00:00.000Z" });
   const lane = scheduler.lane<string>();
   const held: Held[] = [];
   const request = (key: string, overrides: Partial<JobRequest<string>> = {}): JobRequest<string> => ({
@@ -18,6 +18,7 @@ function harness(limit?: number) {
     key,
     subject: key,
     stopped: () => `${key} stopped`,
+    refused: (message) => `${key} refused: ${message}`,
     run: (signal, onJobStarted) =>
       new Promise<string>((resolve, reject) => {
         signal.addEventListener("abort", () => {
@@ -147,17 +148,72 @@ describe("JobScheduler", () => {
     expect(scheduler.active.map((each) => each.subject)).toEqual(["d"]);
   });
 
-  it("stops every job of a kind, or all of them", async () => {
+  it("stops every running and queued job at once, and says how many", async () => {
     const { scheduler, lane, held, request } = harness(1);
     const claims = scheduler.lane<string>();
     const search = lane.submit(request("a"));
     const paper = claims.submit(request("p", { kind: "extract-claims" }));
-    expect(scheduler.cancelKind("extract-claims")).toBe(true);
+    const other = lane.submit(request("b"));
+    expect(scheduler.stopAll()).toBe(3);
     expect(await paper.result).toBe("p stopped");
-    expect(held[0]?.signal.aborted).toBe(false);
-    expect(scheduler.cancelKind("extract-claims")).toBe(false);
-    scheduler.cancelAll();
+    expect(await other.result).toBe("b stopped");
     expect(await search.result).toBe("a cancelled");
+    expect(held.map((each) => each.key)).toEqual(["a"]);
+    await settled();
+    expect(scheduler.active).toEqual([]);
+    expect(scheduler.stopAll()).toBe(0);
+  });
+
+  it("refuses a new job once the queue holds the most it may, with how many wait", async () => {
+    const { scheduler, lane, held, request } = harness(1, 2);
+    expect(maxQueuedJobs).toBe(10);
+    lane.submit(request("a"));
+    lane.submit(request("b"));
+    const last = lane.submit(request("c"));
+    const refused = lane.submit(request("d"));
+    expect(refused).toMatchObject({ id: "", joined: false });
+    expect(await refused.result).toBe("d refused: AI 工作的佇列已滿（2 個在排隊）。請等前面的完成，或到「任務」停止一些。");
+    expect(await refused.started).toBeUndefined();
+    expect(scheduler.active.map((each) => each.subject)).toEqual(["a", "b", "c"]);
+    expect(lane.submit(request("c"))).toMatchObject({ id: last.id, joined: true });
+    held[0]?.finish("a done");
+    await settled();
+    expect(lane.submit(request("d")).id).not.toBe("");
+  });
+
+  it("does not join a job that is being stopped, and starts the target again", async () => {
+    const { scheduler, lane, held, request } = harness();
+    const first = lane.submit(request("topic"));
+    expect(scheduler.cancel(first.id)).toBe(true);
+    const again = lane.submit(request("topic"));
+    expect(again.joined).toBe(false);
+    expect(again.id).not.toBe(first.id);
+    expect(await first.result).toBe("topic cancelled");
+    expect(held.map((each) => each.key)).toEqual(["topic", "topic"]);
+    expect(held[1]?.signal.aborted).toBe(false);
+    await settled();
+    expect(lane.submit(request("topic"))).toMatchObject({ id: again.id, joined: true });
+  });
+
+  it("on quit drops the queue, stops what runs, starts nothing more and refuses new jobs", async () => {
+    const { scheduler, lane, held, request } = harness(1);
+    const running = lane.submit(request("a"));
+    const queued = lane.submit(request("b"));
+    const stopped = scheduler.stopForQuit();
+    expect(held[0]?.signal.aborted).toBe(true);
+    expect(await queued.result).toBe("b stopped");
+    expect(await running.result).toBe("a cancelled");
+    await stopped;
+    expect(held.map((each) => each.key)).toEqual(["a"]);
+    expect(await lane.submit(request("c")).result).toBe(`c refused: ${quittingMessage}`);
+    expect(held.map((each) => each.key)).toEqual(["a"]);
+  });
+
+  it("waits on quit only so long for a job that will not stop", async () => {
+    const { scheduler, lane, request } = harness(1);
+    lane.submit(request("a", { run: () => new Promise(() => undefined) }));
+    await stopJobsForQuit(scheduler, 5);
+    expect(scheduler.active).toHaveLength(1);
   });
 
   it("tells listeners when a job is queued, starts, gets its library job and ends", async () => {

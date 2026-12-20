@@ -88,12 +88,9 @@ export class ClaimsService {
       subject: paper.csl.title,
       paperId,
       stopped: () => failed(paperId, "cancelled", stoppedExtraction),
+      refused: (message) => failed(paperId, "not-queued", message),
       run: (signal, onJobStarted) => this.run(paperId, paper.csl.title, sha256, signal, onJobStarted),
     });
-  }
-
-  cancel(): boolean {
-    return this.scheduler.cancelKind("extract-claims");
   }
 
   private async run(paperId: string, title: string, sha256: string, signal: AbortSignal, onJobStarted: (jobId: string) => void): Promise<ExtractClaimsReport> {
@@ -130,6 +127,5 @@ export class ClaimsService {
 
 export function serveClaims(ipc: IpcHandle, host: LibraryHost, service: ClaimsService): void {
   serveLibraryCall(ipc, host, { channel: claimsChannels.extract, parse: parsePaperId, run: (_host, paperId) => service.extract(paperId) });
-  serveLibraryCall(ipc, host, { channel: claimsChannels.cancel, parse: () => true, run: () => service.cancel() });
   serveLibraryCall(ipc, host, { channel: claimsChannels.running, parse: () => true, run: () => service.running });
 }

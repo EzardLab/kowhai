@@ -81,6 +81,19 @@ test("two searches started back to back both run, a fourth waits in line, and ea
     await window.getByTestId("find-running").filter({ hasText: "steam generators" }).getByTestId("find-cancel").click();
     await expect(window.getByTestId("find-running").filter({ hasText: "steam generators" })).toHaveCount(0);
     await expect(window.locator('[data-testid="find-running"][data-state="running"]')).toHaveCount(3);
+
+    await search(window, "steam generators");
+    await window.getByTestId("nav-tasks").click();
+    await window.getByTestId("tasks-stop-all").click();
+    await expect(window.getByTestId("tasks-stop-all-ask")).toContainText("要停止全部 4 個 AI 工作嗎？");
+    await window.getByTestId("tasks-stop-all-cancel").click();
+    await expect(window.locator('[data-testid="task-item"][data-state="running"]')).toHaveCount(3);
+    await window.getByTestId("tasks-stop-all").click();
+    await window.getByTestId("tasks-stop-all-confirm").click();
+    await expect(window.locator('[data-testid="task-item"][data-state="running"]')).toHaveCount(0, { timeout: stopWaitMs });
+    await expect(window.locator('[data-testid="task-item"][data-state="queued"]')).toHaveCount(0);
+    await expect(window.locator('[data-testid="task-item"][data-state="cancelled"]')).toHaveCount(4);
+    await expect(window.getByTestId("tasks-stop-all")).toHaveCount(0);
   } finally {
     await app.close();
   }

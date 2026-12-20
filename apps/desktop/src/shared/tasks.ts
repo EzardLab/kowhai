@@ -21,11 +21,13 @@ export interface TaskRecord {
 export interface TasksBridge {
   readonly list: () => Promise<readonly TaskRecord[]>;
   readonly stop: (id: string) => Promise<boolean>;
+  readonly stopAll: () => Promise<number>;
   readonly onChanged: (listener: () => void) => () => void;
 }
 
 export const tasksChannel = "tasks:list";
 export const tasksStopChannel = "tasks:stop";
+export const tasksStopAllChannel = "tasks:stop-all";
 export const tasksChangedChannel = "tasks:changed";
 
 export function parseTaskId(value: unknown): string | undefined {

@@ -11,6 +11,7 @@ The 任務 screen (工作 in the icon rail) lists every AI job kept in the libra
 - `task-group`: 正在進行 first (running, then queued by place), then 今天, 昨天 and older dates.
 - `task-item` (`data-kind`, `data-state`): the status, the kind, `task-subject` (the topic, the paper's title or how many papers), `task-result` and the time.
 - Statuses: `queued` 排隊中 ("排隊中，第 N 位。…", "HH:MM 加入佇列"; kept only while the app runs, and gone once stopped, since it never started), `running` 進行中, `succeeded` 已完成, `failed` 失敗 (with why), `cancelled` 已停止, `unfinished` 沒有完成 (the job has no end and does not run in this app: Kowhai closed midway, or another computer runs it).
+- `tasks-stop-all` (全部停止, with a confirm step) while any job is queued or running ([job-queue](job-queue.md)).
 - `task-stop` (停止) on a queued or running task stops that task only (`window.kowhai.tasks.stop(id)`, `tasks:stop`). `task-review` (去確認) while results wait opens them: 找到的論文, the paper's claims or 資料夾變更.
 - Data comes from main through `window.kowhai.tasks.list` (`tasks:list`; `apps/desktop/src/main/tasks-calls.ts`) and refreshes on library changes and on `tasks:changed`, sent when the AI job queue changes ([job-queue](job-queue.md)).
 

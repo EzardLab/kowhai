@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "../../shared/tasks";
-import { filterOptions, groupTasks, railTasks, resultLine, timeLine } from "./tasks-view";
+import { activeCount, filterOptions, groupTasks, railTasks, resultLine, stopAllQuestion, timeLine } from "./tasks-view";
 
 const now = new Date(2026, 11, 19, 14, 34);
 
@@ -45,6 +45,12 @@ describe("task list", () => {
 
   it("counts every status, also the empty ones", () => {
     expect(filterOptions(tasks).map((option) => `${option.label} ${String(option.count)}`)).toEqual(["全部 6", "進行中 1", "排隊中 2", "已完成 2", "失敗 1", "已停止 0", "沒有完成 0"]);
+  });
+
+  it("counts the running and queued jobs that 全部停止 would stop, and asks before it does", () => {
+    expect(activeCount(tasks)).toBe(3);
+    expect(activeCount([task({})])).toBe(0);
+    expect(stopAllQuestion(3)).toBe("要停止全部 3 個 AI 工作嗎？排隊中的不會開始，進行中的會中止，已經提出的結果會留著。");
   });
 
   it("counts what waits on the rail icon and tells what runs in its tip", () => {

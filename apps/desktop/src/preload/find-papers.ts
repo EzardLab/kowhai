@@ -36,7 +36,6 @@ async function invokeBoolean(channel: string): Promise<boolean> {
 
 export const findPapers: FindPapersBridge = {
   start: (topic: string) => invokeReport(findPapersChannels.start, topic),
-  cancel: () => invokeBoolean(findPapersChannels.cancel),
   running: () => invokeBoolean(findPapersChannels.running),
   candidates: async () => {
     const value: unknown = await ipcRenderer.invoke(findPapersChannels.candidates, null);

@@ -2,7 +2,7 @@ import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, rejectCl
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { isTaskList } from "../shared/tasks";
-import { listTasks, taskProblem, tasksStopCall } from "./tasks-calls";
+import { listTasks, taskProblem, tasksStopAllCall, tasksStopCall } from "./tasks-calls";
 
 function must<T>(result: Result<T>): T {
   if (!result.ok) {
@@ -85,6 +85,12 @@ describe("listTasks", () => {
 });
 
 describe("tasksStopCall", () => {
+  it("stops every AI job through one call", () => {
+    const call = tasksStopAllCall({ stopAll: () => 4 });
+    expect(call.channel).toBe("tasks:stop-all");
+    expect(call.parse(null)).toBe(true);
+  });
+
   it("takes only a non-empty task id", () => {
     const call = tasksStopCall({ cancel: () => true });
     expect(call.channel).toBe("tasks:stop");

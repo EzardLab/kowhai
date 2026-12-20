@@ -228,10 +228,6 @@ export class FindPapersService {
     return this.lane.submit(this.request(`related:${seed.paperId}`, search.topic, seed.paperId, search));
   }
 
-  cancel(): boolean {
-    return this.scheduler.cancelKind("find-papers");
-  }
-
   private request(key: string, subject: string, paperId: string | undefined, search: FindPapersSearch): JobRequest<FindPapersReport> {
     return {
       kind: "find-papers",
@@ -239,6 +235,7 @@ export class FindPapersService {
       subject,
       ...(paperId === undefined ? {} : { paperId }),
       stopped: () => ({ ok: false, reason: "cancelled", message: stoppedSearch }),
+      refused: (message) => ({ ok: false, reason: "not-queued", message }),
       run: (signal, onJobStarted) => this.search(search, signal, onJobStarted),
     };
   }
@@ -265,7 +262,6 @@ export class FindPapersService {
 
 export function serveFindPapers(ipc: IpcHandle, host: LibraryHost, service: FindPapersService): void {
   serveLibraryCall(ipc, host, { channel: findPapersChannels.start, parse: parseTopic, run: (_host, topic) => service.start(topic) });
-  serveLibraryCall(ipc, host, { channel: findPapersChannels.cancel, parse: () => true, run: () => service.cancel() });
   serveLibraryCall(ipc, host, { channel: findPapersChannels.running, parse: () => true, run: () => service.running });
   serveLibraryCall(ipc, host, { channel: findPapersChannels.candidates, parse: () => true, run: (served) => listCandidates(served.library) });
   serveLibraryCall(ipc, host, { channel: findPapersChannels.confirm, parse: parseCandidateId, run: confirmCandidate });

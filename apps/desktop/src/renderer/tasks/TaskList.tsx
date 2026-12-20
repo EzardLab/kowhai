@@ -1,8 +1,9 @@
+import { useState } from "react";
 import type { TaskRecord } from "../../shared/tasks";
 import { useNow } from "../hooks/use-now";
 import type { TasksState } from "../hooks/use-tasks";
 import { Button } from "../ui";
-import { groupTasks, kindName, listTitle, resultLine, stateName, timeLine, type TaskFilter } from "./tasks-view";
+import { activeCount, groupTasks, kindName, listTitle, resultLine, stateName, stopAllQuestion, timeLine, type TaskFilter } from "./tasks-view";
 
 interface TaskItemProps {
   readonly task: TaskRecord;
@@ -44,14 +45,48 @@ interface TaskListProps extends TasksState {
   readonly onOpenResults: (task: TaskRecord) => void;
 }
 
-export function TaskList({ tasks, error, stop, filter, onOpenResults }: TaskListProps) {
+function StopAll({ count, onStopAll }: { readonly count: number; readonly onStopAll: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <Button size="sm" data-testid="tasks-stop-all" onClick={() => { setAsking(true); }}>
+        全部停止
+      </Button>
+    );
+  }
+  return (
+    <div className="tasks-stop-all" role="alertdialog" aria-label="全部停止" data-testid="tasks-stop-all-ask">
+      <span>{stopAllQuestion(count)}</span>
+      <Button
+        size="sm"
+        variant="danger"
+        data-testid="tasks-stop-all-confirm"
+        onClick={() => {
+          setAsking(false);
+          onStopAll();
+        }}
+      >
+        全部停止
+      </Button>
+      <Button size="sm" variant="quiet" data-testid="tasks-stop-all-cancel" onClick={() => { setAsking(false); }}>
+        取消
+      </Button>
+    </div>
+  );
+}
+
+export function TaskList({ tasks, error, stop, stopAll, filter, onOpenResults }: TaskListProps) {
   const now = useNow();
   const groups = groupTasks(tasks ?? [], filter, now);
+  const active = activeCount(tasks ?? []);
   return (
     <div className="tasks-body">
-      <h1 className="text-title" data-testid="tasks-title">
-        {listTitle(filter)}
-      </h1>
+      <div className="tasks-head">
+        <h1 className="text-title" data-testid="tasks-title">
+          {listTitle(filter)}
+        </h1>
+        {active === 0 ? null : <StopAll count={active} onStopAll={() => void stopAll()} />}
+      </div>
       {error === null ? null : (
         <p className="tasks-error" role="alert" data-testid="tasks-error">
           {error}

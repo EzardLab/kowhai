@@ -85,6 +85,15 @@ export async function jobQueueFeature({ evidence }) {
     const movedUp = await reaches(task(window, "natural circulation"), "running");
     const otherStillRuns = await reaches(task(window, "loop twins"), "running");
     shots.push(await evidence.screenshot(window, "job-queue-moved-up.png"));
+    await window.getByTestId("tasks-stop-all").click();
+    const question = await window.getByTestId("tasks-stop-all-ask").textContent();
+    shots.push(await evidence.screenshot(window, "job-queue-stop-all-ask.png"));
+    await window.getByTestId("tasks-stop-all-confirm").click();
+    const allStopped = await window
+      .locator('[data-testid="task-item"][data-state="running"]')
+      .first()
+      .waitFor({ state: "detached", timeout: 20_000 })
+      .then(() => true, () => false);
     return {
       checks: [
         { name: "two searches started back to back both start", pass: first && second && bothRun },
@@ -93,6 +102,7 @@ export async function jobQueueFeature({ evidence }) {
         { name: "the rail icon's tip counts running and queued jobs", pass: tip === "3 個進行中，1 個排隊中", actual: tip },
         { name: "停止 on one job stops only that job", pass: stopped && otherStillRuns },
         { name: "the queued search starts when a slot frees", pass: movedUp },
+        { name: "全部停止 asks first, then stops every running job", pass: (question ?? "").includes("要停止全部 3 個 AI 工作嗎") && allStopped, actual: question },
       ],
       screenshots: shots,
     };

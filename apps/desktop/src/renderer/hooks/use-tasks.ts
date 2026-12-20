@@ -7,6 +7,7 @@ export interface TasksState {
   readonly tasks: readonly TaskRecord[] | null;
   readonly error: string | null;
   readonly stop: (id: string) => Promise<void>;
+  readonly stopAll: () => Promise<void>;
 }
 
 function message(reason: unknown): string {
@@ -59,5 +60,13 @@ export function useTasks(): TasksState {
     }
   }, []);
 
-  return { tasks, error, stop };
+  const stopAll = useCallback(async () => {
+    try {
+      await window.kowhai.tasks.stopAll();
+    } catch (reason) {
+      setError(message(reason));
+    }
+  }, []);
+
+  return { tasks, error, stop, stopAll };
 }

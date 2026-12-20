@@ -1,6 +1,13 @@
 import type { TaskKind } from "../shared/tasks";
 
 export const maxRunningJobs = 3;
+export const maxQueuedJobs = 10;
+
+export function queueFullMessage(waiting: number): string {
+  return `AI 工作的佇列已滿（${String(waiting)} 個在排隊）。請等前面的完成，或到「任務」停止一些。`;
+}
+
+export const quittingMessage = "Kowhai 正在關閉，不再開始新的 AI 工作。";
 
 export interface JobRequest<R> {
   readonly kind: TaskKind;
@@ -9,6 +16,7 @@ export interface JobRequest<R> {
   readonly paperId?: string;
   readonly run: (signal: AbortSignal, onJobStarted: (jobId: string) => void) => Promise<R>;
   readonly stopped: () => R;
+  readonly refused: (message: string) => R;
 }
 
 export interface ScheduledJob<R> {
@@ -37,6 +45,7 @@ export interface JobLane<R> {
 
 export interface JobSchedulerOptions {
   readonly limit?: number;
+  readonly queueLimit?: number;
   readonly now?: () => string;
 }
 
@@ -58,11 +67,14 @@ export class JobScheduler {
   private readonly running: Entry[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly limit: number;
+  private readonly queueLimit: number;
   private readonly now: () => string;
   private count = 0;
+  private quitting = false;
 
   constructor(options: JobSchedulerOptions = {}) {
     this.limit = Math.max(1, options.limit ?? maxRunningJobs);
+    this.queueLimit = Math.max(0, options.queueLimit ?? maxQueuedJobs);
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
@@ -71,8 +83,12 @@ export class JobScheduler {
     return {
       submit: (request) => {
         const existing = live.get(request.key);
-        if (existing !== undefined) {
+        if (existing !== undefined && !this.stopping(existing.id)) {
           return { ...existing, joined: true };
+        }
+        const refusal = this.refusal();
+        if (refusal !== undefined) {
+          return { id: "", result: Promise.resolve(request.refused(refusal)), started: Promise.resolve(undefined), joined: false };
         }
         const job = this.add(request);
         live.set(request.key, job);
@@ -129,15 +145,24 @@ export class JobScheduler {
     return true;
   }
 
-  cancelKind(kind: TaskKind): boolean {
-    const ids = [...this.queue, ...this.running].filter((entry) => entry.kind === kind).map((entry) => entry.id);
-    return ids.map((id) => this.cancel(id)).some(Boolean);
+  stopAll(): number {
+    return [...this.queue, ...this.running].map((entry) => this.cancel(entry.id)).filter(Boolean).length;
   }
 
-  cancelAll(): void {
-    for (const entry of [...this.queue, ...this.running]) {
-      this.cancel(entry.id);
+  stopForQuit(): Promise<void> {
+    this.quitting = true;
+    this.stopAll();
+    if (this.running.length === 0) {
+      return Promise.resolve();
     }
+    return new Promise((resolve) => {
+      const stop = this.onChange(() => {
+        if (this.running.length === 0) {
+          stop();
+          resolve();
+        }
+      });
+    });
   }
 
   onChange(listener: () => void): () => void {
@@ -145,6 +170,18 @@ export class JobScheduler {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  private stopping(id: string): boolean {
+    return this.running.some((entry) => entry.id === id && entry.controller.signal.aborted);
+  }
+
+  private refusal(): string | undefined {
+    if (this.quitting) {
+      return quittingMessage;
+    }
+    const slotFree = this.running.length < this.limit;
+    return !slotFree && this.queue.length >= this.queueLimit ? queueFullMessage(this.queue.length) : undefined;
   }
 
   private add<R>(request: JobRequest<R>): ScheduledJob<R> {
@@ -200,7 +237,7 @@ export class JobScheduler {
   }
 
   private pump(): void {
-    while (this.running.length < this.limit) {
+    while (!this.quitting && this.running.length < this.limit) {
       const entry = this.queue.shift();
       if (entry === undefined) {
         return;
@@ -221,4 +258,17 @@ export class JobScheduler {
       listener();
     }
   }
+}
+
+export const quitWaitMs = 3_000;
+
+export function stopJobsForQuit(scheduler: Pick<JobScheduler, "stopForQuit">, waitMs = quitWaitMs): Promise<void> {
+  const stopped = scheduler.stopForQuit();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, waitMs);
+  });
+  return Promise.race([stopped, waited]).finally(() => {
+    clearTimeout(timer);
+  });
 }

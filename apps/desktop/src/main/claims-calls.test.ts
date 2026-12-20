@@ -157,7 +157,7 @@ describe("ClaimsService", () => {
         });
       },
     });
-    expect(service.cancel()).toBe(false);
+    expect(service.scheduler.stopAll()).toBe(0);
     const first = service.submit(withPdf);
     if ("ok" in first) {
       throw new Error("the paper has a PDF");
@@ -175,7 +175,7 @@ describe("ClaimsService", () => {
     const { host, withPdf } = setup();
     let runs = 0;
     const scheduler = new JobScheduler({ limit: 1 });
-    const blocker = scheduler.lane<string>().submit({ kind: "find-papers", key: "t", subject: "t", stopped: () => "stopped", run: () => new Promise(() => undefined) });
+    const blocker = scheduler.lane<string>().submit({ kind: "find-papers", key: "t", subject: "t", stopped: () => "stopped", refused: (message) => message, run: () => new Promise(() => undefined) });
     const service = new ClaimsService(host, { readPages: () => Promise.resolve(pages), env: {}, run: (library, input) => { runs += 1; return proposeTwo(library, input); } }, scheduler);
     const queued = service.submit(withPdf);
     if ("ok" in queued) {
@@ -186,7 +186,7 @@ describe("ClaimsService", () => {
       ["find-papers", "running", undefined],
       ["extract-claims", "queued", withPdf],
     ]);
-    expect(service.cancel()).toBe(true);
+    expect(scheduler.cancel(queued.id)).toBe(true);
     expect(await queued.result).toMatchObject({ ok: false, reason: "cancelled" });
     expect(runs).toBe(0);
     expect(scheduler.place(blocker.id)).toBeUndefined();
@@ -216,7 +216,7 @@ describe("claims bridge", () => {
     expect(parsePaperId(3)).toBeUndefined();
   });
 
-  it("serves extract, cancel and running on their channels and refuses a bad paper id", async () => {
+  it("serves extract and running on their channels and refuses a bad paper id", async () => {
     const { host, withPdf } = setup();
     const served = await LibraryHost.open({ dataDir: await mkdtemp(join(tmpdir(), "kowhai-claims-")), mode: "off", store: undefined });
     const handlers = new Map<string, (event: unknown, input: unknown) => unknown>();
@@ -226,7 +226,6 @@ describe("claims bridge", () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(claimsChannels).sort());
     expect(await handlers.get(claimsChannels.extract)?.(null, withPdf)).toMatchObject({ ok: true, proposed: 2 });
     expect(handlers.get(claimsChannels.running)?.(null, null)).toBeNull();
-    expect(handlers.get(claimsChannels.cancel)?.(null, null)).toBe(false);
     expect(() => handlers.get(claimsChannels.extract)?.(null, "")).toThrow(TypeError);
   });
 });

@@ -8,7 +8,7 @@ The library screen, in the details below a picked paper's line, under "AI 論點
 - While it runs: `paper-claims-running` ("AI 正在讀這篇論文…"), or while it waits in line `paper-claims-queued` ("排隊中，第 N 位。…"), and `paper-claims-cancel` ("停止") for this paper's job, which ends with "已停止擷取論點。".
 - `paper-claims-report` (`data-ok`): "AI 提出 N 則論點，等你在「任務」確認。", plus "其中 M 則的引文和原文對不上，請特別留意。" when quotes did not match, "AI 沒有找到有原文支持的論點。", or why it failed (no Claude Code, PDF without text, PDF not on this computer, timeout after 15 minutes, a bad answer).
 - `paper-claims-review` ("去確認") opens the review screen, where the claims are cards.
-- Data comes from main through `window.kowhai.claims` (`claims:extract`, `claims:cancel`, `claims:running`; `apps/desktop/src/main/claims-calls.ts`), which reads the stored PDF, extracts page text with `readPdfPages` and runs `runClaimsJob` from `@kowhai/agent-runner`.
+- Data comes from main through `window.kowhai.claims` (`claims:extract`, `claims:running`; 停止 through `tasks:stop`; `apps/desktop/src/main/claims-calls.ts`), which reads the stored PDF, extracts page text with `readPdfPages` and runs `runClaimsJob` from `@kowhai/agent-runner`.
 
 ## How to get to it (user POV)
 
