@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "../../shared/tasks";
-import { activeCount, filterOptions, groupTasks, railTasks, resultLine, stopAllQuestion, timeLine } from "./tasks-view";
+import { activeCount, filterOptions, groupTasks, kindName, railTasks, resultLine, stopAllQuestion, timeLine } from "./tasks-view";
 
 const now = new Date(2026, 11, 19, 14, 34);
 
@@ -64,6 +64,8 @@ describe("task text", () => {
   it("says what came out of each task", () => {
     expect(resultLine(task({ proposed: 7, waiting: 5 }))).toBe("AI 提出 7 則論點，5 個等你確認。");
     expect(resultLine(task({ kind: "find-papers", proposed: 3 }))).toBe("AI 提出 3 篇論文，都處理過了。");
+    expect(resultLine(task({ kind: "compare", proposed: 6, waiting: 2 }))).toBe("AI 提出 6 格答案，2 個等你確認。");
+    expect(kindName("compare")).toBe("填比較表");
     expect(resultLine(task({ kind: "summarize", proposed: 1, waiting: 1 }))).toBe("AI 提出 1 份摘要，1 個等你確認。");
     expect(resultLine(task({}))).toBe("沒有新的結果。");
     expect(resultLine(task({ state: "failed", problem: "Claude Code 意外結束。" }))).toBe("Claude Code 意外結束。");

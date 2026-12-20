@@ -232,3 +232,13 @@ describe("a comparison cell", () => {
     expect(listComparisonCells(library).map((each) => each.id)).toEqual([cell?.id]);
   });
 });
+
+describe("a compare job", () => {
+  it("is its own job kind, names the table in its topic and holds the cells it proposes", () => {
+    const { library, member, first, table, method } = seeded();
+    const job = value(startJob(library, member.id, { kind: "compare", paperIds: [first], topic: "Gas dispersion" }));
+    expect(job).toMatchObject({ kind: "compare", topic: "Gas dispersion", paperIds: [first] });
+    const [cell] = value(proposeComparisonCells(library, { jobId: job.id, comparisonId: table, cells: [{ paperId: first, questionId: method, text: "k-epsilon", page: 3, quote }] }));
+    expect(cell).toMatchObject({ jobId: job.id, state: "pending" });
+  });
+});

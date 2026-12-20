@@ -1,4 +1,4 @@
-import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, proposeSummary, rejectClaim, startJob, verifySummary, type Library, type Member, type NewJob, type Result } from "@kowhai/core";
+import { addPaper, createComparison, ensureMember, finishJob, openLibrary, proposeClaims, proposeComparisonCells, proposeSummary, rejectClaim, startJob, verifySummary, type Library, type Member, type NewJob, type Result } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { isTaskList } from "../shared/tasks";
@@ -107,6 +107,16 @@ describe("tasksStopCall", () => {
     expect(listTasks(library, { active: [], runningJobs: [] })[0]).toMatchObject({ kind: "summarize", proposed: 1, waiting: 1 });
     must(verifySummary(library, summary, owner));
     expect(listTasks(library, { active: [], runningJobs: [] })[0]).toMatchObject({ proposed: 1, waiting: 0 });
+  });
+  it("counts the cells a compare job filled in, waiting until a person confirms them", () => {
+    const { library, owner, paperId, start } = setup();
+    const table = must(createComparison(library, owner.id, { name: "Gas dispersion", paperIds: [paperId], questions: ["One", "Two", "Three", "Four", "Five", "Six"] }));
+    const job = start({ kind: "compare", paperIds: [paperId], topic: table.name });
+    const quote = { exact: "q", prefix: "", suffix: "" };
+    const cells = table.questions.map((question) => ({ paperId, questionId: question.id, text: "answer", page: 0, quote }));
+    must(proposeComparisonCells(library, { jobId: job, comparisonId: table.id, cells }));
+    must(finishJob(library, job, { outcome: "succeeded" }));
+    expect(listTasks(library, { active: [], runningJobs: [] })[0]).toMatchObject({ kind: "compare", proposed: 6, waiting: 6 });
   });
 });
 

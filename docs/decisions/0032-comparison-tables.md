@@ -26,7 +26,7 @@ Two new maps in the library document.
 | `getComparisonCell`, `listComparisonCells({ comparisonId?, paperId?, questionId?, state? })`, `isPendingComparisonCell` | read |
 | `comparisonAnswer(library, comparisonId, paperId, questionId)` | what the cell shows: the most recently confirmed answer, or none |
 
-There is no `compare` job kind yet: adding one also changes the app's task list (`apps/desktop/src/shared/tasks.ts` and its labels), so it comes with the lane that runs comparison jobs, as its own small core pull request. Until then cells can name any job. Removing a paper removes its rows and cells in every table. New errors: `comparison-not-found`, `question-not-found`, `cell-not-found`.
+An agent fills cells in a `compare` job (`jobKinds`), one per paper, with the table's name as its `topic`; 任務 shows it as 填比較表 and counts its answers as 格答案 (`apps/desktop/src/shared/tasks.ts`, `apps/desktop/src/renderer/tasks/tasks-view.ts`). The kind came in its own small pull request with the comparison table screen; before it, and still for older libraries, cells can name a job of any kind. Removing a paper removes its rows and cells in every table. New errors: `comparison-not-found`, `question-not-found`, `cell-not-found`.
 
 ## Why each choice
 

@@ -1,4 +1,4 @@
-export const taskKinds = ["find-papers", "extract-claims", "classify", "summarize"] as const;
+export const taskKinds = ["find-papers", "extract-claims", "classify", "summarize", "compare"] as const;
 export const taskStates = ["queued", "running", "succeeded", "failed", "cancelled", "unfinished"] as const;
 
 export type TaskKind = (typeof taskKinds)[number];
