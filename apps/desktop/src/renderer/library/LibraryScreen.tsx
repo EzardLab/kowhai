@@ -168,7 +168,7 @@ function PaperDetail({
           </section>
         </>
       )}
-      <PaperSummaryCard key={paper.id} paperId={paper.id} hasPdf={paper.hasPdf} testId="paper-summary" />
+      <PaperSummaryCard key={`summary-${paper.id}`} paperId={paper.id} hasPdf={paper.hasPdf} testId="paper-summary" />
       {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
       <RelatedPapers paperId={paper.id} />
       <p className="text-label">標註</p>
