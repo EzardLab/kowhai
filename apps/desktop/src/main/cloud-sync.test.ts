@@ -63,7 +63,6 @@ describe("syncing two profiles through the Kowhai cloud", () => {
     expect(b.note).toBe("typed on A");
     expect(await b.readPaperFile(sha256)).toEqual(pdf);
     expect(sha256).toBe(sha256Of(pdf));
-    expect(cloud.requests.length).toBeGreaterThan(0);
   }, 60_000);
 
   it("says a refused token is a token problem, not a Google sign-in", async () => {

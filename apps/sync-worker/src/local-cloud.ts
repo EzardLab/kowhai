@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import ts from "typescript";
@@ -40,6 +41,7 @@ export async function startLocalCloud(limits: CloudLimits = {}): Promise<LocalCl
   }
   const cloud = new Miniflare(convertV4MiniflareOptions({
     modules: [{ type: "ESModule", path: workerPath.replace(/\.ts$/, ".js"), contents: await workerScript() }],
+    modulesRoot: dirname(workerPath),
     compatibilityDate: "2026-12-01",
     durableObjects: {
       LIBRARY: { className: "LibraryIndex", useSQLite: true },
