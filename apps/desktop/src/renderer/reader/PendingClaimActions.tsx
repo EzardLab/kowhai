@@ -9,16 +9,22 @@ type Mode = { readonly kind: "edit"; readonly text: string } | { readonly kind: 
 
 interface PendingClaimActionsProps {
   readonly claim: ShownClaim;
+  readonly onFormChange: (open: boolean) => void;
   readonly children: ReactNode;
 }
 
-export function PendingClaimActions({ claim, children }: PendingClaimActionsProps) {
+export function PendingClaimActions({ claim, onFormChange, children }: PendingClaimActionsProps) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const open = (form: Mode): void => {
+    setMode(form);
+    onFormChange(true);
+  };
   const close = (): void => {
     setMode(null);
+    onFormChange(false);
   };
   const fail = (message: string): void => {
     setError(message);
@@ -60,7 +66,7 @@ export function PendingClaimActions({ claim, children }: PendingClaimActionsProp
           data-testid="reader-claim-edit"
           disabled={busy}
           onClick={() => {
-            setMode({ kind: "edit", text: claim.text });
+            open({ kind: "edit", text: claim.text });
           }}
         >
           編輯
@@ -71,7 +77,7 @@ export function PendingClaimActions({ claim, children }: PendingClaimActionsProp
           data-testid="reader-claim-reject"
           disabled={busy}
           onClick={() => {
-            setMode({ kind: "reject" });
+            open({ kind: "reject" });
           }}
         >
           退回

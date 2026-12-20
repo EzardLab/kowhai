@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewClaim, ReviewPaper } from "../../shared/review";
-import { badgeLabel, badgeState, claimAfterHandling, claimBeside, handledClaims, pendingClaims, pendingTotal, pickClaim, quoteNote, reviewProgress } from "./review-view";
+import { badgeLabel, badgeState, claimAfterHandling, claimBeside, handledClaims, pendingClaims, pendingTotal, pickClaim, quoteFound, quoteNote, reviewProgress } from "./review-view";
 
 function claim(id: string, state: ReviewClaim["state"], extra: Partial<ReviewClaim> = {}): ReviewClaim {
   return { id, text: id, page: 1, quote: { exact: "q", prefix: "", suffix: "" }, quoteCheck: "matched", state, ...extra };
@@ -43,6 +43,11 @@ describe("review view helpers", () => {
     const waiting = pendingClaims(open);
     expect([claimBeside(waiting, "d", 1)?.id, claimBeside(waiting, "d", -1)?.id]).toEqual(["e", undefined]);
     expect([claimAfterHandling(waiting, "d"), claimAfterHandling(waiting, "e"), claimAfterHandling(waiting.slice(0, 1), "d")]).toEqual(["e", "d", null]);
+  });
+
+  it("counts a quote as found only when it is in the paper", () => {
+    expect([quoteFound("matched"), quoteFound("other-page")]).toEqual([true, true]);
+    expect([quoteFound("not-found"), quoteFound("too-short"), quoteFound("unchecked"), quoteFound(undefined)]).toEqual([false, false, false, false]);
   });
 
   it("labels review states and quote checks", () => {
