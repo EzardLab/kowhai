@@ -12,6 +12,7 @@ import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { confirmMatchingClaimsFeature } from "./features/confirm-matching-claims.mjs";
+import { copyCitationsFeature } from "./features/copy-citations.mjs";
 import { readerClaimsFeature } from "./features/reader-claims.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
@@ -563,6 +564,7 @@ const features = {
   "claim-quote": claimQuoteFeature,
   "reader-claims": readerClaimsFeature,
   "confirm-matching-claims": confirmMatchingClaimsFeature,
+  "copy-citations": copyCitationsFeature,
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,

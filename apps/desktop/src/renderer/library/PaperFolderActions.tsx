@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import { citationMenuItems, copyCitation } from "../citations/citation-messages";
 import { usePassingMessage } from "../hooks/use-passing-message";
 import type { LibraryCollectionRecord } from "../../shared/bridge";
 import type { ChangeCollection } from "./CollectionNav";
@@ -81,7 +82,10 @@ export function PaperFolderActions({ collections, viewingId, onChange, children 
             },
           ]
         : [];
-    return [...takeOut, ...add, ...none];
+    const cite = citationMenuItems((style) => {
+      copyCitation(paperId, style, setMessage);
+    });
+    return [...takeOut, ...add, ...none, ...cite];
   };
 
   return (
@@ -113,7 +117,7 @@ export function PaperFolderActions({ collections, viewingId, onChange, children 
         </p>
       )}
       {menu === null ? null : (
-        <PopupMenu label="加入資料夾" x={menu.x} y={menu.y} testId="paper-menu" items={items(menu.paperId)} onClose={closeMenu} />
+        <PopupMenu label="論文動作" x={menu.x} y={menu.y} testId="paper-menu" items={items(menu.paperId)} onClose={closeMenu} />
       )}
     </div>
   );
