@@ -91,7 +91,7 @@ export async function claimQuoteFeature({ evidence }) {
     await jump.click();
     const landed = await waitFor(() => inView(current.window, quotedText), 30_000);
     const noteStays = await note.isVisible();
-    const notPageOne = (await current.window.getByTestId("reader-page").getAttribute("data-page")) !== "1";
+    const onPageSix = await waitFor(async () => (await current.window.getByTestId("reader-page").getAttribute("data-page")) === "6");
     const errors = await current.window.getByTestId("reader-error").count();
     shots.push(await evidence.screenshot(current.window, "claim-quote-landed.png"));
     await current.app.close();
@@ -108,7 +108,7 @@ export async function claimQuoteFeature({ evidence }) {
       checks: [
         { name: "of the two claims beside the PDF, only the confirmed one can be quoted", pass: listed && quotable === 1, actual: { listed, quotable } },
         { name: "引用到筆記 puts the claim in the note with AI 論點 · 第 6 頁 · 回到原文", pass: quoted === confirmedClaim && jumpLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { quoted, jumpLabel } },
-        { name: "clicking it lands on page 6 with the source line on screen and the note still beside it", pass: landed && notPageOne && noteStays, actual: { landed, notPageOne, noteStays } },
+        { name: "clicking it lands on page 6 with the source line on screen and the note still beside it", pass: landed && onPageSix && noteStays, actual: { landed, onPageSix, noteStays } },
         { name: "no reader error is shown", pass: errors === 0, actual: errors },
         { name: "the quoted claim is in the paper's note in the library after a restart", pass: keptText === confirmedClaim && keptLabel === "AI 論點 · 第 6 頁 · 回到原文", actual: { keptText, keptLabel } },
       ],
