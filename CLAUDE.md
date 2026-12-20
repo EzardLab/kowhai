@@ -69,6 +69,7 @@ Ask Ezard before merging a pull request that:
 - adds or changes secrets or keys
 - adds a dependency or a license, or moves code across the AGPL boundary (`packages/reader-bridge`)
 - bumps the version or starts a release
+- changes `CLAUDE.md`
 - deletes or rewrites people's library data
 
 Never force-push a shared branch, and turn on auto-merge only to put a pull request in the merge queue.

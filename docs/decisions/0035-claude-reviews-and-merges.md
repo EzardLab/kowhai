@@ -12,7 +12,7 @@ During the UX push of 2026-12-20, ten lanes and follow-up agents opened pull req
 - The agent that wrote a pull request does not merge it. A reviewer that is not its author, given the diff rather than the author's summary, reviews it first.
 - Pull requests that touch core types or write operations, CI, lint or boundary rules, or Electron main, preload or OAuth get a deeper review: types and interfaces, how concurrent edits merge under sync, the dependency boundaries, and that no check got weaker.
 - A merge still needs green CI and verify output, goes through the merge queue, and gets a one-line summary on the pull request.
-- Ezard is still asked first about secrets or keys, new dependencies or licenses and the AGPL boundary, version bumps and releases, and changes that delete or rewrite people's library data. These are hard to undo or reach outside the repository. Changes to `CLAUDE.md` are Claude's to decide too (Ezard: "以後要不要放也你決定").
+- Ezard is still asked first about secrets or keys, new dependencies or licenses and the AGPL boundary, version bumps and releases, changes to `CLAUDE.md`, and changes that delete or rewrite people's library data. These are hard to undo or reach outside the repository.
 
 ## What this costs
 
