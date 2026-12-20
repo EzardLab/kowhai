@@ -23,7 +23,7 @@ describe("which window calls are undo steps, and what they are called", () => {
     expect(stepPlan(readerChannels.removeAnnotation, "a1")).toEqual({ kind: "edit", label: "刪除註記" });
     expect(stepPlan(paperDetailsChannels.edit, { paperId: "p1", edit: {} })).toEqual({ kind: "edit", label: "編輯論文資料" });
     expect(stepPlan(classifyChannels.accept, "s1")).toEqual({ kind: "edit", label: "接受整理建議" });
-    expect(stepPlan(findPapersChannels.confirm, "c1")).toEqual({ kind: "edit", label: "加入找到的論文" });
+    expect(stepPlan(findPapersChannels.confirm, "c1")).toEqual({ kind: "edit", label: "加入找到的論文", whileNewPapersUntouched: true });
     expect(stepPlan(comparisonChannels.change, { kind: "confirm", cellId: "x" })).toEqual({ kind: "edit", label: "確認比較表答案" });
     expect(stepPlan(comparisonChannels.change, { kind: "remove-papers", id: "t1", paperIds: ["p1", "p2"] })).toEqual({ kind: "edit", label: "把 2 篇論文移出比較表" });
   });

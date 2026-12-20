@@ -1,22 +1,30 @@
 import { ipcRenderer, type IpcRendererEvent } from "electron";
-import { isUndoState, undoChannels, type UndoBridge, type UndoState } from "../shared/undo";
+import { isUndoRun, isUndoState, undoChannels, type UndoBridge, type UndoRun, type UndoState } from "../shared/undo";
 
-async function invoke(channel: string): Promise<UndoState> {
-  const value: unknown = await ipcRenderer.invoke(channel);
+async function state(): Promise<UndoState> {
+  const value: unknown = await ipcRenderer.invoke(undoChannels.state);
   if (!isUndoState(value)) {
+    throw new Error(`Main returned an unexpected answer for ${undoChannels.state}`);
+  }
+  return value;
+}
+
+async function run(channel: string, step: number | undefined): Promise<UndoRun> {
+  const value: unknown = await ipcRenderer.invoke(channel, step);
+  if (!isUndoRun(value)) {
     throw new Error(`Main returned an unexpected answer for ${channel}`);
   }
   return value;
 }
 
 export const undo: UndoBridge = {
-  undo: () => invoke(undoChannels.undo),
-  redo: () => invoke(undoChannels.redo),
-  state: () => invoke(undoChannels.state),
+  undo: (step) => run(undoChannels.undo, step),
+  redo: (step) => run(undoChannels.redo, step),
+  state,
   onChanged: (listener) => {
-    const handler = (_event: IpcRendererEvent, state: unknown): void => {
-      if (isUndoState(state)) {
-        listener(state);
+    const handler = (_event: IpcRendererEvent, value: unknown): void => {
+      if (isUndoState(value)) {
+        listener(value);
       }
     };
     ipcRenderer.on(undoChannels.changed, handler);

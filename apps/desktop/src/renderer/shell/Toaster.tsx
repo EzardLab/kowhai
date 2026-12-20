@@ -1,12 +1,10 @@
-import { useRef } from "react";
 import { useToast } from "../hooks/use-toast";
 import { Button, IconButton } from "../ui";
 import { toasts, type ToastStore } from "./toast";
 import "./toast.css";
 
 export function Toaster({ store = toasts }: { readonly store?: ToastStore }) {
-  const box = useRef<HTMLDivElement>(null);
-  const { toast, hold } = useToast(store, box, () => {
+  const { toast, hold } = useToast(store, () => {
     close();
   });
   function close(): void {
@@ -21,7 +19,6 @@ export function Toaster({ store = toasts }: { readonly store?: ToastStore }) {
       {toast === null ? null : (
         <div
           key={toast.id}
-          ref={box}
           className="toast"
           data-testid="toast"
           onPointerEnter={() => {

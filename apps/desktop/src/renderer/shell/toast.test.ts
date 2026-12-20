@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createToastStore, toastShownMs } from "./toast";
+import { createToastStore, escapeClosesToast, toastShownMs } from "./toast";
 
 describe("toasts", () => {
   it("shows one toast at a time, the newest replacing the one before", () => {
@@ -34,5 +34,12 @@ describe("toasts", () => {
     stop();
     store.show({ message: "x" });
     expect(told).toBe(0);
+  });
+
+  it("closes on Esc from anywhere, unless something else open took the Esc first", () => {
+    expect(escapeClosesToast({ key: "Escape", defaultPrevented: false, isComposing: false })).toBe(true);
+    expect(escapeClosesToast({ key: "Escape", defaultPrevented: true, isComposing: false })).toBe(false);
+    expect(escapeClosesToast({ key: "Escape", defaultPrevented: false, isComposing: true })).toBe(false);
+    expect(escapeClosesToast({ key: "Enter", defaultPrevented: false, isComposing: false })).toBe(false);
   });
 });

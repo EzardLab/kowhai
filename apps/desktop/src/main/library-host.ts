@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ensureMember, listPaperCollections, listPapers, openLibrary, replaceText, type Library, type Member } from "@kowhai/core";
 import {
@@ -28,6 +28,7 @@ import {
 import { citationKeys } from "@kowhai/versions";
 import * as Y from "yjs";
 import type { LibraryChange, PaperSyncSummary, SyncMode, SyncOverview, SyncProgress, SyncStatus } from "../shared/bridge";
+import { PaperFileGuard } from "./paper-file-guard";
 import { writeAtomically } from "./write-atomically";
 
 const libraryFile = "library.kowhai";
@@ -171,10 +172,17 @@ async function loadDoc(dataDir: string): Promise<Y.Doc> {
   return doc;
 }
 
+export interface SavedPaperFile {
+  readonly sha256: string;
+  readonly added: boolean;
+  readonly savedAs: number;
+}
+
 export class LibraryHost {
   readonly deviceId: string;
   readonly library: Library;
   readonly paperFiles: LocalPaperFiles;
+  readonly #fileGuard = new PaperFileGuard();
   readonly #dataDir: string;
   readonly #doc: Y.Doc;
   #mode: SyncMode;
@@ -339,12 +347,28 @@ export class LibraryHost {
   }
 
   async savePaperFile(content: Uint8Array): Promise<string> {
-    const known = await this.paperFiles.has(sha256Of(content));
-    const sha256 = await this.paperFiles.write(content);
-    if (!known) {
+    return (await this.savePaperFileNoting(content)).sha256;
+  }
+
+  async savePaperFileNoting(content: Uint8Array): Promise<SavedPaperFile> {
+    const saved = await this.#fileGuard.save(sha256Of(content), async () => {
+      const known = await this.paperFiles.has(sha256Of(content));
+      const sha256 = await this.paperFiles.write(content);
+      return { sha256, known };
+    });
+    if (!saved.value.known) {
       this.#scheduler?.localChange();
     }
-    return sha256;
+    return { sha256: saved.value.sha256, added: !saved.value.known, savedAs: saved.savedAs };
+  }
+
+  removeUnusedPaperFile(sha256: string, savedAs: number): Promise<boolean> {
+    return this.#fileGuard.remove(
+      sha256,
+      savedAs,
+      () => listPapers(this.library).some((paper) => paper.sha256 === sha256),
+      () => rm(this.paperFiles.pathOf(sha256), { force: true }),
+    );
   }
 
   readPaperFile(sha256: string): Promise<Uint8Array | undefined> {

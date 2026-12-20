@@ -1,17 +1,15 @@
 import { withOrigin } from "@kowhai/core";
-import { sha256Of } from "@kowhai/sync";
 import type { LibraryHost } from "../library-host";
 import type { PersonWrite } from "../undo-history";
 
 export function actingAs(host: LibraryHost, origin: PersonWrite): LibraryHost {
   const library = withOrigin(host.library, origin);
   const savePaperFile = async (content: Uint8Array): Promise<string> => {
-    const known = await host.paperFiles.has(sha256Of(content));
-    const sha256 = await host.savePaperFile(content);
-    if (!known) {
-      origin.savedNewFile(sha256);
+    const saved = await host.savePaperFileNoting(content);
+    if (saved.added) {
+      origin.savedNewFile(saved.sha256, saved.savedAs);
     }
-    return sha256;
+    return saved.sha256;
   };
   return new Proxy(host, {
     get(target, key): unknown {

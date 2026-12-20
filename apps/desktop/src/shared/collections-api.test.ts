@@ -20,6 +20,8 @@ describe("parseCollectionAction", () => {
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: [] })).toBeUndefined();
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: "" })).toBeUndefined();
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: 7 })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: "b".repeat(201) })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: "b".repeat(200) })).toMatchObject({ batch: "b".repeat(200) });
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: [1] })).toBeUndefined();
     expect(parseCollectionAction({ kind: "move", id: "c1" })).toBeUndefined();
   });

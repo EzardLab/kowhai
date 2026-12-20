@@ -2,6 +2,9 @@ import {
   addAnnotation,
   addMember,
   addPaper,
+  addToPaperCollection,
+  removePaper,
+  removePaperCollection,
   createPaperCollection,
   getClaim,
   listAnnotations,
@@ -98,9 +101,10 @@ function world(): World {
         timer.stopped = true;
       };
     },
-    fileInUse: (sha256) => listPapers(agent).some((paper) => paper.sha256 === sha256),
     removeFile: (sha256) => {
-      removed.push(sha256);
+      if (!listPapers(agent).some((paper) => paper.sha256 === sha256)) {
+        removed.push(sha256);
+      }
       return Promise.resolve();
     },
   });
@@ -336,7 +340,7 @@ describe("imports", () => {
       },
       (added) => added,
     );
-    expect(history.undo().undo).toBeNull();
+    expect(history.undo()).toMatchObject({ undo: null, ran: false });
     expect(titles(agent)).toEqual(["One", "Seed"]);
     await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
     gate.resolve();
@@ -354,8 +358,8 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile(fileA);
-        origin.savedNewFile(fileB);
+        origin.savedNewFile(fileA, 1);
+        origin.savedNewFile(fileB, 2);
         value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
         value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" }, sha256: fileB }));
         return 2;
@@ -376,7 +380,7 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile(fileA);
+        origin.savedNewFile(fileA, 1);
         value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
       },
       () => 1,
@@ -391,7 +395,7 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile(fileA);
+        origin.savedNewFile(fileA, 1);
         value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
       },
       () => 1,
@@ -415,5 +419,192 @@ describe("clearing", () => {
     history.clear();
     expect(history.state).toMatchObject({ undo: null, redo: null });
     expect(states.at(-1)).toMatchObject({ undo: null, redo: null });
+  });
+});
+
+describe("PDF files are removed only for a step undone soon after it finished", () => {
+  async function attach(history: UndoHistory, as: (origin: PersonWrite) => Library, me: Member, title: string): Promise<string> {
+    return history.record({ kind: "edit", label: "加上 PDF" }, (origin) => {
+      origin.savedNewFile(fileA, 1);
+      return value(addPaper(as(origin), me.id, { csl: { type: "article", title }, sha256: fileA })).id;
+    });
+  }
+
+  it("keeps the file of an attach or import that was never undone when a restore clears the history", async () => {
+    const { history, me, agent, as, removed } = world();
+    const attached = await attach(history, as, me, "Attached");
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        origin.savedNewFile(fileB, 2);
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Imported" }, sha256: fileB }));
+      },
+      () => 1,
+    );
+    value(removePaper(agent, attached));
+    for (const paper of listPapers(agent).filter((each) => each.sha256 === fileB)) {
+      value(removePaper(agent, paper.id));
+    }
+    history.clear();
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("keeps the files of an undone step when a restore clears the history", async () => {
+    const { history, me, as, removed } = world();
+    await attach(history, as, me, "Attached");
+    history.undo();
+    history.clear();
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("keeps the file of an import whose paper was removed some other way before its ten seconds passed", async () => {
+    const { history, me, agent, as, time, removed } = world();
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        origin.savedNewFile(fileA, 1);
+        return value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA })).id;
+      },
+      () => 1,
+    );
+    const paper = listPapers(agent).find((each) => each.sha256 === fileA);
+    value(removePaper(agent, paper?.id ?? ""));
+    time.advance(10_000);
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("removes the file of an attach undone within ten seconds once it can no longer be redone", async () => {
+    const { history, me, as, time, removed } = world();
+    await attach(history, as, me, "Attached");
+    time.advance(9_000);
+    history.undo();
+    time.advance(60_000);
+    await history.filesRemoved();
+    expect(removed).toEqual([]);
+    expect(history.state.redo).toBe("加上 PDF");
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    await history.filesRemoved();
+    expect(removed).toEqual([fileA]);
+  });
+
+  it("keeps the file of an attach undone after ten seconds, and only takes the PDF off the paper", async () => {
+    const { history, me, agent, as, time, removed } = world();
+    await attach(history, as, me, "Attached");
+    time.advance(10_001);
+    history.undo();
+    expect(titles(agent)).toEqual(["Seed"]);
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("keeps the file of an attach undone in time and then redone", async () => {
+    const { history, me, as, removed } = world();
+    await attach(history, as, me, "Attached");
+    history.undo();
+    history.redo();
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("asks main to remove with the save it saw, so a later save of the same file keeps it", async () => {
+    const doc = new Y.Doc();
+    const agent = library(doc, "agent");
+    const me = value(addMember(agent, { name: "Ezard", color: "#F2B705" }));
+    const asked: [string, number][] = [];
+    const history = new UndoHistory(doc, {
+      now: () => 0,
+      later: () => () => undefined,
+      removeFile: (sha256, savedAs) => {
+        asked.push([sha256, savedAs]);
+        return Promise.resolve();
+      },
+    });
+    await history.record({ kind: "import" }, (origin) => {
+      origin.savedNewFile(fileA, 7);
+      value(addPaper(withOrigin(agent, origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
+    });
+    history.undo();
+    await history.close();
+    expect(asked).toEqual([[fileA, 7]]);
+  });
+});
+
+describe("a step under a running import", () => {
+  it("is undone without reaching into the import when the step above it has nothing left to undo", async () => {
+    const { history, me, agent, as } = world();
+    const gate = deferred();
+    const importing = history.record({ kind: "import" }, async (origin) => {
+      value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } }));
+      await gate.promise;
+    });
+    const folder = await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    value(removePaperCollection(agent, folder.id));
+    expect(history.undo()).toMatchObject({ ran: false });
+    expect(titles(agent)).toEqual(["One", "Seed"]);
+    gate.resolve();
+    await importing;
+  });
+});
+
+describe("the toast's own step", () => {
+  it("is undone only while it is still the next step to undo", async () => {
+    const { history, me, agent, as } = world();
+    await history.record({ kind: "import" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } })), () => 1);
+    const imported = history.state.undoStep ?? 0;
+    expect(history.state.news).toMatchObject({ kind: "done", step: imported });
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    expect(history.undo(imported)).toMatchObject({ ran: false });
+    expect(titles(agent)).toEqual(["One", "Seed"]);
+    expect(listPaperCollections(agent)).toHaveLength(1);
+    const folder = history.state.undoStep ?? 0;
+    expect(history.undo(folder)).toMatchObject({ ran: true, redoStep: folder });
+    expect(history.redo(folder)).toMatchObject({ ran: true });
+  });
+
+  it("is not undone once its ten seconds passed", async () => {
+    const { history, me, agent, as, time } = world();
+    await history.record({ kind: "import" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } })), () => 1);
+    const imported = history.state.undoStep ?? 0;
+    time.advance(10_000);
+    expect(history.undo(imported)).toMatchObject({ ran: false });
+    expect(titles(agent)).toEqual(["One", "Seed"]);
+  });
+});
+
+describe("confirming a paper the AI found", () => {
+  const found = { kind: "edit", label: "加入找到的論文", whileNewPapersUntouched: true } as const;
+
+  it("is undone while nothing was added to the paper", async () => {
+    const { history, me, agent, as } = world();
+    await history.record(found, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Found" } })));
+    expect(history.state.undo).toBe("加入找到的論文");
+    history.undo();
+    expect(titles(agent)).toEqual(["Seed"]);
+  });
+
+  it("is skipped once something was added to the paper, and the step before it is undone", async () => {
+    const { history, me, agent, as } = world();
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    const paper = await history.record(found, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Found" } })));
+    annotate(agent, me, paper.id);
+    expect(history.state.undo).toBe("新增資料夾");
+    expect(history.undo()).toMatchObject({ ran: true, news: { kind: "undone", label: "新增資料夾", skipped: ["加入找到的論文"] } });
+    expect(titles(agent)).toEqual(["Found", "Seed"]);
+    expect(listPaperCollections(agent)).toEqual([]);
+  });
+
+  it("says it cannot be undone when nothing is left before it", async () => {
+    const { history, me, agent, as } = world();
+    const paper = await history.record(found, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Found" } })));
+    const folder = value(createPaperCollection(agent, me.id, "Later"));
+    value(addToPaperCollection(agent, folder.id, [paper.id]));
+    expect(history.state.undo).toBeNull();
+    expect(history.undo()).toMatchObject({ ran: false, news: { kind: "skipped", skipped: ["加入找到的論文"] } });
+    expect(titles(agent)).toEqual(["Found", "Seed"]);
   });
 });

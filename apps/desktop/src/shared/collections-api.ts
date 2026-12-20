@@ -1,3 +1,5 @@
+import { isBatch } from "./import-api";
+
 export type CollectionAction =
   | { readonly kind: "create"; readonly name: string; readonly parentId?: string }
   | { readonly kind: "rename"; readonly id: string; readonly name: string }
@@ -44,7 +46,7 @@ export function parseCollectionAction(value: unknown): CollectionAction | undefi
       return text(id) ? { kind, id } : undefined;
     case "add": {
       const batch: unknown = Reflect.get(value, "batch");
-      if (!text(id) || !ids(paperIds) || (batch !== undefined && !(typeof batch === "string" && batch.length > 0 && text(batch)))) {
+      if (!text(id) || !ids(paperIds) || (batch !== undefined && !isBatch(batch))) {
         return undefined;
       }
       return batch === undefined ? { kind, id, paperIds: [...paperIds] } : { kind, id, paperIds: [...paperIds], batch };

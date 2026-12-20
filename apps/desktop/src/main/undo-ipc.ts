@@ -1,6 +1,4 @@
-import { rm } from "node:fs/promises";
-import { listPapers } from "@kowhai/core";
-import { undoChannels, type UndoState } from "../shared/undo";
+import { parseStepId, undoChannels, type UndoState } from "../shared/undo";
 import { actingAs } from "./boundaries/acting-host";
 import type { IpcHandle } from "./library-calls";
 import type { LibraryHost } from "./library-host";
@@ -16,8 +14,9 @@ export function libraryUndoHistory(host: LibraryHost): UndoHistory {
         clearTimeout(timer);
       };
     },
-    fileInUse: (sha256) => listPapers(host.library).some((paper) => paper.sha256 === sha256),
-    removeFile: (sha256) => rm(host.paperFiles.pathOf(sha256), { force: true }),
+    removeFile: async (sha256, savedAs) => {
+      await host.removeUnusedPaperFile(sha256, savedAs);
+    },
   });
 }
 
@@ -35,9 +34,17 @@ export function personIpc(ipc: IpcHandle, history: UndoHistory): IpcHandle {
   };
 }
 
+function stepAsked(value: unknown): number | undefined {
+  const step = parseStepId(value);
+  if (step === null) {
+    throw new TypeError("The undo step must be a positive whole number");
+  }
+  return step;
+}
+
 export function serveUndo(ipc: IpcHandle, history: UndoHistory, send: (channel: string, state: UndoState) => void): () => void {
-  ipc.handle(undoChannels.undo, () => history.undo());
-  ipc.handle(undoChannels.redo, () => history.redo());
+  ipc.handle(undoChannels.undo, (_event, step) => history.undo(stepAsked(step)));
+  ipc.handle(undoChannels.redo, (_event, step) => history.redo(stepAsked(step)));
   ipc.handle(undoChannels.state, () => history.state);
   return history.onChange((state) => {
     send(undoChannels.changed, state);

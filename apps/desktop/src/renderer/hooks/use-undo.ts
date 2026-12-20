@@ -2,7 +2,7 @@ import { isHistoryShortcut, readerShortcut } from "@kowhai/reader-bridge";
 import { useEffect, useEffectEvent } from "react";
 import { typingFields } from "../shell/shortcut-sheet-key";
 import { toasts } from "../shell/toast";
-import { freshNews, marksChangedBy, runHistory, undoToast } from "../shell/undo-toast";
+import { freshNews, marksChangedBy, runHistory, runOwnStep, undoToast } from "../shell/undo-toast";
 
 function typingIn(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(`${typingFields}, .xterm`) !== null;
@@ -26,7 +26,13 @@ export function useUndo(platform: string, onMarksChanged: () => void): void {
         return;
       }
       seen = news.serial;
-      toasts.show(undoToast(news, runHistory));
+      toasts.show(
+        undoToast(news, (action, about) => {
+          runOwnStep(window.kowhai.undo, action, about, toasts.show).catch((error: unknown) => {
+            console.error(`Failed to ${action}`, error);
+          });
+        }),
+      );
       if (marksChangedBy(news)) {
         marksChanged();
       }

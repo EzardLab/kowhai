@@ -4,11 +4,14 @@ Ctrl+Z (⌘Z on macOS) takes back the person's last change to the library; Ctrl+
 
 ## Sub-features
 
-- After an undoable change, the toast (`toast`, inside `toast-region`, `role="status"`) says `已<step>` (for example 已刪除註記, 已確認論點, 已匯入 20 篇論文) with `toast-undo`. After an undo it says `已復原：<step>` with `toast-redo`; after a redo `已重做：<step>` with `toast-undo`. It goes after eight seconds, stays while hovered or focused, and `toast-close` or Esc closes it.
+- After an undoable change, the toast (`toast`, inside `toast-region`, `role="status"`) says `已<step>` (for example 已刪除註記, 已確認論點, 已匯入 20 篇論文) with `toast-undo`. After an undo it says `已復原：<step>` with `toast-redo`; after a redo `已重做：<step>` with `toast-undo`. It goes after eight seconds, stays while hovered or focused, and `toast-close` or Esc (anywhere, unless a menu took it) closes it.
 - Keys work on every screen and while the PDF has focus, but not in a text field, the note editor, the reader's own comment boxes or the terminal: there the field's own undo applies.
 - The app menu 編輯 has `library-undo` (復原「<step>」) and `library-redo` (重做「<step>」), greyed out when there is nothing; below them 復原輸入 and 重做輸入 for text fields.
 - Undoing a confirm, edit or reject of a claim, summary, comparison answer, found paper or folder suggestion puts it back to 待確認.
 - An import (an export file, identifiers, or one drop of PDFs with its folder) is one step, offered for ten seconds after it finishes.
+- The toast's 復原 / 重做 acts only on its own step; when that step is no longer next it says 「「step」已無法復原」.
+- Confirming a paper the AI found (加入找到的論文) is undone only while nothing was added to the paper; after that Ctrl+Z skips it and the toast names what was skipped.
+- Undoing 加上 PDF within ten seconds also removes the newly saved file once it cannot be redone; later, only the PDF is taken off the paper.
 - Undoing or redoing a change to annotations reloads the open paper's marks in the reader, keeping its place.
 
 ## How to get to it (user POV)

@@ -13,27 +13,27 @@ function items(state: Parameters<typeof editMenu>[0], platform: NodeJS.Platform 
 
 describe("the 編輯 menu", () => {
   it("names the step undo and redo would take, and greys them out when there is none", () => {
-    const [undo, redo] = items({ undo: "刪除註記", redo: null, news: null });
+    const [undo, redo] = items({ undo: "刪除註記", redo: null, undoStep: null, redoStep: null, news: null });
     expect(undo).toMatchObject({ id: "library-undo", label: "復原「刪除註記」", enabled: true });
     expect(redo).toMatchObject({ id: "library-redo", label: "重做", enabled: false });
   });
 
   it("shows the keys without taking them, so a text field keeps its own undo", () => {
-    const [undo, redo] = items({ undo: null, redo: "確認論點", news: null }, "darwin");
+    const [undo, redo] = items({ undo: null, redo: "確認論點", undoStep: null, redoStep: null, news: null }, "darwin");
     expect(undo).toMatchObject({ accelerator: "CmdOrCtrl+Z", registerAccelerator: false, enabled: false });
     expect(redo).toMatchObject({ accelerator: "Cmd+Shift+Z", registerAccelerator: false, enabled: true });
-    expect(items({ undo: null, redo: null, news: null }).map((item) => item.role)).toContain("undo");
+    expect(items({ undo: null, redo: null, undoStep: null, redoStep: null, news: null }).map((item) => item.role)).toContain("undo");
   });
 
   it("calls main's undo and redo", () => {
     const undo = () => undefined;
     const redo = () => undefined;
-    const submenu = editMenu({ undo: "a", redo: "b", news: null }, "linux", { undo, redo }).submenu;
+    const submenu = editMenu({ undo: "a", redo: "b", undoStep: null, redoStep: null, news: null }, "linux", { undo, redo }).submenu;
     expect(Array.isArray(submenu) ? submenu.slice(0, 2).map((item) => item.click) : []).toEqual([undo, redo]);
   });
 
   it("puts the app menu first only on macOS", () => {
-    expect(appMenu({ undo: null, redo: null, news: null }, "darwin", actions)[0]).toEqual({ role: "appMenu" });
-    expect(appMenu({ undo: null, redo: null, news: null }, "win32", actions).map((menu) => menu.role ?? menu.label)).toEqual(["fileMenu", "編輯", "viewMenu", "windowMenu"]);
+    expect(appMenu({ undo: null, redo: null, undoStep: null, redoStep: null, news: null }, "darwin", actions)[0]).toEqual({ role: "appMenu" });
+    expect(appMenu({ undo: null, redo: null, undoStep: null, redoStep: null, news: null }, "win32", actions).map((menu) => menu.role ?? menu.label)).toEqual(["fileMenu", "編輯", "viewMenu", "windowMenu"]);
   });
 });

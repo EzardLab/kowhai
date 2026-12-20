@@ -67,7 +67,7 @@ const fixed: ReadonlyMap<string, StepPlan> = new Map([
   [reviewChannels.reject, edit("退回論點")],
   [summaryChannels.confirm, edit("確認摘要")],
   [summaryChannels.reject, edit("退回摘要")],
-  [findPapersChannels.confirm, edit("加入找到的論文")],
+  [findPapersChannels.confirm, { kind: "edit", label: "加入找到的論文", whileNewPapersUntouched: true }],
   [findPapersChannels.reject, edit("退回找到的論文")],
   [classifyChannels.accept, edit("接受整理建議")],
   [classifyChannels.reject, edit("退回整理建議")],

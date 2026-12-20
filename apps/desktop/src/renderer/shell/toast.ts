@@ -24,6 +24,10 @@ export interface ToastStore {
 
 export const toastShownMs = 8_000;
 
+export function escapeClosesToast(event: Pick<KeyboardEvent, "key" | "defaultPrevented" | "isComposing">): boolean {
+  return event.key === "Escape" && !event.defaultPrevented && !event.isComposing;
+}
+
 export function createToastStore(): ToastStore {
   let shown: Toast | null = null;
   let lastId = 0;

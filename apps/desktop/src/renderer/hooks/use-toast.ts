@@ -1,12 +1,12 @@
-import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from "react";
-import type { Toast, ToastStore } from "../shell/toast";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { escapeClosesToast, type Toast, type ToastStore } from "../shell/toast";
 
 export interface ShownToast {
   readonly toast: Toast | null;
   readonly hold: (held: boolean) => void;
 }
 
-export function useToast(store: ToastStore, box: RefObject<HTMLElement | null>, onEscape: () => void): ShownToast {
+export function useToast(store: ToastStore, onEscape: () => void): ShownToast {
   const toast = useSyncExternalStore(store.subscribe, store.current);
   const [held, setHeld] = useState(false);
   const escape = useEffectEvent(onEscape);
@@ -22,20 +22,18 @@ export function useToast(store: ToastStore, box: RefObject<HTMLElement | null>, 
     };
   }, [store, toast, held]);
   useEffect(() => {
-    const element = box.current;
-    if (element === null) {
+    if (toast === null) {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
+      if (escapeClosesToast(event)) {
         escape();
       }
     };
-    element.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
     return () => {
-      element.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey);
     };
-  }, [box, toast]);
+  }, [toast]);
   return { toast, hold: setHeld };
 }
