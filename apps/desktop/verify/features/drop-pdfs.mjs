@@ -74,7 +74,7 @@ export async function dropPdfsFeature({ evidence }) {
     const firstState = await window.getByTestId("pdf-drop-item").first().getAttribute("data-state");
     const firstDetail = await text(window, "pdf-drop-item");
     const skipped = await text(window, "pdf-drop-skipped");
-    const listed = await waitFor(async () => (await window.getByTestId("library-rows").locator("[data-paper-id]").filter({ hasText: "sample-paper" }).count()) === 1);
+    const listed = await waitFor(async () => (await window.getByTestId("library-rows").locator("[data-paper-id]").filter({ hasText: "Kowhai sample paper" }).count()) === 1);
     shots.push(await evidence.screenshot(window, "drop-pdfs-added.png"));
     await window.getByTestId("pdf-drop-close").click();
 
@@ -98,8 +98,8 @@ export async function dropPdfsFeature({ evidence }) {
       checks: [
         { name: "dragging files over the library shows the drop overlay", pass: overlayShown && overlayText === "放開來把 PDF 加入書庫", actual: overlayText },
         {
-          name: "dropping a PDF without a DOI adds it under its file name and lists it in the library",
-          pass: finished && overlayGone && firstState === "added" && firstDetail?.includes("已加入「sample-paper」") === true && listed,
+          name: "dropping a PDF without a DOI adds it under the title stored in the PDF and lists it in the library",
+          pass: finished && overlayGone && firstState === "added" && firstDetail?.includes("已加入「Kowhai sample paper」。前幾頁找不到 DOI 或 arXiv 編號，先用 PDF 檔內記的標題") === true && listed,
           actual: { firstState, firstDetail, listed },
         },
         { name: "a dropped file that is not a PDF is skipped with a short message", pass: skipped === "略過 1 個不是 PDF 的檔案：notes.txt", actual: skipped },

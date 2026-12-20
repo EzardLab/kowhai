@@ -1,5 +1,5 @@
 import { parsePdfWorkerReply } from "./boundaries/pdf-worker-messages";
-import { maxPdfBytes, screenPdfBytes, type PdfParseError, type PdfTask, type PdfWorkerAnswer, type PdfWorkerRequest } from "./pdf-worker-protocol";
+import { maxPdfBytes, screenPdfBytes, type PdfParseError, type PdfTask, type PdfTitleMetadata, type PdfWorkerAnswer, type PdfWorkerRequest } from "./pdf-worker-protocol";
 
 export interface PdfWorkerChild {
   send(request: PdfWorkerRequest): void;
@@ -28,6 +28,11 @@ export const defaultPdfParseLimits: PdfParseLimits = {
   memoryCheckMs: 500,
   idleMs: 30_000,
 };
+
+export interface PdfPagesAndMetadata {
+  readonly pages: readonly string[];
+  readonly metadata: PdfTitleMetadata;
+}
 
 export type PdfParseResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: PdfParseError };
 
@@ -75,6 +80,14 @@ export class PdfParseClient {
       return outcome;
     }
     return outcome.task === "pages" ? { ok: true, value: outcome.pages } : crashedResult();
+  }
+
+  async pagesAndMetadata(bytes: Uint8Array): Promise<PdfParseResult<PdfPagesAndMetadata>> {
+    const outcome = await this.#parse("metadata", bytes);
+    if (!outcome.ok) {
+      return outcome;
+    }
+    return outcome.task === "metadata" ? { ok: true, value: { pages: outcome.pages, metadata: outcome.metadata } } : crashedResult();
   }
 
   async count(bytes: Uint8Array): Promise<PdfParseResult<number | undefined>> {

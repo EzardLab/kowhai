@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, pdfDocumentOptions, PdfPagesFailure, type TextPiece } from "./pdf-pages";
+import { countPdfPages, extractPageTexts, extractPdfPages, extractPdfPagesAndMetadata, joinPieces, pdfDocumentOptions, PdfPagesFailure, type TextPiece } from "./pdf-pages";
 import { checkQuote } from "./quote-check";
 import { tinyPdf } from "./testing/tiny-pdf";
 
@@ -96,6 +96,51 @@ describe("countPdfPages", () => {
 
   it("refuses bytes that are not a PDF", async () => {
     expect(await countPdfPages(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false });
+  });
+});
+
+describe("extractPdfPagesAndMetadata", () => {
+  const page = [{ text: "body", x: 72, y: 720 }];
+
+  async function metadataOf(bytes: Uint8Array) {
+    const result = await extractPdfPagesAndMetadata(bytes);
+    return result.ok ? { ok: true, metadata: result.metadata } : result;
+  }
+
+  it("reads the page text and the metadata from one parse", async () => {
+    const result = await extractPdfPagesAndMetadata(tinyPdf([page], { title: "Reduced-order models" }));
+    expect(result).toMatchObject({ ok: true, metadata: { titles: ["Reduced-order models"] } });
+    expect(result.ok && result.pages[0]).toContain("body");
+  });
+
+  it("refuses a PDF over the page limit", async () => {
+    expect(await extractPdfPagesAndMetadata(tinyPdf([page, page]), 1)).toEqual({ ok: false, error: { kind: "too-many-pages", pages: 2, limit: 1 } });
+  });
+
+  it("reads the title and the programs that made the PDF from its Info dictionary", async () => {
+    const bytes = tinyPdf([page], { title: "Reduced-order models of reactor cooling", producer: "pdfTeX-1.40.25", creator: "LaTeX with hyperref" });
+    expect(await metadataOf(bytes)).toEqual({
+      ok: true,
+      metadata: { titles: ["Reduced-order models of reactor cooling"], makers: ["pdfTeX-1.40.25", "LaTeX with hyperref"] },
+    });
+  });
+
+  it("puts the XMP dc:title before the Info title", async () => {
+    const bytes = tinyPdf([page], { title: "Info title", xmpTitle: "XMP title & more" });
+    expect(await metadataOf(bytes)).toEqual({ ok: true, metadata: { titles: ["XMP title & more", "Info title"], makers: [] } });
+  });
+
+  it("finds no titles in a PDF without metadata", async () => {
+    expect(await metadataOf(tinyPdf([page]))).toEqual({ ok: true, metadata: { titles: [], makers: [] } });
+  });
+
+  it("leaves out empty fields", async () => {
+    const bytes = tinyPdf([page], { title: "   ", producer: "" });
+    expect(await metadataOf(bytes)).toEqual({ ok: true, metadata: { titles: [], makers: [] } });
+  });
+
+  it("refuses bytes that are not a PDF", async () => {
+    expect(await metadataOf(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false, error: { kind: "unreadable" } });
   });
 });
 

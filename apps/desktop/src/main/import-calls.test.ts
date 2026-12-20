@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addPaper, listPaperCollections, listPapers } from "@kowhai/core";
 import { sha256Of } from "@kowhai/sync";
-import { createMetadataLookup, pdfSha256 } from "@kowhai/importer";
+import { createMetadataLookup, pdfSha256, type PdfTitleReader } from "@kowhai/importer";
 import { doiOrgRecording, fixtureText, replayHttp } from "@kowhai/importer/testing";
 import { describe, expect, it, vi } from "vitest";
 import { attachPdf, importExportFile, importIdentifiers, importPdf, paperLabel } from "./import-calls";
@@ -209,11 +209,16 @@ describe("importIdentifiers", () => {
 
 const pdf = (text: string) => ({ fileName: "paper.pdf", bytes: new TextEncoder().encode(text) });
 const pagesOf = (bytes: Uint8Array): Promise<readonly string[]> => Promise.resolve([new TextDecoder().decode(bytes)]);
+const noTitles: PdfTitleReader = () => Promise.resolve({ titles: [], makers: [] });
+const storedTitle =
+  (title: string): PdfTitleReader =>
+  () =>
+    Promise.resolve({ titles: [title], makers: ["pdfTeX-1.40.25"] });
 
 describe("importPdf", () => {
   it("looks up the DOI on the first page, adds the paper with its file, then reports it as repeated", async () => {
     const library = await host();
-    const first = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
+    const first = await importPdf(library, pagesOf, noTitles, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
     const papers = listPapers(library.library);
     expect(first).toEqual({ added: ["Deep learning"], repeated: [], problems: [], paperIds: [papers[0]?.id] });
     expect(papers).toHaveLength(1);
@@ -221,7 +226,7 @@ describe("importPdf", () => {
     expect(papers[0]?.pageCount).toBe(1);
     const stored = await library.readPaperFile(papers[0]?.sha256 ?? "");
     expect(new TextDecoder().decode(stored)).toBe("Nature 521\nhttps://doi.org/10.1038/nature14539");
-    const again = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
+    const again = await importPdf(library, pagesOf, noTitles, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
     expect(again).toEqual({ added: [], repeated: ["Deep learning"], problems: [], paperIds: [papers[0]?.id] });
     await library.close();
   });
@@ -229,11 +234,11 @@ describe("importPdf", () => {
   it("attaches the file to a paper already in the library without one", async () => {
     const library = await host();
     await importIdentifiers(library, lookup(), "10.1038/nature14539");
-    const result = await importPdf(library, pagesOf, lookup(), pdf("doi:10.1038/nature14539"));
+    const result = await importPdf(library, pagesOf, noTitles, lookup(), pdf("doi:10.1038/nature14539"));
     expect(result.added).toEqual(["Deep learning"]);
     expect(listPapers(library.library)).toHaveLength(1);
     expect(listPapers(library.library)[0]?.sha256).toBeDefined();
-    const other = await importPdf(library, pagesOf, lookup(), pdf("another copy, doi:10.1038/nature14539"));
+    const other = await importPdf(library, pagesOf, noTitles, lookup(), pdf("another copy, doi:10.1038/nature14539"));
     expect(other.added).toEqual([]);
     expect(other.problems).toEqual([{ where: "Deep learning", message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" }]);
     await library.close();
@@ -242,7 +247,7 @@ describe("importPdf", () => {
   it("asks for a DOI when the first pages have none, and adds and stores nothing", async () => {
     const library = await host();
     const bytes = pdf("A paper with no identifier");
-    const result = await importPdf(library, pagesOf, lookup(), bytes);
+    const result = await importPdf(library, pagesOf, noTitles, lookup(), bytes);
     expect(result.problems).toEqual([{ where: "paper.pdf", message: "前 2 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI" }]);
     expect(listPapers(library.library)).toEqual([]);
     expect(await library.readPaperFile(pdfSha256(bytes.bytes))).toBeUndefined();
@@ -252,30 +257,85 @@ describe("importPdf", () => {
   it("names a PDF after its file when asked and no DOI or arXiv id is found, then reports it as repeated", async () => {
     const library = await host();
     const input = { ...pdf("A paper with no identifier"), fileName: "Learning_to_rank.pdf", orFileName: true };
-    const first = await importPdf(library, pagesOf, lookup(), input);
+    const first = await importPdf(library, pagesOf, noTitles, lookup(), input);
     const papers = listPapers(library.library);
     expect(papers).toHaveLength(1);
     expect(papers[0]?.csl.title).toBe("Learning to rank");
     expect(papers[0]?.sha256).toBe(pdfSha256(input.bytes));
-    expect(first).toEqual({ added: ["Learning to rank"], repeated: [], problems: [], paperIds: [papers[0]?.id], fromFileName: true });
+    expect(first).toEqual({ added: ["Learning to rank"], repeated: [], problems: [], paperIds: [papers[0]?.id], titleGuessedFrom: "file-name" });
     expect(await library.readPaperFile(pdfSha256(input.bytes))).toBeDefined();
-    const again = await importPdf(library, pagesOf, lookup(), input);
+    const again = await importPdf(library, pagesOf, noTitles, lookup(), input);
     expect(again).toEqual({ added: [], repeated: ["Learning to rank"], problems: [], paperIds: [papers[0]?.id] });
     await library.close();
   });
 
   it("names a PDF after its file when asked and its DOI cannot be looked up", async () => {
     const library = await host();
-    const result = await importPdf(library, pagesOf, lookup(), { ...pdf("doi:10.5555/kowhai-does-not-exist"), orFileName: true });
+    const result = await importPdf(library, pagesOf, noTitles, lookup(), { ...pdf("doi:10.5555/kowhai-does-not-exist"), orFileName: true });
     expect(result.added).toEqual(["paper"]);
-    expect(result.fromFileName).toBe(true);
+    expect(result.titleGuessedFrom).toBe("file-name");
     expect(listPapers(library.library).map((paper) => paper.csl.title)).toEqual(["paper"]);
+    await library.close();
+  });
+
+  it("names a PDF after the title stored in it when asked and no DOI or arXiv id is found", async () => {
+    const library = await host();
+    const input = { ...pdf("A paper with no identifier"), fileName: "rom_v3_final.pdf", orFileName: true };
+    const result = await importPdf(library, pagesOf, storedTitle("Reduced-order models of reactor cooling"), lookup(), input);
+    const papers = listPapers(library.library);
+    expect(papers.map((paper) => paper.csl.title)).toEqual(["Reduced-order models of reactor cooling"]);
+    expect(result).toEqual({
+      added: ["Reduced-order models of reactor cooling"],
+      repeated: [],
+      problems: [],
+      paperIds: [papers[0]?.id],
+      titleGuessedFrom: "pdf-metadata",
+    });
+    await library.close();
+  });
+
+  it("names a PDF after its file when the title stored in it is not a real title", async () => {
+    const library = await host();
+    const input = { ...pdf("A paper with no identifier"), fileName: "Learning_to_rank.pdf", orFileName: true };
+    const result = await importPdf(library, pagesOf, storedTitle("Microsoft Word - draft.docx"), lookup(), input);
+    expect(result.added).toEqual(["Learning to rank"]);
+    expect(result.titleGuessedFrom).toBe("file-name");
+    await library.close();
+  });
+
+  it("adds two PDFs that share a template title as two papers", async () => {
+    const library = await host();
+    const template = storedTitle("Paper Title (use style: paper title)");
+    const first = await importPdf(library, pagesOf, template, lookup(), { ...pdf("Gas plumes on platforms"), fileName: "gas_plumes.pdf", orFileName: true });
+    const second = await importPdf(library, pagesOf, template, lookup(), { ...pdf("Wind loads on topsides"), fileName: "wind_loads.pdf", orFileName: true });
+    expect([first.added, second.added]).toEqual([["gas plumes"], ["wind loads"]]);
+    expect(second.problems).toEqual([]);
+    expect(listPapers(library.library)).toHaveLength(2);
+    await library.close();
+  });
+
+  it("names a PDF after its file when its stored title belongs to a paper with another file", async () => {
+    const library = await host();
+    const shared = storedTitle("Quarterly progress notes");
+    await importPdf(library, pagesOf, shared, lookup(), { ...pdf("March notes"), fileName: "notes_march.pdf", orFileName: true });
+    const second = await importPdf(library, pagesOf, shared, lookup(), { ...pdf("June notes"), fileName: "notes_june.pdf", orFileName: true });
+    expect(second).toMatchObject({ added: ["notes june"], problems: [], titleGuessedFrom: "file-name" });
+    expect(listPapers(library.library).map((paper) => paper.csl.title).sort()).toEqual(["Quarterly progress notes", "notes june"]);
+    await library.close();
+  });
+
+  it("reads the stored title only when it has to guess one", async () => {
+    const library = await host();
+    const readTitles = vi.fn(noTitles);
+    await importPdf(library, pagesOf, readTitles, lookup(), { ...pdf("doi:10.1038/nature14539"), orFileName: true });
+    await importPdf(library, pagesOf, readTitles, lookup(), pdf("A paper with no identifier"));
+    expect(readTitles).not.toHaveBeenCalled();
     await library.close();
   });
 
   it("still refuses a PDF it cannot read when asked to name it after its file", async () => {
     const library = await host();
-    const result = await importPdf(library, () => Promise.reject(new Error("bad xref")), lookup(), { ...pdf("x"), orFileName: true });
+    const result = await importPdf(library, () => Promise.reject(new Error("bad xref")), noTitles, lookup(), { ...pdf("x"), orFileName: true });
     expect(result.problems.map((line) => line.message)).toEqual(["無法讀取這個 PDF：bad xref"]);
     expect(listPapers(library.library)).toEqual([]);
     await library.close();
@@ -283,9 +343,9 @@ describe("importPdf", () => {
 
   it("reports a PDF it cannot read or look up, and adds nothing", async () => {
     const library = await host();
-    const unreadable = await importPdf(library, () => Promise.reject(new Error("bad xref")), lookup(), pdf("x"));
+    const unreadable = await importPdf(library, () => Promise.reject(new Error("bad xref")), noTitles, lookup(), pdf("x"));
     expect(unreadable.problems.map((line) => line.message)).toEqual(["無法讀取這個 PDF：bad xref"]);
-    const missing = await importPdf(library, pagesOf, lookup(), pdf("doi:10.5555/kowhai-does-not-exist"));
+    const missing = await importPdf(library, pagesOf, noTitles, lookup(), pdf("doi:10.5555/kowhai-does-not-exist"));
     expect(missing.problems).toHaveLength(1);
     expect(missing.problems[0]?.message).toMatch(/^查不到它的資料（.+），請在下方貼上它的 DOI$/u);
     expect(listPapers(library.library)).toEqual([]);
@@ -373,7 +433,7 @@ describe("imports that cannot keep the PDF", () => {
   it("adds no paper for a PDF that could not be stored", async () => {
     const library = await host();
     vi.spyOn(library, "savePaperFile").mockRejectedValue(new Error("ENOSPC"));
-    await expect(importPdf(library, pagesOf, lookup(), pdf("doi:10.1038/nature14539"))).rejects.toThrow("ENOSPC");
+    await expect(importPdf(library, pagesOf, noTitles, lookup(), pdf("doi:10.1038/nature14539"))).rejects.toThrow("ENOSPC");
     expect(listPapers(library.library)).toEqual([]);
     await library.close();
   });

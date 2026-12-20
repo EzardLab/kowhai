@@ -12,8 +12,8 @@ import {
   findIdentifiers,
   identifyPdf,
   pagesSearched,
-  paperFromFileName,
   parseZoteroExport,
+  pdfPaperWithGuessedTitle,
   type ExportResult,
   type FileAttachOutcome,
   type ImportOutcome,
@@ -21,6 +21,8 @@ import {
   type ImportProblem,
   type MetadataLookup,
   type PageTextReader,
+  type PdfTitleReader,
+  type PdfTitleSource,
 } from "@kowhai/importer";
 import {
   importChannels,
@@ -200,6 +202,7 @@ function problem(where: string, message: string): ImportReport {
 export async function importPdf(
   host: LibraryHost,
   readPages: PageTextReader,
+  readTitles: PdfTitleReader,
   lookup: MetadataLookup,
   input: ImportPdfInput,
 ): Promise<ImportReport> {
@@ -215,8 +218,10 @@ export async function importPdf(
       return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
     }
   }
-  const paper = found.ok ? found.paper : paperFromFileName(input.fileName);
   const by = host.owner().id;
+  const { paper, titleFrom }: { readonly paper: ImportedPaper; readonly titleFrom?: PdfTitleSource } = found.ok
+    ? { paper: found.paper }
+    : pdfPaperWithGuessedTitle(host.library, by, input.fileName, await readTitles(input.bytes), found.file.sha256);
   const refused = importedPdfRefusal(host.library, by, paper, found.file.sha256);
   if (refused === undefined || refused.kind === "already-in-library") {
     await host.savePaperFile(input.bytes);
@@ -229,7 +234,7 @@ export async function importPdf(
         ...nothing,
         added: [paperLabel(outcome.paper)],
         paperIds: [outcome.paper.id],
-        ...(found.ok || outcome.kind === "attached" ? {} : { fromFileName: true }),
+        ...(titleFrom === undefined || outcome.kind === "attached" ? {} : { titleGuessedFrom: titleFrom }),
       };
     case "already-in-library":
       return { ...nothing, repeated: [paperLabel(outcome.paper)], paperIds: [outcome.paper.id] };
@@ -301,10 +306,10 @@ export function importIdentifiersCall(lookup: MetadataLookup): LibraryCall<strin
   };
 }
 
-export function importPdfCall(readPages: PageTextReader, lookup: MetadataLookup): LibraryCall<ImportPdfInput, ImportReport> {
+export function importPdfCall(readPages: PageTextReader, readTitles: PdfTitleReader, lookup: MetadataLookup): LibraryCall<ImportPdfInput, ImportReport> {
   return {
     channel: importChannels.pdf,
     parse: parsePdfInput,
-    run: (host, input) => importPdf(host, readPages, lookup, input),
+    run: (host, input) => importPdf(host, readPages, readTitles, lookup, input),
   };
 }
