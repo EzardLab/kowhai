@@ -34,6 +34,7 @@ import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type P
 import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
 import { claims } from "./claims";
+import { comparisons } from "./comparisons";
 import { summaries } from "./summaries";
 import { findPapers } from "./find-papers";
 import { search } from "./search";
@@ -322,6 +323,7 @@ const bridge: KowhaiBridge = {
   claims,
   summaries,
   tasks,
+  comparisons,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),

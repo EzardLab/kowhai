@@ -8,6 +8,7 @@ import type { ReaderBridge } from "./reader";
 import type { ClaimsBridge } from "./claims";
 import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
+import type { ComparisonsBridge } from "./comparisons";
 import type { SummariesBridge } from "./summaries";
 import type { AgentTerminalBridge } from "./agent-terminal";
 import { isReadingStatus, type ReadingStatus, type ReadingStatusAction, type ReadingStatusOutcome } from "./reading-status-api";
@@ -154,6 +155,7 @@ export interface KowhaiBridge {
   readonly claims: ClaimsBridge;
   readonly summaries: SummariesBridge;
   readonly tasks: TasksBridge;
+  readonly comparisons: ComparisonsBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
   readonly search: SearchBridge;

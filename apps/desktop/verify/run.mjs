@@ -51,6 +51,7 @@ import { readingStatusFeature } from "./features/reading-status.mjs";
 import { searchEverythingFeature } from "./features/search-everything.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
+import { comparisonsFeature } from "./features/comparisons.mjs";
 import { wideWindow } from "./wide-window.mjs";
 import { parseShard, shardOf } from "./shard.mjs";
 
@@ -733,6 +734,7 @@ const features = {
   scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
   "first-run": firstRunFeature,
+  comparisons: comparisonsFeature,
   "open-drive": openDriveFeature,
 };
 

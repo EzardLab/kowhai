@@ -106,7 +106,7 @@ export async function twoColumnNavFeature({ evidence }) {
       checks: [
         { name: "the library shows the folders column beside the list", pass: columnOnLibrary, actual: columnOnLibrary },
         { name: "the icon rail is 48 px wide", pass: railWidth === 48, actual: railWidth },
-        { name: "the paused AI sections sit below the divider", pass: paused.join("|") === "任務|找論文", actual: paused },
+        { name: "the paused AI sections sit below the divider", pass: paused.join("|") === "任務|找論文|比較表", actual: paused },
         { name: "全部論文 counts every paper", pass: allCount === "5", actual: allCount },
         { name: "hovering a rail icon shows its name", pass: tip, actual: tip },
         { name: "picking a folder shows its name as the list's title", pass: folderTitle === "機器學習", actual: folderTitle },

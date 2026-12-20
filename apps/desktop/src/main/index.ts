@@ -19,6 +19,8 @@ import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
 import { readingStatusCall } from "./reading-status-calls";
 import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
+import { serveComparisons } from "./comparison-calls";
+import { electronComparisonExport } from "./comparisons-ipc";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
@@ -253,6 +255,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, paperDetailsCall);
   serveLibraryCall(ipcMain, host, editPaperDetailsCall);
   serveReview(ipcMain, host);
+  serveComparisons(ipcMain, host, electronComparisonExport);
   serveClassify(ipcMain, host);
   serveFindPapers(ipcMain, host, jobs.findPapers);
   serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
