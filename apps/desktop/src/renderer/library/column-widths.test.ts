@@ -23,6 +23,11 @@ describe("moveBorder", () => {
     expect(moveBorder({ venue: 220 }, { ...measured, venue: 0 }, "year", 5)).toEqual({ pdf: 56, author: 149, year: 43, venue: 220 });
   });
 
+  it("trades with the nearest shown column on the left when the one next to it is hidden", () => {
+    expect(moveBorder({}, { ...measured, author: 0 }, "year", -10)).toEqual({ pdf: 46, year: 58, venue: 160 });
+    expect(moveBorder({}, { ...measured, pdf: 0 }, "author", -20)).toEqual({ author: 164, year: 48, venue: 160 });
+  });
+
   it("does not move a border whose column is hidden", () => {
     expect(moveBorder({ venue: 220 }, { ...measured, venue: 0 }, "venue", -5)).toEqual({ venue: 220 });
   });
