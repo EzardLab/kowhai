@@ -49,7 +49,7 @@ interface Entry {
   readonly controller: AbortController;
   state: ActiveJobState;
   jobId: string | undefined;
-  readonly start: () => Promise<void>;
+  readonly start: () => Promise<() => void>;
   readonly drop: () => void;
 }
 
@@ -172,17 +172,20 @@ export class JobScheduler {
       jobId: undefined,
       start: async () => {
         try {
-          settle(
-            await request.run(controller.signal, (jobId) => {
-              entry.jobId = jobId;
-              announce(jobId);
-              this.changed();
-            }),
-          );
+          const value = await request.run(controller.signal, (jobId) => {
+            entry.jobId = jobId;
+            announce(jobId);
+            this.changed();
+          });
+          return () => {
+            announce(undefined);
+            settle(value);
+          };
         } catch (error) {
-          fail(error);
-        } finally {
-          announce(undefined);
+          return () => {
+            announce(undefined);
+            fail(error);
+          };
         }
       },
       drop: () => {
@@ -204,10 +207,11 @@ export class JobScheduler {
       }
       entry.state = "running";
       this.running.push(entry);
-      void entry.start().finally(() => {
+      void entry.start().then((finish) => {
         this.running.splice(this.running.indexOf(entry), 1);
         this.pump();
         this.changed();
+        finish();
       });
     }
   }
