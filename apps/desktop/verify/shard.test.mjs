@@ -9,7 +9,7 @@ const runScript = join(dirname(fileURLToPath(import.meta.url)), "run.mjs");
 function list(...args) {
   const result = spawnSync(process.execPath, [runScript, "--list", ...args], { encoding: "utf8" });
   expect(result.status, result.stderr).toBe(0);
-  return result.stdout.split("\n").filter((line) => line.length > 0);
+  return result.stdout.split("\n").filter((line) => /^[a-z0-9-]+$/u.test(line));
 }
 
 describe("parseShard", () => {
