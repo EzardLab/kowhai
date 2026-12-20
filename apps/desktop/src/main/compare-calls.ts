@@ -1,5 +1,5 @@
-import { maxCompareQuestions, runCompareJob, type CompareJobError, type CompareJobInput, type CompareJobResult } from "@kowhai/agent-runner";
-import { getComparison, getPaper, listComparisonCells, type Comparison, type ComparisonQuestion, type Library, type Member } from "@kowhai/core";
+import { emptyQuestions, maxCompareQuestions, runCompareJob, type CompareJobError, type CompareJobInput, type CompareJobResult } from "@kowhai/agent-runner";
+import { getComparison, getPaper, type Comparison, type ComparisonQuestion, type Library, type Member } from "@kowhai/core";
 import { agentJobChannels } from "../shared/agent-jobs";
 import { comparisonChannels, parseCompareFillRequest, type CompareFillRequest, type CompareFillStart, type ComparisonFill } from "../shared/comparisons";
 import { jobStart } from "./agent-job-calls";
@@ -38,6 +38,7 @@ export const compareTimeoutMs = 10 * 60_000;
 const stoppedFill = "已停止填寫比較表。";
 export const noPdfMessage = "這篇論文沒有 PDF，AI 沒有內容可讀。";
 const busyMessage = "這一列已經有 AI 在填。";
+const deletedMessage = "比較表已經被刪掉了。";
 
 export function compareFailureMessage(error: CompareJobError): string {
   switch (error.kind) {
@@ -72,15 +73,11 @@ export function compareFailureMessage(error: CompareJobError): string {
 }
 
 const stopsTheWalk: ReadonlySet<CompareJobError["kind"]> = new Set(["not-installed", "bad-cwd", "spawn-failed", "cancelled"]);
+const claudeFailures: ReadonlySet<CompareJobError["kind"]> = new Set(["claude-error", "exited"]);
+export const claudeFailuresInARow = 2;
 
 function failed(comparisonId: string, reason: string, message: string): CompareReport {
   return { ok: false, comparisonId, reason, message };
-}
-
-export function emptyQuestions(library: Library, comparison: Comparison, paperId: string): readonly ComparisonQuestion[] {
-  const cells = listComparisonCells(library, { comparisonId: comparison.id, paperId });
-  const answered = new Set(cells.filter((cell) => cell.state !== "rejected").map((cell) => cell.questionId));
-  return comparison.questions.filter((question) => !answered.has(question.id));
 }
 
 function hasPdf(library: Library, paperId: string): boolean {
@@ -198,7 +195,11 @@ export class CompareService {
   private async walk(comparisonId: string, onlyPaper: string | undefined, signal: AbortSignal, onJobStarted: (jobId: string) => void): Promise<CompareReport> {
     const { library } = this.host;
     const first = getComparison(library, comparisonId);
-    const order = onlyPaper === undefined ? (first?.paperIds ?? []) : [onlyPaper];
+    if (first === undefined) {
+      return failed(comparisonId, "unknown", deletedMessage);
+    }
+    const order = onlyPaper === undefined ? first.paperIds : [onlyPaper];
+    let failuresInARow = 0;
     const skipped: CompareSkip[] = [];
     let filled = 0;
     let dropped = 0;
@@ -214,7 +215,7 @@ export class CompareService {
       }
       const comparison = getComparison(library, comparisonId);
       if (comparison === undefined) {
-        return failed(comparisonId, "unknown", "比較表已經被刪掉了。");
+        return failed(comparisonId, "unknown", deletedMessage);
       }
       const paper = getPaper(library, paperId);
       const questions = emptyQuestions(library, comparison, paperId).slice(0, maxCompareQuestions);
@@ -227,6 +228,9 @@ export class CompareService {
         skipped.push({ paperId, reason: "busy", message: busyMessage });
         continue;
       }
+      if (onlyPaper === undefined) {
+        this.tableLeft.get(comparisonId)?.add(paperId);
+      }
       const outcome = await this.fillPaper(comparison, paperId, paper.csl.title, paper.sha256, questions, signal, (jobId) => {
         startedJobs.push(jobId);
         onJobStarted(jobId);
@@ -237,8 +241,13 @@ export class CompareService {
       }
       if ("skip" in outcome) {
         skipped.push(outcome.skip);
+        failuresInARow = outcome.claudeFailed === true ? failuresInARow + 1 : 0;
+        if (failuresInARow >= claudeFailuresInARow) {
+          return failed(comparisonId, outcome.failure ?? "failed", outcome.skip.message);
+        }
         continue;
       }
+      failuresInARow = 0;
       filled += outcome.filled;
       dropped += outcome.dropped;
     }
@@ -257,7 +266,7 @@ export class CompareService {
     questions: readonly ComparisonQuestion[],
     signal: AbortSignal,
     onJobStarted: (jobId: string) => void,
-  ): Promise<{ readonly filled: number; readonly dropped: number } | { readonly skip: CompareSkip } | { readonly stop: CompareReport }> {
+  ): Promise<{ readonly filled: number; readonly dropped: number } | { readonly skip: CompareSkip; readonly claudeFailed?: boolean; readonly failure?: string } | { readonly stop: CompareReport }> {
     if (sha256 === undefined) {
       return { skip: { paperId, reason: "no-pdf", message: noPdfMessage } };
     }
@@ -294,7 +303,7 @@ export class CompareService {
     if (stopsTheWalk.has(result.error.kind)) {
       return { stop: failed(comparison.id, result.error.kind, message) };
     }
-    return { skip: { paperId, reason: "failed", message } };
+    return { skip: { paperId, reason: "failed", message }, claudeFailed: claudeFailures.has(result.error.kind), failure: result.error.kind };
   }
 }
 

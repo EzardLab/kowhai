@@ -2,12 +2,13 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CompareJobInput, CompareJobResult } from "@kowhai/agent-runner";
-import { addPaper, createComparison, ensureMember, finishJob, listComparisonCells, openLibrary, proposeComparisonCells, startJob, type Library } from "@kowhai/core";
+import { emptyQuestions } from "@kowhai/agent-runner";
+import { addPaper, createComparison, ensureMember, finishJob, isPendingComparisonCell, listComparisonCells, openLibrary, proposeComparisonCells, rejectComparisonCell, removeComparison, startJob, type Library } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { agentJobChannels } from "../shared/agent-jobs";
 import { comparisonChannels } from "../shared/comparisons";
-import { compareFillCall, compareFillJobCall, CompareService, emptyQuestions, serveCompareFill, type CompareHost } from "./compare-calls";
+import { compareFillCall, compareFillJobCall, CompareService, serveCompareFill, type CompareHost } from "./compare-calls";
 import { JobScheduler, queueFullMessage } from "./job-scheduler";
 import type { IpcHandle } from "./library-calls";
 import { LibraryHost } from "./library-host";
@@ -97,7 +98,7 @@ function answerAll(gates: Map<string, Gate> = new Map(), seen: CompareJobInput[]
       throw new Error(cells.message);
     }
     const ended = finishJob(library, job.value.id, { outcome: "succeeded" });
-    return { ok: true, job: ended.ok ? ended.value : job.value, cells: cells.value, dropped: 1 };
+    return { ok: true, job: ended.ok ? ended.value : job.value, cells: cells.value, dropped: 1, answeredMeanwhile: 0 };
   };
 }
 
@@ -241,6 +242,64 @@ describe("CompareService", () => {
     };
     expect(await service(host, missing).fill({ comparisonId: tableId })).toMatchObject({ ok: false, reason: "not-installed", message: "找不到 Claude Code。請先安裝並登入 Claude Code。" });
     expect(runs).toBe(1);
+  });
+});
+
+describe("CompareService while the table changes", () => {
+  it("lets a row request join the table fill for the paper it is filling now, even when that row was full at submit", async () => {
+    const { host, library, tableId, papers } = setup();
+    await service(host).fill({ comparisonId: tableId, paperId: papers[1] });
+    const first = gate();
+    const second = gate();
+    const seen: CompareJobInput[] = [];
+    const compare = service(host, answerAll(new Map([[papers[0], first], [papers[1], second]]), seen));
+    const job = compare.submit({ comparisonId: tableId });
+    if ("ok" in job) {
+      throw new Error("the fill was not queued");
+    }
+    for (const cell of listComparisonCells(library, { comparisonId: tableId, paperId: papers[1] })) {
+      if (isPendingComparisonCell(cell)) {
+        rejectComparisonCell(library, cell, host.owner(), "wrong");
+      }
+    }
+    first.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(seen.map((input) => input.paperId)).toEqual([papers[0], papers[1]]);
+    expect(compare.submit({ comparisonId: tableId, paperId: papers[1] })).toMatchObject({ id: job.id, joined: true });
+    second.open();
+    await job.result;
+    expect(seen.map((input) => input.paperId)).toEqual([papers[0], papers[1], papers[2]]);
+  });
+
+  it("ends the walk after Claude fails twice in a row instead of failing every paper", async () => {
+    const { host, tableId } = setup();
+    let runs = 0;
+    const loggedOut = (library: Library, input: CompareJobInput): Promise<CompareJobResult> => {
+      runs += 1;
+      const job = startJob(library, input.requestedBy, { kind: "compare", paperIds: [input.paperId] });
+      if (job.ok) {
+        input.onJobStarted?.(job.value.id);
+      }
+      return Promise.resolve({ ok: false, job: undefined, error: { kind: "claude-error", message: "Not logged in", sessionId: "s", exitCode: 1 } });
+    };
+    expect(await service(host, loggedOut).fill({ comparisonId: tableId })).toEqual({ ok: false, comparisonId: tableId, reason: "claude-error", message: "Claude Code 回報錯誤：Not logged in" });
+    expect(runs).toBe(2);
+  });
+
+  it("says the table was deleted when it goes while the fill waits in line", async () => {
+    const one = setup();
+    const two = setup();
+    const scheduler = new JobScheduler({ limit: 1 });
+    const hold = gate();
+    const running = service(one.host, answerAll(new Map(one.papers.map((paperId) => [paperId, hold]))), scheduler).submit({ comparisonId: one.tableId });
+    const waiting = service(two.host, answerAll(), scheduler).submit({ comparisonId: two.tableId });
+    if ("ok" in running || "ok" in waiting) {
+      throw new Error("both fills should be queued");
+    }
+    expect(removeComparison(two.library, two.tableId).ok).toBe(true);
+    hold.open();
+    await running.result;
+    expect(await waiting.result).toEqual({ ok: false, comparisonId: two.tableId, reason: "unknown", message: "比較表已經被刪掉了。" });
   });
 });
 

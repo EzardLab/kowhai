@@ -1,4 +1,4 @@
-import { addMember, addPaper, comparisonAnswer, createComparison, isPendingComparisonCell, listComparisonCells, listJobs, openLibrary, verifyComparisonCell, type Comparison, type Library, type Member } from "@kowhai/core";
+import { addMember, addPaper, comparisonAnswer, createComparison, finishJob, isPendingComparisonCell, listComparisonCells, listJobs, openLibrary, proposeComparisonCells, removeComparison, removeComparisonQuestion, startJob, verifyComparisonCell, type Comparison, type Library, type Member } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { AnswerQuestionsResult } from "./compare";
@@ -122,9 +122,54 @@ describe("runCompareJob", () => {
   });
 });
 
+describe("runCompareJob when the table changes during the run", () => {
+  it("stores no answer for a question that was deleted, or for a cell someone filled meanwhile, and keeps the paper's other answers", async () => {
+    const { library, member, paperId, table } = setup();
+    const [solver, sensors, wind] = questionIds(table);
+    const answers = [
+      { questionId: solver, text: "simpleFoam", page: 1, quote: "solved with OpenFOAM simpleFoam" },
+      { questionId: sensors, text: "24 sensors", page: 2, quote: "Twenty-four point sensors were placed" },
+      { questionId: wind, text: "fine mesh", page: 1, quote: "OpenFOAM simpleFoam on a fine mesh" },
+    ];
+    const answer = async (): Promise<AnswerQuestionsResult> => {
+      const removed = removeComparisonQuestion(library, table.id, solver);
+      expect(removed.ok).toBe(true);
+      const other = startJob(library, member.id, { kind: "compare", paperIds: [paperId] });
+      if (!other.ok) {
+        throw new Error(other.message);
+      }
+      const filled = proposeComparisonCells(library, { jobId: other.value.id, comparisonId: table.id, cells: [{ paperId, questionId: sensors, text: "From another device", page: 1, quote: { exact: "Twenty-four", prefix: "", suffix: "" } }] });
+      expect(filled.ok).toBe(true);
+      finishJob(library, other.value.id, { outcome: "succeeded" });
+      return answered(answers)();
+    };
+    const result = await runCompareJob(library, { comparisonId: table.id, tableName: table.name, paperId, requestedBy: member.id, title: "t", pages, questions: table.questions, timeoutMs: 1, answer });
+    expect(result).toMatchObject({ ok: true, dropped: 0, answeredMeanwhile: 2 });
+    if (!result.ok) {
+      return;
+    }
+    expect(result.cells.map((cell) => cell.questionId)).toEqual([wind]);
+    expect(listComparisonCells(library, { comparisonId: table.id, questionId: sensors }).map((cell) => cell.text)).toEqual(["From another device"]);
+    expect(result.job.summary).toBe("1 answer, 0 left out: its quote is not in the paper, 2 not stored: the cell was filled or its question removed meanwhile");
+  });
+
+  it("stores nothing and still ends the job when the table was deleted during the run", async () => {
+    const { library, member, paperId, table } = setup();
+    const [solver] = questionIds(table);
+    const answer = async (): Promise<AnswerQuestionsResult> => {
+      removeComparison(library, table.id);
+      return answered([{ questionId: solver, text: "simpleFoam", page: 1, quote: "solved with OpenFOAM simpleFoam" }])();
+    };
+    const result = await runCompareJob(library, { comparisonId: table.id, tableName: table.name, paperId, requestedBy: member.id, title: "t", pages, questions: table.questions, timeoutMs: 1, answer });
+    expect(result).toMatchObject({ ok: true, cells: [], answeredMeanwhile: 1, job: { outcome: "succeeded" } });
+    expect(listComparisonCells(library)).toEqual([]);
+  });
+});
+
 describe("compareJobLine", () => {
   it("says how many answers were kept and left out", () => {
     expect(compareJobLine(1, 0)).toBe("1 answer, 0 left out: its quote is not in the paper");
     expect(compareJobLine(3, 2)).toBe("3 answers, 2 left out: its quote is not in the paper");
+    expect(compareJobLine(1, 0, 1)).toBe("1 answer, 0 left out: its quote is not in the paper, 1 not stored: the cell was filled or its question removed meanwhile");
   });
 });

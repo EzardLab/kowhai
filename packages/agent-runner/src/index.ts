@@ -38,5 +38,5 @@ export { compareJsonSchema, maxCompareQuestions, parseCompareOutput } from "./bo
 export type { CompareParse, RawAnswer } from "./boundaries/compare-output";
 export { answerQuestions, checkAnswers, comparePrompt, supportedAnswers } from "./compare";
 export type { AnswerQuestionsError, AnswerQuestionsOptions, AnswerQuestionsResult, CheckedAnswer, CompareQuestion } from "./compare";
-export { compareJobLine, runCompareJob, toProposedCell } from "./compare-job";
+export { compareJobLine, emptyQuestions, runCompareJob, toProposedCell } from "./compare-job";
 export type { CompareJobError, CompareJobInput, CompareJobResult } from "./compare-job";
