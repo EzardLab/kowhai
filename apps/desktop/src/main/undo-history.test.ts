@@ -195,7 +195,7 @@ describe("one action is one step, with its label", () => {
   it("tells nothing and keeps no step when the call wrote nothing", async () => {
     const { history } = world();
     await history.record({ kind: "edit", label: "新增資料夾" }, () => undefined);
-    expect(history.state).toEqual({ undo: null, redo: null, news: null });
+    expect(history.state).toEqual({ undo: null, redo: null, undoStep: null, redoStep: null, news: null });
   });
 });
 
