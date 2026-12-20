@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaperSyncSummary, SyncOverview, SyncStatus } from "../../shared/bridge";
-import { describeSchedule, describeSync, shortSync } from "./sync-status";
+import { describeRemote, describeSchedule, describeSync, shortSync } from "./sync-status";
 
 const status = (overrides: Partial<SyncStatus>): SyncStatus => ({
   mode: "folder",
@@ -62,6 +62,39 @@ describe("describeSync", () => {
     expect(describeSync(status({ papers: papers({ notUploadedYet: 3, damaged: 1 }) }))).toBe(
       "已同步，3 篇論文的 PDF 還沒傳到雲端，要等有這個檔案的電腦開著 Kowhai 同步，1 個 PDF 檔案內容不對，沒有同步",
     );
+  });
+});
+
+describe("describeSync with the Kowhai cloud", () => {
+  const cloud = (overrides: Partial<SyncStatus>) => describeSync(status({ mode: "cloud", ...overrides }));
+
+  it("names the Kowhai cloud, not Google Drive", () => {
+    expect(cloud({ state: "never" })).toBe("使用 Kowhai 雲端，還沒同步過");
+    expect(cloud({ state: "failed", problem: "offline" })).toBe("連不上 Kowhai 雲端，請檢查網路，稍後會自動再試");
+    expect(cloud({ state: "failed", problem: "rate-limited" })).toBe("Kowhai 雲端暫時限制同步次數，稍後會自動再試");
+    expect(cloud({ state: "failed", problem: "server" })).toBe("Kowhai 雲端暫時出錯，稍後會自動再試");
+  });
+
+  it("says the cloud is full the way it says Drive is full", () => {
+    expect(cloud({ state: "failed", problem: "cloud-full" })).toBe("Kowhai 雲端已滿（空間或這個月的寫入次數用完了），稍後會自動再試");
+    expect(cloud({ papers: papers({ uploaded: 1, failed: 2, problem: "cloud-full" }) })).toBe(
+      "已同步，上傳 1 個 PDF，有 2 個 PDF 沒有同步：Kowhai 雲端已滿（空間或這個月的寫入次數用完了），稍後會再試",
+    );
+  });
+
+  it("asks for the right token instead of a Google sign-in", () => {
+    expect(cloud({ state: "failed", problem: "cloud-token" })).toBe("Kowhai 雲端不接受這個同步金鑰，請檢查 KOWHAI_SYNC_TOKEN");
+    expect(shortSync(status({ mode: "cloud", state: "failed", problem: "cloud-token" }))).toBe("金鑰無效");
+  });
+});
+
+describe("describeRemote", () => {
+  it("says where the library syncs to", () => {
+    expect(describeRemote(null)).toBe("");
+    expect(describeRemote(status({ mode: "off" }))).toBe("");
+    expect(describeRemote(status({ mode: "drive" }))).toBe("同步到 Google Drive");
+    expect(describeRemote(status({ mode: "folder" }))).toBe("同步到測試資料夾");
+    expect(describeRemote(status({ mode: "cloud" }))).toBe("同步到 Kowhai 雲端（開發測試用）");
   });
 });
 

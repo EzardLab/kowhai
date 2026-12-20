@@ -7,6 +7,7 @@ onlyBuiltDependencies:
   - electron
   - esbuild
   - node-pty
+  - workerd
 
 packageExtensions:
   "@peculiar/utils@2":

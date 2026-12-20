@@ -73,6 +73,20 @@ module.exports = {
       to: { dependencyTypes: ["core"] },
     },
     {
+      name: "sync-worker-runtime-only",
+      severity: "error",
+      comment: "apps/sync-worker/worker runs on Cloudflare Workers, which has no Node modules and cannot load workspace packages. Use Web APIs and cloudflare:workers only.",
+      from: { path: "^apps/sync-worker/worker/" },
+      to: { pathNot: "^(cloudflare:workers$|apps/sync-worker/worker/)" },
+    },
+    {
+      name: "local-cloud-only-in-tests",
+      severity: "error",
+      comment: "apps/sync-worker runs the Kowhai cloud Worker in Miniflare for tests. The desktop app reaches the cloud through CloudflareStore from @kowhai/sync; only its tests, e2e and verify code may start a local cloud.",
+      from: { path: "^apps/desktop/", pathNot: ["\\.test\\.tsx?$", "^apps/desktop/(e2e|verify)/"] },
+      to: { path: "^apps/sync-worker/" },
+    },
+    {
       name: "core-no-node",
       severity: "error",
       comment: "packages/core has no files, network or process access, so it stays testable. Do that work in packages/sync, packages/agent-runner or apps/desktop/src/main.",
@@ -126,7 +140,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "(^|/)(out|dist|test-results|playwright-report)/|^packages/reader-bridge/public/" },
+    builtInModules: { add: ["cloudflare:workers"] },
+    exclude: { path: "(^|/)(out|dist|test-results|playwright-report|\\.cloudflare)/|^packages/reader-bridge/public/" },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     enhancedResolveOptions: {

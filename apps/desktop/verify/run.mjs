@@ -41,6 +41,7 @@ import { libraryColumnsFeature } from "./features/library-columns.mjs";
 import { libraryKeyboardFeature } from "./features/library-keyboard.mjs";
 import { sidePanelsFeature } from "./features/side-panels.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
+import { syncCloudFeature } from "./features/sync-cloud.mjs";
 import { openDriveFeature } from "./features/open-drive.mjs";
 import { agentSocketFeature } from "./features/agent-socket.mjs";
 import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
@@ -731,6 +732,7 @@ const features = {
   "library-keyboard": libraryKeyboardFeature,
   "side-panels": sidePanelsFeature,
   "sync-progress": syncProgressFeature,
+  "sync-cloud": syncCloudFeature,
   "agent-socket": agentSocketFeature,
   "folder-suggestions": folderSuggestionsFeature,
   "library-mcp": libraryMcpFeature,

@@ -9,6 +9,8 @@ export type { SchedulerTimers, SyncSchedulerOptions, SyncSchedulerStatus } from 
 export { GoogleDriveStore, defaultDriveApiBase, driveFileScope, driveFolderPage } from "./google-drive-store";
 export type { AccessTokenProvider, GoogleDriveStoreOptions } from "./google-drive-store";
 export { LocalFolderStore } from "./local-folder-store";
+export { CloudflareStore, packDeviceFile, unpackDeviceFile } from "./cloudflare-store";
+export type { CloudflareStoreOptions } from "./cloudflare-store";
 export {
   GoogleSignInError,
   GoogleTokenSource,
@@ -28,4 +30,4 @@ export { LocalPaperFiles } from "./local-paper-files";
 export { PaperFileSync, paperFileHashes } from "./paper-file-sync";
 export type { DamagedPaperFile, PaperFileSyncFailure, PaperFileSyncOptions, PaperFileSyncReport, PaperFileSyncResult, UploadProgress } from "./paper-file-sync";
 export { syncProblemOf } from "./sync-problem";
-export type { FailureFacts, SyncProblem } from "./sync-problem";
+export type { FailureFacts, SyncProblem, SyncRemote } from "./sync-problem";

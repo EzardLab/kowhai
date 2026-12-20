@@ -3,7 +3,7 @@ import type { LibraryNote } from "../hooks/use-library-note";
 import { useGoogleAccount } from "../hooks/use-google-account";
 import { useSyncOverview } from "../hooks/use-sync-overview";
 import { Button, Icon } from "../ui";
-import { describeSchedule, describeSync } from "./sync-status";
+import { describeRemote, describeSchedule, describeSync } from "./sync-status";
 
 function GoogleControls(props: {
   readonly account: GoogleAccountStatus | null;
@@ -52,6 +52,7 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
   const schedule = useSyncOverview();
   const shownError = error ?? google.error ?? schedule.error;
   const scheduleLines = describeSchedule(schedule.overview, schedule.now);
+  const remote = describeRemote(status);
   return (
     <section className="screen sync-screen" aria-label="同步" data-testid="sync-screen">
       <div className="screen-head">
@@ -82,6 +83,11 @@ export function SyncScreen({ library }: { readonly library: LibraryNote }) {
             立即同步
           </Button>
         </div>
+        {remote === "" ? null : (
+          <div className="sync-muted" data-testid="sync-remote" data-mode={status?.mode ?? "loading"}>
+            {remote}
+          </div>
+        )}
         {scheduleLines.length === 0 ? null : (
           <div className="sync-schedule sync-muted" data-testid="sync-schedule">
             {scheduleLines.map((line) => (

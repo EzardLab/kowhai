@@ -1,0 +1,24 @@
+{
+  "name": "@kowhai/sync-worker",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./testing": "./src/local-cloud.ts",
+    "./local-cloud-server": "./src/local-cloud-server.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p worker/tsconfig.json"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@kowhai/sync": "workspace:*",
+    "cf": "^1.2.0",
+    "miniflare": "^5.20261216.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "yjs": "^13.6.33"
+  }
+}
