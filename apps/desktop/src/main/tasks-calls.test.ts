@@ -1,4 +1,4 @@
-import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, rejectClaim, startJob, type Library, type Member, type NewJob, type Result } from "@kowhai/core";
+import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, proposeSummary, rejectClaim, startJob, verifySummary, type Library, type Member, type NewJob, type Result } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { isTaskList } from "../shared/tasks";
@@ -61,6 +61,16 @@ describe("listTasks", () => {
     must(rejectClaim(library, first, owner, "not useful"));
     expect(listTasks(library, [])[0]).toMatchObject({ proposed: 2, waiting: 1 });
   });
+
+  it("counts a summary job's summary, waiting until a person confirms it", () => {
+    const { library, owner, paperId, start } = setup();
+    const job = start({ kind: "summarize", paperIds: [paperId] });
+    const summary = must(proposeSummary(library, { jobId: job, paperId, text: "One. Two. Three." }));
+    must(finishJob(library, job, { outcome: "succeeded" }));
+    expect(listTasks(library, [])[0]).toMatchObject({ kind: "summarize", proposed: 1, waiting: 1 });
+    must(verifySummary(library, summary, owner));
+    expect(listTasks(library, [])[0]).toMatchObject({ proposed: 1, waiting: 0 });
+  });
 });
 
 describe("taskProblem", () => {
@@ -69,6 +79,7 @@ describe("taskProblem", () => {
     expect(taskProblem("claude-error: Please log in: /login")).toBe("Claude Code 回報錯誤：Please log in: /login");
     expect(taskProblem("No paper p1")).toBe("No paper p1");
     expect(taskProblem(undefined)).toBe("沒有留下失敗的原因。");
+    expect(taskProblem("no-support")).toContain("找不到出處");
   });
 });
 

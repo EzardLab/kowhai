@@ -5,9 +5,11 @@ import { useClassify } from "../hooks/use-classify";
 import { useFindPapers } from "../hooks/use-find-papers";
 import { useReview } from "../hooks/use-review";
 import { useTasks } from "../hooks/use-tasks";
+import { useWaitingSummaries } from "../hooks/use-waiting-summaries";
 import { readerJumps } from "../reader/reader-jump";
 import { FolderSuggestions } from "../review/FolderSuggestions";
 import { PaperClaims } from "../review/PaperClaims";
+import { WaitingSummaries } from "../summary/WaitingSummaries";
 import { TaskList } from "./TaskList";
 import { allTasks, askedPlaces, firstPlace, placeAfterClaims, resultPlace, type TaskPlace } from "./task-places";
 import { TaskQueue } from "./TaskQueue";
@@ -18,17 +20,20 @@ export function TasksScreen({ onOpenReader }: { readonly onOpenReader: () => voi
   const review = useReview();
   const folders = useClassify();
   const found = useFindPapers();
+  const summaries = useWaitingSummaries();
   const [place, setPlace] = useState<TaskPlace | null>(() => askedPlaces.pending());
   const papers = review.papers ?? [];
   const waiting = {
     folders: folders.suggestions?.length ?? 0,
     found: groupCandidates(found.candidates ?? []).pending.length,
+    summaries: summaries.summaries?.length ?? 0,
     papers,
   };
   const loaded =
     (review.papers !== null || review.error !== null) &&
     (folders.suggestions !== null || folders.error !== null) &&
-    (found.candidates !== null || found.error !== null);
+    (found.candidates !== null || found.error !== null) &&
+    (summaries.summaries !== null || summaries.error !== null);
   if (place === null && loaded) {
     setPlace(firstPlace(waiting));
   }
@@ -51,6 +56,8 @@ export function TasksScreen({ onOpenReader }: { readonly onOpenReader: () => voi
         return <FolderSuggestions {...folders} />;
       case "found":
         return <FoundPapers {...found} />;
+      case "summaries":
+        return <WaitingSummaries {...summaries} />;
       case "tasks":
         return taskList(place);
       case "paper": {

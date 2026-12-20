@@ -25,7 +25,7 @@ const units: Readonly<Record<TaskKind, string>> = {
   "find-papers": "篇論文",
   "extract-claims": "則論點",
   classify: "個資料夾建議",
-  summarize: "項結果",
+  summarize: "份摘要",
   compare: "格答案",
 };
 

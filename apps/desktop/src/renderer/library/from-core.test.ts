@@ -77,4 +77,20 @@ describe("libraryPapers", () => {
       { id: "p2", title: "Second", authors: "作者不明", venue: "arXiv 2409.01234", hasPdf: false, tags: [], personCount: 1, agentCount: 1, pendingCount: 1 },
     ]);
   });
+
+  it("carries the reading status, leaving unread papers without one", () => {
+    const rows = libraryPapers({
+      papers: [
+        paper("p1", { type: "article", title: "First" }, { reading: "read" }),
+        paper("p2", { type: "article", title: "Second" }, { reading: "reading" }),
+        paper("p3", { type: "article", title: "Third" }, { reading: "unread" }),
+        paper("p4", { type: "article", title: "Fourth" }),
+      ],
+      annotations: [],
+      claims: [],
+      collections: [],
+    });
+    expect(rows.map((row) => row.reading)).toEqual(["read", "reading", undefined, undefined]);
+    expect(rows[2]).not.toHaveProperty("reading");
+  });
 });
