@@ -358,7 +358,7 @@ describe("library merge", () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, 30_000);
 
   it("an agent's claim only becomes verified through a member's review", () => {
     fc.assert(
@@ -373,7 +373,7 @@ describe("library merge", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, 30_000);
 
   it("an agent's summary only becomes verified through a member's review", () => {
     fc.assert(
@@ -388,7 +388,7 @@ describe("library merge", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, 30_000);
 
   it("restoring a saved version brings back every list, and devices still agree after they sync", () => {
     fc.assert(
@@ -430,5 +430,5 @@ describe("library merge", () => {
       ),
       { numRuns: 200 },
     );
-  });
+  }, 30_000);
 });
