@@ -26,6 +26,8 @@ export {
   removePaperCollection,
   renamePaperCollection,
 } from "./paper-collections";
+export { currentSummary, getSummary, isPendingSummary, listSummaries, proposeSummary, rejectSummary, verifySummary } from "./paper-summaries";
+export type { SummaryEdit, SummaryFilter, SummaryProposal } from "./paper-summaries";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { getReadingStatus, setReadingStatus, startReading } from "./reading-status";
