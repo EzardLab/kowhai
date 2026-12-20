@@ -126,6 +126,7 @@ describe("a related-papers search", () => {
       ...relatedPapersInput({ ...seed, paperId: "missing" }),
       requestedBy: memberId,
       lookup: fakeLookup(),
+      timeoutMs: 15_000,
       find: () => Promise.reject(new Error("should not run")),
     });
     expect(result.ok).toBe(false);
