@@ -58,6 +58,8 @@ Ideas from comparing with Zotero groups, not yet decided:
 - **Warn before Drive is full.** The sync screen shows how much the library's PDFs take and who uploaded them, and lets a person keep a large PDF on one computer only.
 - **One paper, several libraries.** A paper in a personal and a shared library is recognised by DOI or `sha256` and links to the other library's annotations, instead of being copied.
 
+**A second sync backend on Cloudflare.** Decided 2026-12-20: Google Drive stays the default for personal libraries, and a shared library can live on Cloudflare instead (a Worker, one Durable Object per library for the file index, R2 for device files and PDFs). One library has one backend at a time, and a library can move from one to the other. This avoids the Picker question below for shared libraries. The prototype is #216; Ezard merges anything Cloudflare-related himself.
+
 **Check first:** with only the `drive.file` scope, Kowhai cannot see files someone else shared. A member may have to pick the shared folder once through the Google Picker to grant access. Build a small prototype with two Google accounts before writing the sharing decision; its result decides whether sharing uses a shared Drive folder at all.
 
 ### Other deferred work
