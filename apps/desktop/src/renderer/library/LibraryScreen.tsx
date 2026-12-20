@@ -3,6 +3,7 @@ import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import { PaperNote } from "../notes/PaperNote";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { AttachPdf, type AttachPdfHandler } from "./AttachPdf";
 import { extractButton, extractionLine } from "./claims-extraction";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
@@ -39,6 +40,7 @@ export interface LibraryScreenProps {
   readonly onOpenReview?: (paperId: string) => void;
   readonly noted?: ReadonlySet<string>;
   readonly onShowReader?: () => void;
+  readonly onAttachPdf?: AttachPdfHandler;
 }
 
 const noNotes: ReadonlySet<string> = new Set();
@@ -112,12 +114,14 @@ function PaperDetail({
   claims,
   onOpenReview,
   onShowReader,
+  onAttachPdf,
 }: {
   readonly paper: LibraryPaper;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
   readonly claims: ExtractClaimsState | undefined;
   readonly onOpenReview: ((paperId: string) => void) | undefined;
   readonly onShowReader: (() => void) | undefined;
+  readonly onAttachPdf: AttachPdfHandler | undefined;
 }) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)
@@ -137,6 +141,7 @@ function PaperDetail({
       <p className="paper-detail-source" data-testid="paper-pdf" data-pdf={paper.hasPdf}>
         {paper.hasPdf ? "有 PDF" : "僅書目，沒有 PDF"}
       </p>
+      {onAttachPdf === undefined ? null : <AttachPdf key={paper.id} paperId={paper.id} hasPdf={paper.hasPdf} onAttach={onAttachPdf} />}
       <div className="paper-detail-row">
         <Button
           variant="primary"
@@ -172,7 +177,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader }: LibraryScreenProps) {
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onAttachPdf }: LibraryScreenProps) {
   const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
@@ -245,7 +250,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} />}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} onAttachPdf={onAttachPdf} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
