@@ -7,7 +7,7 @@ const paper: LibraryPaper = { id: "p1", title: "Wind and gas", authors: "Lee", h
 
 describe("MarkedDetails", () => {
   it("says why the details cannot be edited when they failed to load", () => {
-    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} error="Error: Main returned unexpected paper details" onEdit={() => undefined} />);
+    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} missing={false} error="Error: Main returned unexpected paper details" onEdit={() => undefined} />);
     expect(html).toContain('data-testid="paper-details-load-error"');
     expect(html).toContain("Main returned unexpected paper details");
   });
@@ -17,15 +17,22 @@ describe("MarkedDetails", () => {
       values: { title: "Wind and gas", authors: [{ family: "Lee" }], year: 2024, venue: null, doi: null, abstract: null },
       edits: { doi: { by: "Ezard", at: "2026-12-20T00:00:00.000Z" } },
     };
-    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={view} error={null} onEdit={() => undefined} />);
+    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={view} missing={false} error={null} onEdit={() => undefined} />);
     expect(html).toContain('data-testid="paper-detail-cleared"');
     expect(html).toContain("DOI已清空");
     expect(html).toContain('data-detail="doi"');
     expect(html).not.toContain("期刊或會議已清空");
   });
 
-  it("shows no error while the details load", () => {
-    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} error={null} onEdit={() => undefined} />);
+  it("says the paper is gone when main finds no details for it", () => {
+    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} missing error={null} onEdit={() => undefined} />);
+    expect(html).toContain('data-testid="paper-details-missing"');
+    expect(html).toContain("找不到這篇論文");
+  });
+
+  it("shows no reason while the details load", () => {
+    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} missing={false} error={null} onEdit={() => undefined} />);
     expect(html).not.toContain("paper-details-load-error");
+    expect(html).not.toContain("paper-details-missing");
   });
 });

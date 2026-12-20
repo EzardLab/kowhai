@@ -1,7 +1,7 @@
 import { addMember, addPaper, editPaperDetails, openLibrary, type Library } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import type { PaperDetailsEdit, PaperDetailValues } from "../../shared/paper-details-api";
+import type { PaperDetailName, PaperDetailsEdit, PaperDetailValues } from "../../shared/paper-details-api";
 import { checkForm, editNote, emptyTitleError, formFrom, parseAuthors, type DetailsForm } from "./paper-details-form";
 
 const values: PaperDetailValues = {
@@ -43,7 +43,7 @@ describe("parseAuthors", () => {
 
 describe("checkForm", () => {
   it("sends only the details that changed", () => {
-    expect(checkForm(values, formFrom(values))).toEqual({ ok: true, edit: {} });
+    expect(checkForm(values, formFrom(values))).toEqual({ ok: true, reset: [], edit: {} });
     expect(checkForm(values, changed({ title: " New title ", year: "2024", abstract: "Short." }))).toEqual({
       ok: true,
       edit: { title: "New title", year: 2024, abstract: "Short." },
@@ -59,7 +59,14 @@ describe("checkForm", () => {
       ok: true,
       edit: { venue: null, doi: null, year: null, authors: [] },
     });
-    expect(checkForm({ ...values, abstract: "Old." }, { ...formFrom({ ...values, abstract: "Old." }), abstract: "" })).toEqual({ ok: true, edit: { abstract: null } });
+    expect(checkForm({ ...values, abstract: "Old." }, { ...formFrom({ ...values, abstract: "Old." }), abstract: "" })).toEqual({ ok: true, reset: [], edit: { abstract: null } });
+  });
+
+  it("goes back to the imported value when a field someone edited is emptied", () => {
+    const edited = new Set<PaperDetailName>(["venue", "title"]);
+    expect(checkForm(values, changed({ venue: "", doi: "" }), edited)).toEqual({ ok: true, reset: ["venue"], edit: { doi: null } });
+    expect(checkForm(values, changed({ title: " " }), edited)).toEqual({ ok: true, reset: ["title"], edit: {} });
+    expect(checkForm(values, changed({ venue: "Nature" }), edited)).toEqual({ ok: true, reset: [], edit: { venue: "Nature" } });
   });
 
   it("says a title cannot be empty instead of dropping the change", () => {
@@ -69,8 +76,8 @@ describe("checkForm", () => {
   it("keeps literal author names with commas or semicolons as they were", () => {
     const team: PaperDetailValues = { ...values, authors: [{ literal: "Huldra Team, Equinor" }, { literal: "Wind; Gas Group" }, { family: "Lee" }] };
     const initial = formFrom(team);
-    expect(checkForm(team, initial)).toEqual({ ok: true, edit: {} });
-    expect(checkForm(team, { ...initial, title: "New" })).toEqual({ ok: true, edit: { title: "New" } });
+    expect(checkForm(team, initial)).toEqual({ ok: true, reset: [], edit: {} });
+    expect(checkForm(team, { ...initial, title: "New" })).toEqual({ ok: true, reset: [], edit: { title: "New" } });
     expect(checkForm(team, { ...initial, authors: `${initial.authors}; Smith, Ann` })).toEqual({
       ok: true,
       edit: { authors: [{ literal: "Huldra Team, Equinor" }, { literal: "Wind; Gas Group" }, { family: "Lee" }, { family: "Smith", given: "Ann" }] },

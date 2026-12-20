@@ -14,6 +14,7 @@ describe("parsePaperDetailsChange", () => {
     });
     expect(parsePaperDetailsChange({ paperId: "p1", edit: {} })).toEqual({ paperId: "p1", edit: {} });
     expect(parsePaperDetailsChange({ paperId: "p1", edit: { year: null } })).toEqual({ paperId: "p1", edit: { year: null } });
+    expect(parsePaperDetailsChange({ paperId: "p1", edit: {}, reset: ["venue", "title"] })).toEqual({ paperId: "p1", edit: {}, reset: ["venue", "title"] });
   });
 
   it("refuses shapes main cannot pass on", () => {
@@ -29,6 +30,9 @@ describe("parsePaperDetailsChange", () => {
     expect(parsePaperDetailsChange({ paperId: "p1", edit: { authors: "Lee" } })).toBeUndefined();
     expect(parsePaperDetailsChange({ paperId: "p".repeat(201), edit: {} })).toBeUndefined();
     expect(parsePaperDetailsChange({ paperId: "p1", edit: { abstract: "x".repeat(20_001) } })).toBeUndefined();
+    expect(parsePaperDetailsChange({ paperId: "p1", edit: {}, reset: ["keyword"] })).toBeUndefined();
+    expect(parsePaperDetailsChange({ paperId: "p1", edit: {}, reset: "venue" })).toBeUndefined();
+    expect(parsePaperDetailsChange({ paperId: "p1", edit: {}, reset: ["venue", "venue", "venue", "venue", "venue", "venue", "venue"] })).toBeUndefined();
   });
 });
 

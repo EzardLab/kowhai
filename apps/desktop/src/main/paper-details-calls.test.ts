@@ -63,6 +63,21 @@ describe("changePaperDetails", () => {
     await library.close();
   });
 
+  it("goes back to the imported value of each detail it is told to reset", async () => {
+    const library = await host();
+    const id = paper(library);
+    expect(changePaperDetails(library, { paperId: id, edit: { venue: "Journal of Old Thing", year: 2020 } })).toEqual({ ok: true });
+    expect(changePaperDetails(library, { paperId: id, edit: { doi: null }, reset: ["venue"] })).toEqual({ ok: true });
+    const view = readPaperDetails(library, id);
+    expect(view?.values).toMatchObject({ venue: "Journal of Old Things", year: 2020, doi: null });
+    expect(Object.keys(view?.edits ?? {}).sort()).toEqual(["doi", "year"]);
+    expect(changePaperDetails(library, { paperId: "gone", edit: {}, reset: ["venue"] })).toEqual({
+      ok: false,
+      message: "找不到這篇論文，可能已經在另一台電腦刪掉了",
+    });
+    await library.close();
+  });
+
   it("says why it did not save, in words the user can act on", async () => {
     const library = await host();
     const id = paper(library);
