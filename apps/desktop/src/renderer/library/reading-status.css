@@ -1,0 +1,33 @@
+.reading-mark {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.reading-mark-reading {
+  border-color: var(--person-ink);
+  background: linear-gradient(90deg, var(--person) 50%, transparent 50%);
+}
+
+.reading-mark-read {
+  border-color: var(--success-ink);
+  background: var(--success-ink);
+}
+
+.library-search-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.library-search-row > .k-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.reading-choices {
+  gap: var(--space-1);
+}

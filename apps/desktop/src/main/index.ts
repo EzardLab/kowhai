@@ -16,6 +16,7 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
+import { readingStatusCall } from "./reading-status-calls";
 import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
 import { serveComparisons } from "./comparison-calls";
 import { electronComparisonExport } from "./comparisons-ipc";
@@ -248,6 +249,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveLibraryCall(ipcMain, host, collectionCall);
+  serveLibraryCall(ipcMain, host, readingStatusCall);
   serveLibraryCall(ipcMain, host, paperDetailsCall);
   serveLibraryCall(ipcMain, host, editPaperDetailsCall);
   serveReview(ipcMain, host);

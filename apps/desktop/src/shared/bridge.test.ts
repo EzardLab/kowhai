@@ -81,6 +81,11 @@ describe("isLibraryPapersSnapshot", () => {
     expect(isLibraryPapersSnapshot({ papers: [], annotations: [], claims: [], collections: [] })).toBe(true);
   });
 
+  it("accepts each reading status and refuses others", () => {
+    const list = (reading: unknown) => ({ papers: [{ ...paper, reading }], annotations: [], claims: [], collections: [] });
+    expect(["reading", "read", "unread", undefined, "skimmed", 1].map((each) => isLibraryPapersSnapshot(list(each)))).toEqual([true, true, true, true, false, false]);
+  });
+
   it("refuses anything else", () => {
     expect(isLibraryPapersSnapshot(null)).toBe(false);
     expect(isLibraryPapersSnapshot({ papers: [paper], annotations: [] })).toBe(false);
