@@ -11,6 +11,7 @@ import { annotationsNeedingRelocation } from "./relocate";
 import { createClaimMarks, isClaimReaderId, type ClaimMark } from "./claim-marks";
 import { defaultReaderLayout, sidebarCallbacks, type SidebarLayout } from "./layout";
 import { locationFor, viewStateHandler, type SavedViewState } from "./view-state";
+import type { ReaderSelection } from "./selection";
 import { viewModeFromViewState, type SpreadMode, type ViewMode } from "./view-menu";
 import { createAnnotationSession, type AnnotationSession, type AnnotationStore, type UnsupportedAnnotation } from "./session";
 
@@ -30,6 +31,7 @@ export interface OpenReaderRequest {
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
   readonly shortcuts?: ReaderShortcuts;
+  readonly onAskAboutSelection?: (selection: ReaderSelection) => void;
   readonly onAnnotationsSaved: (annotations: readonly ReaderAnnotation[]) => void;
   readonly onAnnotationsDeleted: (ids: readonly string[]) => void;
   readonly onError: (error: unknown) => void;
@@ -144,7 +146,7 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     .catch(request.onError);
   const controls = readerViewControls(reader);
   styleReader(frame, readerCss, request.css ?? "");
-  watchViewContextMenus(frame, reader, request.onError);
+  watchViewContextMenus(frame, reader, request.onError, request.onAskAboutSelection);
   const shortcuts = request.shortcuts;
   if (shortcuts !== undefined) {
     watchReaderKeys(frame, (event) => {
@@ -228,6 +230,7 @@ export interface OpenAnnotatedReaderRequest {
   readonly onViewModeChange?: (mode: ViewMode) => void;
   readonly onSidebarChange?: (change: Partial<SidebarLayout>) => void;
   readonly shortcuts?: ReaderShortcuts;
+  readonly onAskAboutSelection?: (selection: ReaderSelection) => void;
   readonly onChange: (annotations: readonly StoredAnnotation[]) => void;
   readonly onNeedsRelocation: (ids: ReadonlySet<string>) => void;
   readonly onUnsupported: (annotations: readonly UnsupportedAnnotation[]) => void;
@@ -270,6 +273,7 @@ export function connectAnnotatedReader(open: (request: OpenReaderRequest) => Rea
     ...(request.sidebar === undefined ? {} : { sidebar: request.sidebar }),
     ...(request.onSidebarChange === undefined ? {} : { onSidebarChange: request.onSidebarChange }),
     ...(request.shortcuts === undefined ? {} : { shortcuts: request.shortcuts }),
+    ...(request.onAskAboutSelection === undefined ? {} : { onAskAboutSelection: request.onAskAboutSelection }),
     onAnnotationsSaved: (annotations) => {
       void pending.session?.saved(annotations.filter((annotation) => !isClaimReaderId(annotation.id)));
     },

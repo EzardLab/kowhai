@@ -10,22 +10,15 @@ function scrollIntoStrip(tab: HTMLDivElement | null): void {
 }
 
 interface ReaderTabStripProps {
-  readonly homeLabel: string;
   readonly tabs: ReaderTabs;
   readonly onReader: boolean;
-  readonly onHome: () => void;
   readonly onSelect: (paperId: string) => void;
   readonly onClose: (paperId: string) => void;
 }
 
-export function ReaderTabStrip({ homeLabel, tabs, onReader, onHome, onSelect, onClose }: ReaderTabStripProps) {
+export function ReaderTabStrip({ tabs, onReader, onSelect, onClose }: ReaderTabStripProps) {
   return (
-    <div className="reader-tabs" role="tablist" aria-label="書庫和開著的論文">
-      <div className="reader-tab reader-tab-home" data-testid="home-tab" data-active={String(!onReader)}>
-        <button type="button" role="tab" className="reader-tab-name" aria-selected={!onReader} onClick={onHome}>
-          <span data-testid="app-crumb">{homeLabel}</span>
-        </button>
-      </div>
+    <div className="reader-tabs" role="tablist" aria-label="開著的論文">
       {tabs.tabs.map((tab) => {
         const chosen = tab.paperId === tabs.activeId;
         const active = onReader && chosen;

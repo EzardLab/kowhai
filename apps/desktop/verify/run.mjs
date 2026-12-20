@@ -17,11 +17,14 @@ import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
 import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
+import { askClaudeFeature } from "./features/ask-claude.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
+import { relatedPapersFeature } from "./features/related-papers.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
+import { attachPdfFeature } from "./features/attach-pdf.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerTabsFeature } from "./features/reader-tabs.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
@@ -39,6 +42,7 @@ import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -102,9 +106,9 @@ const features = {
     const emptySummary = await window.getByTestId("library-summary").textContent();
     await both("library-empty");
     const chooser = window.waitForEvent("filechooser", { timeout: 5_000 }).then(() => true, () => false);
-    await window.getByTestId("library-empty").getByRole("button").click();
+    await window.getByTestId("first-run-open-pdf").click();
     const pickerOpens = await chooser;
-    const homeLabel = await window.getByTestId("app-crumb").textContent();
+    const libraryCurrent = await window.getByTestId("nav-library").getAttribute("aria-current");
     await window.getByTestId("nav-sync").click();
     const syncShown = await window.getByTestId("sync-screen").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
     const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
@@ -146,7 +150,7 @@ const features = {
       checks: [
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
         { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
-        { name: "the empty library's button opens the file picker, and the first tab is 書庫", pass: pickerOpens && homeLabel === "書庫", actual: { pickerOpens, homeLabel } },
+        { name: "the empty library's button opens the file picker, and the rail shows 書庫 as the current screen", pass: pickerOpens && libraryCurrent === "page", actual: { pickerOpens, libraryCurrent } },
         { name: "the sync screen opens from the rail and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
         { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },
@@ -560,11 +564,14 @@ const features = {
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
+  "ask-claude": askClaudeFeature,
   "find-papers": findPapersFeature,
+  "related-papers": relatedPapersFeature,
   tasks: tasksFeature,
   "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
+  "attach-pdf": attachPdfFeature,
   "reader-resume": readerResumeFeature,
   "reader-tabs": readerTabsFeature,
   "last-place": lastPlaceFeature,
@@ -708,6 +715,7 @@ const features = {
   "library-mcp": libraryMcpFeature,
   scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
+  "first-run": firstRunFeature,
   "open-drive": openDriveFeature,
 };
 

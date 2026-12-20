@@ -1,4 +1,4 @@
-import type { RailEntry, RailGroups } from "./rail";
+import { railIcons, type RailEntry, type RailGroups } from "./rail";
 
 export interface RailState {
   readonly tip?: string;
@@ -59,12 +59,14 @@ export function AppRail({
   states,
   hidden,
   onPress,
+  onHelp,
 }: {
   readonly groups: RailGroups;
   readonly activeId: string;
   readonly states: Readonly<Record<string, RailState>>;
   readonly hidden: boolean;
   readonly onPress: (id: string) => void;
+  readonly onHelp?: () => void;
 }) {
   const buttons = (entries: readonly RailEntry[]) =>
     entries.map((entry) => <RailButton key={entry.id} entry={entry} active={entry.id === activeId} state={states[entry.id]} onPress={onPress} />);
@@ -79,7 +81,18 @@ export function AppRail({
           </div>
         </>
       )}
-      <div className="rail-end">{buttons(groups.end)}</div>
+      <div className="rail-end">
+        {onHelp === undefined ? null : (
+          <button type="button" className="rail-button" aria-label="快捷鍵" aria-description="按 ? 也可以打開" aria-haspopup="dialog" data-testid="nav-shortcuts" onClick={onHelp}>
+            <RailIcon path={railIcons.help} />
+            <span className="rail-tip" aria-hidden="true">
+              <span className="rail-tip-label">快捷鍵</span>
+              <span className="rail-tip-detail">按 ? 也可以打開</span>
+            </span>
+          </button>
+        )}
+        {buttons(groups.end)}
+      </div>
     </nav>
   );
 }

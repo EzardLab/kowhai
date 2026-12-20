@@ -49,10 +49,10 @@ function PaperLine({ paper, hasNote, selected, onSelect, onOpen }: PaperLineProp
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
       </span>
-      <span className="library-cell library-cell-meta" data-testid="library-row-pdf" data-pdf={paper.hasPdf}>
+      <span className="library-cell library-cell-meta library-cell-pdf" data-testid="library-row-pdf" data-pdf={paper.hasPdf}>
         {paper.hasPdf ? <span className="library-pdf">PDF</span> : "僅書目"}
       </span>
-      <span className="library-cell library-cell-meta">{paper.shortAuthors ?? "作者不明"}</span>
+      <span className="library-cell library-cell-meta library-cell-author">{paper.shortAuthors ?? "作者不明"}</span>
       <span className="library-cell library-cell-meta library-cell-year">{paper.year ?? ""}</span>
       <span className="library-cell library-cell-meta library-cell-venue">{paper.venue ?? ""}</span>
       <span className="library-cell library-cell-marks">

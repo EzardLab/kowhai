@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, type TextPiece } from "./pdf-pages";
+import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, type TextPiece } from "./pdf-pages";
 import { checkQuote } from "./quote-check";
 import { tinyPdf } from "./testing/tiny-pdf";
 
@@ -82,5 +82,16 @@ describe("joinPieces", () => {
 
   it("adds nothing when a piece already starts or ends with a space", () => {
     expect(joinPieces([piece("a ", 0, 100), piece("b", 50, 100), piece(" c", 100, 100)])).toBe("a b c");
+  });
+});
+
+describe("countPdfPages", () => {
+  it("counts the pages without a page limit", async () => {
+    const bytes = tinyPdf([[{ text: "one", x: 72, y: 720 }], [], [{ text: "three", x: 72, y: 720 }]]);
+    expect(await countPdfPages(bytes)).toEqual({ ok: true, pages: 3 });
+  });
+
+  it("refuses bytes that are not a PDF", async () => {
+    expect(await countPdfPages(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false });
   });
 });

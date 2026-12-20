@@ -7,6 +7,7 @@ import {
   addPaper,
   addToPaperCollection,
   createPaperCollection,
+  editPaperDetails,
   finishJob,
   getReadingStatus,
   listAnnotations,
@@ -46,6 +47,7 @@ const opKinds = [
   "member",
   "paper",
   "remove-paper",
+  "edit-details",
   "annotate",
   "edit-annotation",
   "remove-annotation",
@@ -135,6 +137,11 @@ function run(libraries: readonly Library[], op: Op): void {
     case "remove-paper":
       if (paper !== undefined) {
         removePaper(library, paper.id);
+      }
+      return;
+    case "edit-details":
+      if (member !== undefined && paper !== undefined) {
+        editPaperDetails(library, member.id, paper.id, op.other === 0 ? { title: op.text } : op.other === 1 ? { year: 1900 + op.page, venue: op.text } : { abstract: op.text, authors: [{ literal: op.text }] });
       }
       return;
     case "annotate":

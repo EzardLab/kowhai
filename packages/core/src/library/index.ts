@@ -26,6 +26,10 @@ export {
   removePaperCollection,
   renamePaperCollection,
 } from "./paper-collections";
+export { paperDetails } from "./detail-edits";
+export type { DetailEdit, PaperAuthor, PaperDetail } from "./detail-edits";
+export { editPaperDetails, paperDetailEdits } from "./paper-details";
+export type { PaperDetailsEdit } from "./paper-details";
 export { currentSummary, getSummary, isPendingSummary, listSummaries, proposeSummary, rejectSummary, verifySummary } from "./paper-summaries";
 export type { SummaryEdit, SummaryFilter, SummaryProposal } from "./paper-summaries";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
