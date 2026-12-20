@@ -8,7 +8,7 @@ import type { Member, Result } from "./types";
 
 export interface ReviewTarget {
   readonly name: Collection;
-  readonly missing: "claim-not-found" | "candidate-not-found" | "suggestion-not-found";
+  readonly missing: "claim-not-found" | "candidate-not-found" | "suggestion-not-found" | "cell-not-found";
 }
 
 export function readReviewed<Schema extends z.ZodType<object>>(schema: Schema, value: unknown): Reviewed<z.output<Schema>> | undefined {

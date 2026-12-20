@@ -107,6 +107,17 @@ export function removePaper(library: Library, id: string): Result<Paper> {
         stored.delete(collectedPaperKey(id));
       }
     }
+    for (const stored of collection(library, "comparisons").values()) {
+      if (stored instanceof Y.Map) {
+        stored.delete(collectedPaperKey(id));
+      }
+    }
+    const cells = collection(library, "comparisonCells");
+    for (const [key, value] of cells.entries()) {
+      if (value instanceof Y.Map && value.get("paperId") === id) {
+        cells.delete(key);
+      }
+    }
     const note = library.doc.getXmlFragment(noteName(id));
     if (note.length > 0) {
       note.delete(0, note.length);

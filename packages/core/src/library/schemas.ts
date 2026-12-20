@@ -94,7 +94,7 @@ export const annotationSchema = z.object({
   replies: z.array(replySchema),
 });
 
-export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify"] as const;
+export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify", "compare"] as const;
 export const jobOutcomes = ["succeeded", "failed", "cancelled"] as const;
 
 export const jobSchema = z.object({
@@ -181,5 +181,38 @@ export const removalFieldsSchema = z.object({
   jobId: idSchema,
   target: removalTargetSchema,
   reason: z.string().trim().min(1).max(500),
+  proposedAt: timestampSchema,
+});
+
+export const comparisonFieldsSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(200),
+  createdBy: idSchema,
+  createdAt: timestampSchema,
+});
+
+export const comparisonQuestionTextSchema = z.string().trim().min(1).max(500);
+
+export const storedComparisonQuestionSchema = z.object({
+  text: comparisonQuestionTextSchema,
+  addedBy: idSchema,
+  addedAt: timestampSchema,
+  order: z.number().int().nonnegative(),
+});
+
+export const comparisonQuestionSchema = storedComparisonQuestionSchema.omit({ order: true }).extend({ id: idSchema });
+
+export const comparisonAnswerTextSchema = z.string().trim().min(1).max(2000);
+
+export const comparisonCellFieldsSchema = z.object({
+  id: idSchema,
+  comparisonId: idSchema,
+  paperId: idSchema,
+  questionId: idSchema,
+  jobId: idSchema,
+  text: comparisonAnswerTextSchema,
+  page: pageSchema,
+  quote: textQuoteSchema,
+  quoteCheck: z.enum(quoteChecks).optional(),
   proposedAt: timestampSchema,
 });

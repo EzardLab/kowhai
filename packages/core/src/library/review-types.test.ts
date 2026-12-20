@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { proposeClaims, proposeCollectionSuggestions, proposeRemovals, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate, verifyRemovalSuggestion } from "./index";
-import type { AnyClaim, AnyCollectionSuggestion, AnyRemovalSuggestion, Claim, CollectionSuggestion, PaperCandidate, RemovalSuggestion, Result } from "./types";
+import type { proposeClaims, proposeComparisonCells, rejectComparisonCell, verifyComparisonCell, proposeCollectionSuggestions, proposeRemovals, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate, verifyRemovalSuggestion } from "./index";
+import type { AnyComparisonCell, ComparisonCell, AnyClaim, AnyCollectionSuggestion, AnyRemovalSuggestion, Claim, CollectionSuggestion, PaperCandidate, RemovalSuggestion, Result } from "./types";
 
 describe("review state types", () => {
   it("a pending or rejected claim is not a verified claim", () => {
@@ -44,5 +44,14 @@ describe("review state types", () => {
     expectTypeOf<ReturnType<typeof proposeRemovals>>().toExtend<Result<{ readonly proposed: RemovalSuggestion<"pending">[] }>>();
     expectTypeOf<RemovalSuggestion<"pending">>().not.toExtend<RemovalSuggestion<"verified">>();
     expectTypeOf<AnyRemovalSuggestion>().not.toExtend<Parameters<typeof verifyRemovalSuggestion>[1]>();
+  });
+
+  it("an agent's comparison cell comes back pending and only a member's review confirms it", () => {
+    expectTypeOf<ComparisonCell<"pending">>().not.toExtend<ComparisonCell<"verified">>();
+    expectTypeOf<ReturnType<typeof proposeComparisonCells>>().toEqualTypeOf<Result<ComparisonCell<"pending">[]>>();
+    expectTypeOf<ReturnType<typeof verifyComparisonCell>>().toEqualTypeOf<Result<ComparisonCell<"verified">>>();
+    expectTypeOf<ReturnType<typeof rejectComparisonCell>>().toEqualTypeOf<Result<ComparisonCell<"rejected">>>();
+    expectTypeOf<AnyComparisonCell>().not.toExtend<Parameters<typeof verifyComparisonCell>[1]>();
+    expectTypeOf<ComparisonCell<"rejected">>().not.toExtend<Parameters<typeof verifyComparisonCell>[1]>();
   });
 });
