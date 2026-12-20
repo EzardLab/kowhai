@@ -48,6 +48,6 @@ export type { ProposedRemoval, RemovalFilter, RemovalProposal, RemovalSkipReason
 export { restoreLibrary } from "./restore";
 export type { RestoreCounts } from "./restore";
 export { readingStatuses } from "./schemas";
-export { openLibrary } from "./store";
+export { openLibrary, withOrigin } from "./store";
 export type { Library, LibraryDeps } from "./store";
 export type * from "./types";
