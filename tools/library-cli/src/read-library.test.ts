@@ -10,8 +10,11 @@ import {
   openLibrary,
   paperNote,
   proposeClaims,
+  proposeSummary,
+  rejectSummary,
   startJob,
   verifyClaim,
+  verifySummary,
   type Result,
 } from "@kowhai/core";
 import { encodeDeviceFile, LocalPaperFiles } from "@kowhai/sync";
@@ -66,6 +69,12 @@ beforeAll(async () => {
   if (first !== undefined) {
     must(verifyClaim(library, first, owner));
   }
+  const summaryJob = must(startJob(library, owner.id, { kind: "summarize", paperIds: [loop.id] }));
+  const refused = must(proposeSummary(library, { jobId: summaryJob.id, paperId: loop.id, text: "An early summary." }));
+  must(rejectSummary(library, refused, owner, "too vague"));
+  const kept = must(proposeSummary(library, { jobId: summaryJob.id, paperId: loop.id, text: "The agent's summary." }));
+  must(verifySummary(library, kept, owner, { text: "The loop's temperature swings, measured." }));
+  must(proposeSummary(library, { jobId: summaryJob.id, paperId: loop.id, text: "A newer summary waits." }));
   saved = encodeDeviceFile(Y.encodeStateAsUpdate(doc));
   await writeFile(join(dataFolder, "library.kowhai"), saved);
 });
@@ -144,6 +153,22 @@ describe("one paper", () => {
     const { text } = await run("claims", "10.5555/loop.1");
     expect(text).toContain("page 1, confirmed by a person\n  claim: First claim");
     expect(text).toContain("page 1, waiting for a person to confirm\n  claim: Second claim");
+  });
+});
+
+describe("summary", () => {
+  it("gives the confirmed summary first, then what waits and what a person rejected", async () => {
+    const { text } = await run("summary", "10.5555/loop.1");
+    expect(text.split("\n\n")).toEqual([
+      "3 summaries on Thermal striping[2J in a sodium loop",
+      "confirmed by a person, who edited it\n  The loop's temperature swings, measured.",
+      "waiting for a person to confirm\n  A newer summary waits.",
+      "rejected by a person: too vague\n  An early summary.",
+    ]);
+  });
+
+  it("says when a paper has none", async () => {
+    expect((await run("summary", "2101.00001")).text).toBe("No summary of this paper yet. kowhai-library summarize <paper> asks for one.");
   });
 });
 

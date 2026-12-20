@@ -29,6 +29,7 @@ The index of features is `docs/feature-map.md` at the repo root, one row per fea
 | Start AI jobs from a conversation | `agent-jobs` | [agent-jobs.md](agent-jobs.md) |
 | See every AI task and its status | `tasks` | [tasks.md](tasks.md) |
 | Ask the AI for a paper's claims | `extract-claims` | [extract-claims.md](extract-claims.md) |
+| AI summary card | `summary-card` | [summary-card.md](summary-card.md) |
 | Scrollbars | `scrollbars` | [scrollbars.md](scrollbars.md) |
 | Import papers | `import` | [import.md](import.md) |
 | Zotero folders (資料夾) | `zotero-folders` | [zotero-folders.md](zotero-folders.md) |

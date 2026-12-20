@@ -1,4 +1,4 @@
-import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, listRemovalSuggestions, type Job, type Library } from "@kowhai/core";
+import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, listRemovalSuggestions, listSummaries, type Job, type Library } from "@kowhai/core";
 import { parseTaskId, tasksChannel, tasksStopAllChannel, tasksStopChannel, type TaskRecord, type TaskState } from "../shared/tasks";
 import type { ActiveJob, JobScheduler } from "./job-scheduler";
 import type { LibraryCall } from "./library-calls";
@@ -24,6 +24,8 @@ const problems: ReadonlyMap<string, string> = new Map([
   ["bad-output", "AI 的回覆格式不對，沒有存任何結果。"],
   ["bad-claims", "AI 的回覆格式不對，沒有存任何結果。"],
   ["bad-papers", "AI 的回覆格式不對，沒有存任何結果。"],
+  ["bad-summary", "AI 的回覆格式不對，沒有存任何結果。"],
+  ["no-support", "AI 寫的句子在原文裡都找不到出處，沒有存摘要。"],
   ["no-pages", "這份 PDF 讀不到文字，可能是掃描檔。"],
   ["no-text", "這份 PDF 讀不到文字，可能是掃描檔。"],
 ]);
@@ -67,7 +69,7 @@ function subjectOf(library: Library, job: Job): string {
 }
 
 function countOutputs(library: Library): ReadonlyMap<string, OutputCount> {
-  const outputs: readonly Output[] = [...listClaims(library), ...listPaperCandidates(library), ...listCollectionSuggestions(library), ...listRemovalSuggestions(library)];
+  const outputs: readonly Output[] = [...listClaims(library), ...listPaperCandidates(library), ...listCollectionSuggestions(library), ...listRemovalSuggestions(library), ...listSummaries(library)];
   const counts = new Map<string, OutputCount>();
   for (const { jobId, state } of outputs) {
     const { proposed, waiting } = counts.get(jobId) ?? { proposed: 0, waiting: 0 };

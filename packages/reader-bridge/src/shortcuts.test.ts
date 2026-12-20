@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeTabShortcutLabel, isTabShortcut, readerShortcut, readingModeShortcutLabel } from "./shortcuts";
+import { closeTabShortcutLabel, isTabShortcut, readerShortcut, readingModeShortcutLabel, searchShortcutLabel } from "./shortcuts";
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }>) => ({
   code,
@@ -41,6 +41,18 @@ describe("readerShortcut", () => {
   it("tells the tab shortcuts from reading mode", () => {
     expect(isTabShortcut("next-tab")).toBe(true);
     expect(isTabShortcut("reading-mode")).toBe(false);
+    expect(isTabShortcut("search")).toBe(false);
+  });
+
+  it("opens search with Ctrl+K, and ⌘K on macOS", () => {
+    expect(readerShortcut(key("KeyK", { ctrlKey: true }), "win32")).toBe("search");
+    expect(readerShortcut(key("KeyK", { ctrlKey: true }), "linux")).toBe("search");
+    expect(readerShortcut(key("KeyK", { metaKey: true }), "darwin")).toBe("search");
+    expect(readerShortcut(key("KeyK", { ctrlKey: true }), "darwin")).toBeUndefined();
+    expect(readerShortcut(key("KeyK", { ctrlKey: true, shiftKey: true }), "win32")).toBeUndefined();
+    expect(readerShortcut(key("KeyK", { ctrlKey: true, altKey: true }), "linux")).toBeUndefined();
+    expect(readerShortcut(key("KeyK", {}), "linux")).toBeUndefined();
+    expect([searchShortcutLabel("win32"), searchShortcutLabel("darwin")]).toEqual(["Ctrl+K", "⌘K"]);
   });
 
   it("leaves the reader's own find and other keys alone", () => {

@@ -22,11 +22,13 @@ import { askClaudeFeature } from "./features/ask-claude.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { relatedPapersFeature } from "./features/related-papers.mjs";
+import { summaryCardFeature } from "./features/summary-card.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
 import { jobQueueFeature } from "./features/job-queue.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { attachPdfFeature } from "./features/attach-pdf.mjs";
+import { editPaperDetailsFeature } from "./features/edit-paper-details.mjs";
 import { readerResumeFeature } from "./features/reader-resume.mjs";
 import { readerTabsFeature } from "./features/reader-tabs.mjs";
 import { readerLayoutFeature } from "./features/reader-layout.mjs";
@@ -45,6 +47,7 @@ import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { searchEverythingFeature } from "./features/search-everything.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
@@ -572,18 +575,21 @@ const features = {
   "ask-claude": askClaudeFeature,
   "find-papers": findPapersFeature,
   "related-papers": relatedPapersFeature,
+  "summary-card": summaryCardFeature,
   tasks: tasksFeature,
   "job-queue": jobQueueFeature,
   "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
   "attach-pdf": attachPdfFeature,
+  "edit-paper-details": editPaperDetailsFeature,
   "reader-resume": readerResumeFeature,
   "reader-tabs": readerTabsFeature,
   "last-place": lastPlaceFeature,
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
+  "search-everything": searchEverythingFeature,
   "drop-pdfs": dropPdfsFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {

@@ -22,9 +22,9 @@ async function run(args: readonly string[], reply: unknown) {
 
 describe("parseJobArgs", () => {
   it("knows its own commands and says what is wrong", () => {
-    expect(["find-papers", "extract-claims", "tasks"].every(isJobCommand)).toBe(true);
+    expect(["find-papers", "extract-claims", "summarize", "tasks"].every(isJobCommand)).toBe(true);
     expect(["papers", "accept", undefined].some(isJobCommand)).toBe(false);
-    for (const args of [["find-papers"], ["find-papers", "x".repeat(501)], ["find-papers", "--fast"], ["extract-claims"], ["extract-claims", "a", "b"], ["tasks", "now"]]) {
+    for (const args of [["find-papers"], ["find-papers", "x".repeat(501)], ["find-papers", "--fast"], ["extract-claims"], ["extract-claims", "a", "b"], ["summarize"], ["summarize", "a", "b"], ["tasks", "now"]]) {
       expect(parseJobArgs(args), args.join(" ")).toMatchObject({ ok: false });
     }
     expect(parseJobArgs(["find-papers", "loop", " twins"])).toEqual({ ok: true, command: { kind: "find-papers", topic: "loop twins" } });
@@ -50,6 +50,9 @@ describe("runJobCommand", () => {
     const { result, sent } = await run(["extract-claims", "10.5555/salt"], { ok: false, message: "這篇論文沒有 PDF，AI 沒有內容可讀。" });
     expect(sent).toEqual([["jobs:extract-claims", "aaaa-1111"]]);
     expect(result).toEqual({ ok: false, text: "Not started. 這篇論文沒有 PDF，AI 沒有內容可讀。" });
+    const summary = await run(["summarize", "aaaa"], { ok: true, taskId: "t2" });
+    expect(summary.sent).toEqual([["jobs:summarize", "aaaa-1111"]]);
+    expect(summary.result.ok).toBe(true);
     const unknown = await run(["extract-claims", "nope"], undefined);
     expect(unknown.sent).toEqual([]);
     expect(unknown.result.text).toContain("No paper nope");

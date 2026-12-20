@@ -17,6 +17,7 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
+import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
@@ -25,6 +26,7 @@ import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
 import { readPdfPageCount, readPdfPages } from "./pdf-page-reader";
+import { serveSearch } from "./search-calls";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
@@ -33,6 +35,7 @@ import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
 import { relatedPapersCall } from "./related-papers-calls";
 import { JobScheduler, stopJobsForQuit } from "./job-scheduler";
 import { tasksCall, tasksStopAllCall, tasksStopCall } from "./tasks-calls";
+import { SummaryService, serveSummaries, summarizeJobCall } from "./summary-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -185,6 +188,7 @@ interface AgentJobs {
   readonly scheduler: JobScheduler;
   readonly findPapers: FindPapersService;
   readonly claims: ClaimsService;
+  readonly summaries: SummaryService;
 }
 
 interface OpenLibrary {
@@ -199,13 +203,14 @@ function agentJobs(host: LibraryHost): AgentJobs {
   const scheduler = new JobScheduler();
   const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env }, scheduler);
   const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env }, scheduler);
+  const summaries = new SummaryService(host, { readPages: readPdfPages, env: process.env }, scheduler);
   scheduler.onChange(() => {
     sendToWindows(tasksChangedChannel, null);
   });
-  return { scheduler, findPapers, claims };
+  return { scheduler, findPapers, claims, summaries };
 }
 
-async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
+async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims, summaries }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -217,6 +222,7 @@ async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, clai
         libraryAgentCall(host, folderChangesCall),
         libraryAgentCall(host, findPapersJobCall(findPapers)),
         libraryAgentCall(host, extractClaimsJobCall(claims)),
+        libraryAgentCall(host, summarizeJobCall(summaries)),
         libraryAgentCall(host, tasksCall(scheduler)),
       ]),
     });
@@ -242,11 +248,14 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveLibraryCall(ipcMain, host, collectionCall);
+  serveLibraryCall(ipcMain, host, paperDetailsCall);
+  serveLibraryCall(ipcMain, host, editPaperDetailsCall);
   serveReview(ipcMain, host);
   serveClassify(ipcMain, host);
   serveFindPapers(ipcMain, host, jobs.findPapers);
   serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(ipcMain, host, jobs.claims);
+  serveSummaries(ipcMain, host, jobs.summaries);
   serveLibraryCall(ipcMain, host, tasksCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, tasksStopCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, tasksStopAllCall(jobs.scheduler));
@@ -256,6 +265,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
   serveReader(ipcMain, host);
+  serveSearch(ipcMain, host, readPdfPages);
   serveCitations(ipcMain, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {

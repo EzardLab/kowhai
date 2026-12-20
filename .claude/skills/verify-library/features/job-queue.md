@@ -1,10 +1,10 @@
 # Run several AI jobs at once (AI 工作佇列)
 
-Every AI job (找論文, 找相關論文, 請 AI 擷取論點, and `kowhai-library find-papers` / `extract-claims` from AI 對話) goes through one queue in Electron main, `apps/desktop/src/main/job-scheduler.ts`. Up to `maxRunningJobs` (3) `claude -p` jobs run at once; the rest wait in order instead of being refused. Decision: `docs/decisions/0038-ai-job-queue.md`.
+Every AI job (找論文, 找相關論文, 請 AI 擷取論點, 請 AI 寫摘要, and `kowhai-library find-papers` / `extract-claims` / `summarize` from AI 對話) goes through one queue in Electron main, `apps/desktop/src/main/job-scheduler.ts`. Up to `maxRunningJobs` (3) `claude -p` jobs run at once; the rest wait in order instead of being refused. Decision: `docs/decisions/0038-ai-job-queue.md`.
 
 ## Sub-features
 
-- Starting a job while others run never turns a button off. The button's place shows this job's own state: `find-running` rows on 找論文 (`data-state` `running` or `queued`), `paper-claims-running` / `paper-claims-queued` and `paper-related-running` / `paper-related-queued` in a paper's details.
+- Starting a job while others run never turns a button off. The button's place shows this job's own state: `find-running` rows on 找論文 (`data-state` `running` or `queued`), `paper-claims-running` / `paper-claims-queued` and `paper-related-running` / `paper-related-queued` and `summary-running` / `summary-queued` in a paper's details.
 - A queued job reads "排隊中，第 N 位。前面的 AI 工作結束後就會開始。" there and in 任務 (`task-item` with `data-state="queued"`, time "HH:MM 加入佇列"). 正在進行 lists running jobs, then queued ones by place. The rail tip adds "N 個排隊中".
 - At most `maxQueuedJobs` (10) jobs wait. Past that a new job is refused, by the buttons and the agent commands alike, with "AI 工作的佇列已滿（N 個在排隊）。請等前面的完成，或到「任務」停止一些。" (it shows as the button's report, or after "Not started." for the agent).
 - 任務 has `tasks-stop-all` (全部停止) while any job is queued or running. It asks first (`tasks-stop-all-ask`: "要停止全部 N 個 AI 工作嗎？…", `tasks-stop-all-confirm`, `tasks-stop-all-cancel`), then stops every queued and running job (`tasks:stop-all`).

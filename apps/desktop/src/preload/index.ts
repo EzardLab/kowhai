@@ -29,10 +29,13 @@ import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } f
 import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
 import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
+import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type PaperDetailsChange, type PaperDetailsOutcome, type PaperDetailsView } from "../shared/paper-details-api";
 import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
 import { claims } from "./claims";
+import { summaries } from "./summaries";
 import { findPapers } from "./find-papers";
+import { search } from "./search";
 import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -158,6 +161,20 @@ const bridge: KowhaiBridge = {
       const value: unknown = await ipcRenderer.invoke(collectionChannel, action);
       if (!isCollectionOutcome(value)) {
         throw new Error("Main returned an unexpected folder outcome");
+      }
+      return value;
+    },
+    paperDetails: async (paperId: string): Promise<PaperDetailsView | null> => {
+      const value: unknown = await ipcRenderer.invoke(paperDetailsChannels.read, paperId);
+      if (!isPaperDetailsView(value)) {
+        throw new Error("Main returned unexpected paper details");
+      }
+      return value;
+    },
+    editPaperDetails: async (change: PaperDetailsChange): Promise<PaperDetailsOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(paperDetailsChannels.edit, change);
+      if (!isPaperDetailsOutcome(value)) {
+        throw new Error("Main returned an unexpected outcome for the paper details");
       }
       return value;
     },
@@ -295,6 +312,7 @@ const bridge: KowhaiBridge = {
   },
   findPapers,
   claims,
+  summaries,
   tasks,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
@@ -310,6 +328,7 @@ const bridge: KowhaiBridge = {
     },
   },
   reader,
+  search,
   citations,
 };
 

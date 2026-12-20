@@ -1,6 +1,6 @@
 # 0038 One queue for every AI job
 
-Date: 2026-12-20. Several AI 對話 tabs can run at once, and each may start a job with `kowhai-library find-papers` or `extract-claims` (decision 0024). Until now each job kind ran one at a time and refused a second one ("已經在找論文了…", "AI 正在擷取另一篇論文的論點…"), so the second conversation's job was lost, and a person could not ask for two papers' claims in a row. AI summaries and comparison tables are about to add more kinds with the same pattern.
+Date: 2026-12-20. Several AI 對話 tabs can run at once, and each may start a job with `kowhai-library find-papers`, `extract-claims` or `summarize` (decision 0024). Until now each job kind ran one at a time and refused a second one ("已經在找論文了…", "AI 正在擷取另一篇論文的論點…", "AI 正在寫另一篇論文的摘要…"), so the second conversation's job was lost, and a person could not ask for two papers' claims in a row. The AI summary (decision 0036) had the same pattern, and comparison tables are about to add another kind.
 
 ## Decision
 
@@ -11,8 +11,8 @@ Every AI job goes through one `JobScheduler` in Electron main (`apps/desktop/src
 - **At most `maxQueuedJobs` (10) jobs wait, in total.** Past that a new job is refused, for the buttons and the agent commands alike: "AI 工作的佇列已滿（N 個在排隊）。請等前面的完成，或到「任務」停止一些。"
 - **任務 has 全部停止,** with a confirm step, which drops every queued job and stops every running one (`tasks:stop-all`).
 - **Each job has its own 停止,** queued or running (`tasks:stop` with the job's id). Stopping a running job frees its slot for the first queued one; a job that fails or throws frees its slot too.
-- **The same target never runs twice.** Each job kind has a lane with a key (a topic, ignoring case; `related:<paper>`; a paper's id for claims). Asking for a key already queued or running returns that job.
-- **Results do not change.** The jobs are the same `runFindPapersJob` and `runClaimsJob`, and what they propose waits for a person.
+- **The same target never runs twice.** Each job kind has a lane with a key (a topic, ignoring case; `related:<paper>`; a paper's id for claims and for summaries). Asking for a key already queued or running returns that job.
+- **Results do not change.** The jobs are the same `runFindPapersJob`, `runClaimsJob` and `runSummaryJob`, and what they propose waits for a person.
 - **A queued job lives only in main's memory.** It becomes a library `Job` when it starts, as before, so `packages/core` does not change.
 - **Quitting stops the jobs first.** The first quit step drops the queue, stops what runs and refuses new jobs, and waits up to 3 s for running jobs to record their end, before the agent socket and the library close. Nothing new starts against a closing library.
 - **A job being stopped is not joined.** A new ask for its target starts a new job.
