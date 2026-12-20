@@ -104,7 +104,11 @@ async function buildTable({ evidence }) {
     await visible(window.getByTestId("compare-notice").filter({ hasText: ".md" }));
     const markdown = await readFile(join(exportDir, "反應器模型比較.md"), "utf8").catch(() => "");
 
-    await window.getByTestId("compare-row").first().getByTestId("compare-row-remove").click();
+    const firstRow = window.getByTestId("compare-row").first();
+    await firstRow.getByTestId("compare-row-remove").click();
+    const asksFirst = (await visible(firstRow.getByTestId("compare-row-remove-confirm"))) && (await window.getByTestId("compare-row").count()) === 2;
+    const askShot = await evidence.screenshot(window, "comparisons-remove-row-ask.png");
+    await firstRow.getByTestId("compare-row-remove-confirm").click();
     const rowRemoved = await waitFor(async () => (await window.getByTestId("compare-row").count()) === 1);
     await window.getByTestId("compare-remove").click();
     await window.getByTestId("compare-remove-confirm").click();
@@ -120,9 +124,9 @@ async function buildTable({ evidence }) {
         { name: "renaming shows in the list of tables", pass: renamed, actual: renamed },
         { name: "匯出 CSV writes a UTF-8 CSV with the questions as headers", pass: csv.startsWith("\uFEFF論文,誤差多少？,用什麼方法？\r\n"), actual: csv.slice(0, 80) },
         { name: "匯出 Markdown writes a Markdown table", pass: markdown.includes("| 論文 | 誤差多少？ | 用什麼方法？ |"), actual: markdown.slice(0, 120) },
-        { name: "移出 takes a paper out and 刪除比較表 removes the table", pass: rowRemoved && tableRemoved, actual: { rowRemoved, tableRemoved } },
+        { name: "移出 asks first, then takes a paper out; 刪除比較表 removes the table", pass: asksFirst && rowRemoved && tableRemoved, actual: { asksFirst, rowRemoved, tableRemoved } },
       ],
-      screenshots: [emptyShot, pickerShot, tableShot],
+      screenshots: [emptyShot, pickerShot, tableShot, askShot],
     };
   } finally {
     await app.close().catch(() => app.process().kill());

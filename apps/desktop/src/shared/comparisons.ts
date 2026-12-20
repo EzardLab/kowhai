@@ -99,6 +99,8 @@ const isId = (value: unknown): value is string => typeof value === "string" && v
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length <= longestText;
 
+const isString = (value: unknown): value is string => typeof value === "string";
+
 const isIds = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.length <= mostPapers && value.every(isId);
 
@@ -177,7 +179,7 @@ function isSummary(value: unknown): value is ComparisonSummary {
   return (
     isRecord(value) &&
     isId(at(value, "id")) &&
-    isText(at(value, "name")) &&
+    isString(at(value, "name")) &&
     isCount(at(value, "papers")) &&
     isCount(at(value, "questions")) &&
     isCount(at(value, "waiting"))
@@ -189,11 +191,11 @@ export function isComparisonSummaries(value: unknown): value is readonly Compari
 }
 
 function isRow(value: unknown): value is ComparisonRow {
-  return isRecord(value) && isId(at(value, "paperId")) && isText(at(value, "title"));
+  return isRecord(value) && isId(at(value, "paperId")) && isString(at(value, "title"));
 }
 
 function isColumn(value: unknown): value is ComparisonColumn {
-  return isRecord(value) && isId(at(value, "id")) && isText(at(value, "text"));
+  return isRecord(value) && isId(at(value, "id")) && isString(at(value, "text"));
 }
 
 function isCell(value: unknown): value is ComparisonCellView {
@@ -206,14 +208,14 @@ function isCell(value: unknown): value is ComparisonCellView {
     isId(at(value, "id")) &&
     isId(at(value, "paperId")) &&
     isId(at(value, "questionId")) &&
-    isText(at(value, "text")) &&
+    isString(at(value, "text")) &&
     typeof page === "number" &&
     Number.isInteger(page) &&
     page >= 1 &&
-    isText(at(value, "quote")) &&
+    isString(at(value, "quote")) &&
     quoteChecks.includes(at(value, "quoteCheck")) &&
     cellStates.includes(at(value, "state")) &&
-    (originalText === undefined || isText(originalText))
+    (originalText === undefined || isString(originalText))
   );
 }
 
@@ -227,7 +229,7 @@ export function isComparisonTable(value: unknown): value is ComparisonTable {
   const pending = at(value, "pending");
   return (
     isId(at(value, "id")) &&
-    isText(at(value, "name")) &&
+    isString(at(value, "name")) &&
     Array.isArray(rows) &&
     rows.every(isRow) &&
     Array.isArray(columns) &&
@@ -244,7 +246,7 @@ export function isComparisonOutcome(value: unknown): value is ComparisonOutcome 
     return false;
   }
   const ok = at(value, "ok");
-  return ok === true ? isId(at(value, "id")) : ok === false && isText(at(value, "message"));
+  return ok === true ? isId(at(value, "id")) : ok === false && isString(at(value, "message"));
 }
 
 export function isComparisonExportOutcome(value: unknown): value is ComparisonExportOutcome {
@@ -253,11 +255,11 @@ export function isComparisonExportOutcome(value: unknown): value is ComparisonEx
   }
   switch (at(value, "kind")) {
     case "saved":
-      return isText(at(value, "path"));
+      return isString(at(value, "path"));
     case "cancelled":
       return true;
     case "failed":
-      return isText(at(value, "message"));
+      return isString(at(value, "message"));
     default:
       return false;
   }

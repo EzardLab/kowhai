@@ -30,8 +30,14 @@ async function load(selectedId: string | null): Promise<Loaded> {
 
 export function useComparisons(selectedId: string | null): Comparisons {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
+  const [errorTable, setErrorTable] = useState(selectedId);
+  if (errorTable !== selectedId) {
+    setErrorTable(selectedId);
+    setActionError(null);
+  }
 
   useEffect(() => {
     let active = true;
@@ -43,12 +49,12 @@ export function useComparisons(selectedId: string | null): Comparisons {
         (next) => {
           if (active && thisLoad === loads) {
             setLoaded(next);
-            setError(null);
+            setLoadError(null);
           }
         },
         (reason: unknown) => {
           if (active) {
-            setError(String(reason));
+            setLoadError(String(reason));
           }
         },
       );
@@ -66,14 +72,15 @@ export function useComparisons(selectedId: string | null): Comparisons {
   }, [selectedId, round]);
 
   const change = useCallback(async (action: ComparisonAction): Promise<ComparisonOutcome> => {
+    setActionError(null);
     try {
       const outcome = await window.kowhai.comparisons.change(action);
-      setError(outcome.ok ? null : outcome.message);
+      setActionError(outcome.ok ? null : outcome.message);
       setRound((current) => current + 1);
       return outcome;
     } catch (reason) {
       const message = String(reason);
-      setError(message);
+      setActionError(message);
       return { ok: false, message };
     }
   }, []);
@@ -93,5 +100,5 @@ export function useComparisons(selectedId: string | null): Comparisons {
   );
 
   const table = loaded !== null && loaded.table !== null && loaded.table.id === selectedId ? loaded.table : null;
-  return { tables: loaded?.tables ?? null, table, error, change, exportTable };
+  return { tables: loaded?.tables ?? null, table, error: actionError ?? loadError, change, exportTable };
 }

@@ -9,8 +9,9 @@ import "./comparisons.css";
 export function ComparisonsScreen({ onOpenReader }: { readonly onOpenReader: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [removedId, setRemovedId] = useState<string | null>(null);
   const { tables, table, error, change, exportTable } = useComparisons(selectedId);
-  const shownId = selectedId ?? tables?.[0]?.id ?? null;
+  const shownId = selectedId ?? tables?.find((each) => each.id !== removedId)?.id ?? null;
   if (selectedId === null && shownId !== null) {
     setSelectedId(shownId);
   }
@@ -102,6 +103,7 @@ export function ComparisonsScreen({ onOpenReader }: { readonly onOpenReader: () 
                 readerJumps.request({ paperId: cell.paperId, paperTitle: title, page: cell.page - 1 });
               }}
               onRemoved={() => {
+                setRemovedId(table.id);
                 setSelectedId(null);
               }}
             />

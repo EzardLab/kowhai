@@ -81,4 +81,14 @@ describe("checks on what main returns", () => {
     expect(isComparisonExportOutcome({ kind: "failed", message: "磁碟滿了" })).toBe(true);
     expect(isComparisonExportOutcome({ kind: "saved" })).toBe(false);
   });
+
+  it("takes a table whatever the length of its quotes, titles and answers, since core sets no limit", () => {
+    const long = "x".repeat(20_000);
+    const answer = { ...table.answers[0], quote: long, text: long, originalText: long };
+    const pending = { ...table.pending[0], quote: long };
+    expect(isComparisonTable({ ...table, name: long, rows: [{ paperId: "p1", title: long }], columns: [{ id: "q1", text: long }], answers: [answer], pending: [pending] })).toBe(true);
+    expect(isComparisonSummaries([{ id: "t1", name: long, papers: 1, questions: 1, waiting: 0 }])).toBe(true);
+    expect(isComparisonOutcome({ ok: false, message: long })).toBe(true);
+    expect(isComparisonExportOutcome({ kind: "saved", path: long })).toBe(true);
+  });
 });

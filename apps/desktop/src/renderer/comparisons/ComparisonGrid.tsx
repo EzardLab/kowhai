@@ -12,6 +12,69 @@ export interface ComparisonGridProps {
   readonly removePaper: (paperId: string) => Promise<boolean>;
 }
 
+function RemoveButton({
+  testId,
+  label,
+  title,
+  remove,
+}: {
+  readonly testId: string;
+  readonly label: string;
+  readonly title: string;
+  readonly remove: () => Promise<boolean>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) {
+    return (
+      <Button
+        variant="quiet"
+        size="sm"
+        data-testid={testId}
+        title={title}
+        onClick={() => {
+          setAsking(true);
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <>
+      <Button
+        variant="danger"
+        size="sm"
+        data-testid={`${testId}-confirm`}
+        title="已確認或改過的答案也會一起刪掉"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void remove().then((done) => {
+            setBusy(false);
+            if (!done) {
+              setAsking(false);
+            }
+          });
+        }}
+      >
+        {`確定${label}`}
+      </Button>
+      <Button
+        variant="quiet"
+        size="sm"
+        data-testid={`${testId}-cancel`}
+        disabled={busy}
+        onClick={() => {
+          setAsking(false);
+        }}
+      >
+        取消
+      </Button>
+    </>
+  );
+}
+
 function QuestionHead({
   column,
   rewrite,
@@ -49,9 +112,7 @@ function QuestionHead({
             >
               改寫
             </Button>
-            <Button variant="quiet" size="sm" data-testid="compare-question-remove" title="刪除這一欄和它的答案" disabled={busy} onClick={() => void run(remove())}>
-              刪除
-            </Button>
+            <RemoveButton testId="compare-question-remove" label="刪除" title="刪除這一欄和它的答案" remove={remove} />
           </span>
         </>
       ) : (
@@ -123,15 +184,7 @@ export function ComparisonGrid({ table, actions, rewriteQuestion, removeQuestion
             <tr key={row.paperId} data-testid="compare-row" data-paper-id={row.paperId}>
               <th scope="row" className="compare-paper">
                 <span data-testid="compare-row-title">{row.title}</span>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  data-testid="compare-row-remove"
-                  title="把這篇移出比較表"
-                  onClick={() => void removePaper(row.paperId)}
-                >
-                  移出
-                </Button>
+                <RemoveButton testId="compare-row-remove" label="移出" title="把這篇和它的答案移出比較表" remove={() => removePaper(row.paperId)} />
               </th>
               {table.columns.map((column) => (
                 <ComparisonCell key={column.id} paperId={row.paperId} questionId={column.id} content={cellAt(table, row.paperId, column.id)} actions={actions} />

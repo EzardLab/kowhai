@@ -6,7 +6,7 @@
 
 - 比較表 sits under 工作 in the icon rail (`nav-comparisons`). The left column lists every table with its paper and question counts and how many answers wait (`compare-waiting`); a name and 建立 make a new one. With no table the screen explains what it is for (`compare-empty`).
 - 改名 renames the table. 刪除比較表 asks 確定刪除 first and removes the table and its answers, not the papers.
-- 加入論文 opens a picker (`compare-add-panel`): 全部論文 or one folder with its subfolders, a search box, a box per paper not yet in the table, 全選 and 加入（N）. 移出 on a row takes that paper out.
+- 加入論文 opens a picker (`compare-add-panel`): 全部論文 or one folder with its subfolders, a search box, a box per paper not yet in the table, 全選 and 加入（N）. 移出 on a row asks 確定移出 first, then takes that paper and its answers out; 刪除 on a question asks 確定刪除 the same way.
 - 新增問題 adds a column at the end. A question's text cannot change in core (its answers were written for it), so 改寫 adds the new question as a new column at the end and removes the old one with its answers; the form says so.
 - A cell shows the newest confirmed answer, `AI 原本寫：…` when a member edited it, and the quote with its page. A pending answer has a dashed agent border, 確認, 編輯 (改好並確認) and 拒絕 (ready reasons or a typed one). A quote that the check did not find on its page says so.
 - Clicking a quote (`compare-quote`) opens the reader at that page of the PDF.
