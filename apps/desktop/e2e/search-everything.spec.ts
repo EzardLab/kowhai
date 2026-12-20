@@ -32,7 +32,7 @@ async function search(window: Page, query: string) {
   if (!(await palette.isVisible())) {
     await window.keyboard.press(searchKey);
     await expect(palette).toBeVisible();
-    await expect.poll(() => input.evaluate((element) => element === element.ownerDocument.activeElement)).toBe(true);
+    await expect.poll(() => input.evaluate("(element) => element === document.activeElement")).toBe(true);
   }
   await input.fill(query);
   return palette;

@@ -118,6 +118,18 @@ function SearchDialog({ onShowReader }: SearchPaletteProps) {
             setSelected(0);
           }}
           onKeyDown={onKeyDown}
+          onBlur={(event) => {
+            const input = event.currentTarget;
+            const next = event.relatedTarget;
+            if (next instanceof Node && input.parentElement?.contains(next) === true) {
+              return;
+            }
+            window.requestAnimationFrame(() => {
+              if (input.isConnected) {
+                input.focus();
+              }
+            });
+          }}
         />
         <div id="search-results" ref={list} className="search-results" role="listbox" aria-label="搜尋結果" data-testid="search-results">
           {groups.map((group) => (
