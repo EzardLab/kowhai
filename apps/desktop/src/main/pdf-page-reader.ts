@@ -27,6 +27,8 @@ export function explainPdfError(error: PdfParseError): string {
       return "它不是 PDF 檔";
     case "too-large":
       return `它有 ${megabytes(error.bytes)} MB，超過 ${megabytes(error.limit)} MB 的上限`;
+    case "too-much-text":
+      return `它的文字有 ${String(error.characters)} 字，超過 ${String(error.limit)} 字的上限`;
     case "timed-out":
       return `讀了 ${String(error.seconds)} 秒還沒讀完，已停止`;
     case "out-of-memory":

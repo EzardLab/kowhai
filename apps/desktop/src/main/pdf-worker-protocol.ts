@@ -11,7 +11,8 @@ export type PdfWorkerError =
   | { readonly kind: "too-many-pages"; readonly pages: number; readonly limit: number }
   | { readonly kind: "unreadable"; readonly message: string }
   | { readonly kind: "not-a-pdf" }
-  | { readonly kind: "too-large"; readonly bytes: number; readonly limit: number };
+  | { readonly kind: "too-large"; readonly bytes: number; readonly limit: number }
+  | { readonly kind: "too-much-text"; readonly characters: number; readonly limit: number };
 
 export type PdfParseError =
   | PdfWorkerError
@@ -30,6 +31,10 @@ export interface PdfWorkerReply {
 }
 
 export const maxPdfBytes = 200 * 1024 * 1024;
+export const maxPageCharacters = 1_000_000;
+export const maxTextCharacters = 50_000_000;
+export const maxMessageCharacters = 1000;
+export const maxReplyPages = 2000;
 
 const headerWindow = 1024;
 const header = [0x25, 0x50, 0x44, 0x46];
@@ -52,4 +57,19 @@ export function screenPdfBytes(bytes: Uint8Array, limit = maxPdfBytes): PdfWorke
     return { kind: "not-a-pdf" };
   }
   return undefined;
+}
+
+export function tooMuchText(pages: readonly string[]): PdfWorkerError | undefined {
+  let characters = 0;
+  for (const page of pages) {
+    if (page.length > maxPageCharacters) {
+      return { kind: "too-much-text", characters: page.length, limit: maxPageCharacters };
+    }
+    characters += page.length;
+  }
+  return characters > maxTextCharacters ? { kind: "too-much-text", characters, limit: maxTextCharacters } : undefined;
+}
+
+export function shortMessage(message: string): string {
+  return message.slice(0, maxMessageCharacters);
 }

@@ -1,4 +1,4 @@
-import type { PdfTask, PdfWorkerAnswer, PdfWorkerError, PdfWorkerReply, PdfWorkerRequest } from "../pdf-worker-protocol";
+import { maxReplyPages, shortMessage, tooMuchText, type PdfTask, type PdfWorkerAnswer, type PdfWorkerError, type PdfWorkerReply, type PdfWorkerRequest } from "../pdf-worker-protocol";
 
 type Fields = Record<string, unknown>;
 
@@ -30,9 +30,13 @@ function parseWorkerError(value: unknown): PdfWorkerError | undefined {
     case "not-a-pdf":
       return { kind: "not-a-pdf" };
     case "unreadable":
-      return typeof error["message"] === "string" ? { kind: "unreadable", message: error["message"] } : undefined;
+      return typeof error["message"] === "string" ? { kind: "unreadable", message: shortMessage(error["message"]) } : undefined;
     case "too-many-pages":
       return wholeNumber(error["pages"]) && wholeNumber(error["limit"]) ? { kind: "too-many-pages", pages: error["pages"], limit: error["limit"] } : undefined;
+    case "too-much-text":
+      return wholeNumber(error["characters"]) && wholeNumber(error["limit"])
+        ? { kind: "too-much-text", characters: error["characters"], limit: error["limit"] }
+        : undefined;
     case "too-large":
       return wholeNumber(error["bytes"]) && wholeNumber(error["limit"]) ? { kind: "too-large", bytes: error["bytes"], limit: error["limit"] } : undefined;
     default:
@@ -51,7 +55,12 @@ function parseAnswer(value: unknown, task: PdfTask): PdfWorkerAnswer | undefined
   }
   const pages = answer["pages"];
   if (task === "pages") {
-    return Array.isArray(pages) && pages.every((page) => typeof page === "string") ? { task, ok: true, pages: pages.map(String) } : undefined;
+    if (!Array.isArray(pages) || pages.length > maxReplyPages || !pages.every((page) => typeof page === "string")) {
+      return undefined;
+    }
+    const texts = pages.map(String);
+    const refused = tooMuchText(texts);
+    return refused === undefined ? { task, ok: true, pages: texts } : { ok: false, error: refused };
   }
   return pages === undefined || wholeNumber(pages) ? { task, ok: true, pages } : undefined;
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,16 @@ try {
   await window.keyboard.press("Enter");
   await window.locator(".xterm-rows", { hasText: "status=0." }).waitFor({ timeout: windowTimeoutMs });
   check(true, "the agent can run kowhai-library from the package");
+
+  const pdf = [...(await readFile(join(desktopDir, "e2e", "fixtures", "sample-paper.pdf")))];
+  const report = await window.evaluate(
+    (bytes) => window.kowhai.importer.pdf({ fileName: "sample-paper.pdf", bytes: new Uint8Array(bytes), orFileName: true }),
+    pdf,
+  );
+  check(
+    report.problems.length === 0 && report.added.length + report.repeated.length === 1,
+    `the packaged app reads a PDF in its PDF worker process (${JSON.stringify(report.problems)})`,
+  );
 
   const google = await window.evaluate(() => window.kowhai.google.status());
   if (process.env["KOWHAI_EXPECT_GOOGLE_SIGN_IN"] === "1") {
