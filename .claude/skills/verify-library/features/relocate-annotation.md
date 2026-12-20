@@ -17,9 +17,10 @@ Open a PDF that has a highlight marked 需重新定位 (for example after the PD
 
 `pnpm verify --feature relocate-annotation`. The driver uses its own temporary user data folder. It opens `apps/desktop/e2e/fixtures/eight-page-paper.pdf`, then stores two highlights through `window.kowhai.reader.addAnnotation`: one quoting "Quote this line from the sixth page." but placed on page 3, and one quoting words the paper does not have. It opens the PDF again so both cards are marked, presses 重新定位 on each, reads the moved highlight back with `window.kowhai.reader.openPaper` and compares its rectangle with the line's position from `PDFViewerApplication.pdfDocument`. It then restarts the app and opens the PDF again.
 
-End state that proves it: six passing checks; `relocate-marked.png` shows both cards tagged 需重新定位; `relocate-moved.png` shows the first card on 第 6 頁 and the yellow box sitting on the sixth page's line; `relocate-not-found.png` shows the second card saying 找不到這段文字; `relocate-reopened.png` shows the moved highlight still on 第 6 頁 after the restart.
+End state that proves it: seven passing checks, one of them that page 6's text layer shows the moved line inside the PDF viewer; `relocate-marked.png` shows both cards tagged 需重新定位; `relocate-moved.png` shows the first card on 第 6 頁 and the yellow box sitting on the sixth page's line; `relocate-not-found.png` shows the second card saying 找不到這段文字; `relocate-reopened.png` shows the moved highlight still on 第 6 頁 after the restart.
 
 ## Gotchas
 
 - Highlights are stored straight through the IPC call, so the PDF has to be opened a second time for the reader screen to load and check them.
 - The moved highlight gets a new library id (moves are remove and add), so match cards by their words, not by `data-id`.
+- On macOS the PDF viewer can get a resize just after the jump, and pdf.js then scrolls back to the place it last recorded. The bridge has pdf.js record the new place right after each programmatic jump (`settleViewerLocation`), and the driver checks the line is on screen, not only selected.

@@ -66,6 +66,23 @@ export function readerViewControls(reader: object): ReaderViewControls {
   };
 }
 
+function child(target: unknown, name: string): object | undefined {
+  if (typeof target !== "object" || target === null) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(target, name);
+  return typeof value === "object" && value !== null ? value : undefined;
+}
+
+export function settleViewerLocation(reader: object): void {
+  for (const name of ["_primaryView", "_secondaryView"]) {
+    const viewer = child(child(child(child(reader, name), "_iframeWindow"), "PDFViewerApplication"), "pdfViewer");
+    if (viewer !== undefined) {
+      method(viewer, "update")?.();
+    }
+  }
+}
+
 export async function whenInitialized(reader: object): Promise<void> {
   const view: unknown = Reflect.get(reader, "_primaryView");
   if (typeof view === "object" && view !== null) {
