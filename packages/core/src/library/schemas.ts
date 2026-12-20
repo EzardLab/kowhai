@@ -94,7 +94,7 @@ export const annotationSchema = z.object({
   replies: z.array(replySchema),
 });
 
-export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify"] as const;
+export const jobKinds = ["find-papers", "extract-claims", "summarize", "classify", "compare"] as const;
 export const jobOutcomes = ["succeeded", "failed", "cancelled"] as const;
 
 export const jobSchema = z.object({

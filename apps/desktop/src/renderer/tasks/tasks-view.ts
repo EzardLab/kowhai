@@ -18,6 +18,7 @@ const kindNames: Readonly<Record<TaskKind, string>> = {
   "extract-claims": "擷取論點",
   classify: "整理資料夾",
   summarize: "寫摘要",
+  compare: "填比較表",
 };
 
 const units: Readonly<Record<TaskKind, string>> = {
@@ -25,6 +26,7 @@ const units: Readonly<Record<TaskKind, string>> = {
   "extract-claims": "則論點",
   classify: "個資料夾建議",
   summarize: "項結果",
+  compare: "格答案",
 };
 
 const stateNames: Readonly<Record<TaskState, string>> = {
