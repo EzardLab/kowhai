@@ -1,0 +1,27 @@
+import { countPdfPages, extractPdfPages } from "@kowhai/agent-runner/pdf-pages";
+import { screenPdfBytes, type PdfWorkerAnswer, type PdfWorkerRequest } from "./pdf-worker-protocol";
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function answer({ task, bytes }: PdfWorkerRequest): Promise<PdfWorkerAnswer> {
+  const refused = screenPdfBytes(bytes);
+  if (refused !== undefined) {
+    return { ok: false, error: refused };
+  }
+  if (task === "pages") {
+    const result = await extractPdfPages(bytes);
+    return result.ok ? { task, ok: true, pages: result.pages } : { ok: false, error: result.error };
+  }
+  const result = await countPdfPages(bytes);
+  return result.ok ? { task, ok: true, pages: result.pages } : { ok: false, error: { kind: "unreadable", message: result.message } };
+}
+
+export async function answerPdfRequest(request: PdfWorkerRequest): Promise<PdfWorkerAnswer> {
+  try {
+    return await answer(request);
+  } catch (error) {
+    return { ok: false, error: { kind: "unreadable", message: describe(error) } };
+  }
+}

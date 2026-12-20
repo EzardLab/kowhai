@@ -16,6 +16,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, "src/main/index.ts"),
           "library-command": resolve(__dirname, "../../tools/library-cli/src/agent.ts"),
+          "pdf-worker": resolve(__dirname, "src/main/pdf-worker-process.ts"),
         },
       },
     },

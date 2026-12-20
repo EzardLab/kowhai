@@ -1,6 +1,21 @@
-import { countPdfPages, extractPdfPages, type PdfPagesError } from "@kowhai/agent-runner";
+import type { PdfParseResult } from "./pdf-parse-client";
+import type { PdfParseError } from "./pdf-worker-protocol";
 
-function explain(error: PdfPagesError): string {
+export interface PdfParser {
+  pages(bytes: Uint8Array): Promise<PdfParseResult<readonly string[]>>;
+  count(bytes: Uint8Array): Promise<PdfParseResult<number | undefined>>;
+}
+
+export interface PdfPageReader {
+  readonly readPages: (bytes: Uint8Array) => Promise<readonly string[]>;
+  readonly readPageCount: (bytes: Uint8Array) => Promise<number | undefined>;
+}
+
+function megabytes(bytes: number): string {
+  return String(Math.ceil(bytes / 1024 / 1024));
+}
+
+export function explainPdfError(error: PdfParseError): string {
   switch (error.kind) {
     case "password":
       return "它有密碼保護";
@@ -8,21 +23,44 @@ function explain(error: PdfPagesError): string {
       return `它有 ${String(error.pages)} 頁，超過 ${String(error.limit)} 頁的上限`;
     case "unreadable":
       return error.message;
+    case "not-a-pdf":
+      return "它不是 PDF 檔";
+    case "too-large":
+      return `它有 ${megabytes(error.bytes)} MB，超過 ${megabytes(error.limit)} MB 的上限`;
+    case "timed-out":
+      return `讀了 ${String(error.seconds)} 秒還沒讀完，已停止`;
+    case "out-of-memory":
+      return `讀取時用掉超過 ${String(error.megabytes)} MB 記憶體，已停止`;
+    case "crashed":
+      return `讀取 PDF 的程序停了：${error.message}`;
   }
 }
 
-export async function readPdfPages(bytes: Uint8Array): Promise<readonly string[]> {
-  const result = await extractPdfPages(bytes);
-  if (!result.ok) {
-    throw new Error(explain(result.error));
+export class PdfReadFailure extends Error {
+  readonly reason: PdfParseError;
+
+  constructor(reason: PdfParseError) {
+    super(explainPdfError(reason));
+    this.name = "PdfReadFailure";
+    this.reason = reason;
   }
-  return result.pages;
 }
 
-export async function readPdfPageCount(bytes: Uint8Array): Promise<number | undefined> {
-  const result = await countPdfPages(bytes);
-  if (!result.ok) {
-    throw new Error(result.message);
-  }
-  return result.pages;
+export function pdfPageReader(parser: PdfParser): PdfPageReader {
+  return {
+    readPages: async (bytes) => {
+      const result = await parser.pages(bytes);
+      if (!result.ok) {
+        throw new PdfReadFailure(result.error);
+      }
+      return result.value;
+    },
+    readPageCount: async (bytes) => {
+      const result = await parser.count(bytes);
+      if (!result.ok) {
+        throw new PdfReadFailure(result.error);
+      }
+      return result.value;
+    },
+  };
 }

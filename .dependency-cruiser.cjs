@@ -107,6 +107,22 @@ module.exports = {
       from: { pathNot: "^packages/reader-bridge/" },
       to: { path: "node_modules/(@zotero/|zotero-reader|pdf-reader)" },
     },
+    {
+      name: "main-parses-pdfs-only-in-the-pdf-worker",
+      severity: "error",
+      comment:
+        "Electron main never parses a PDF in its own process: a pdf.js bug there would run with every right Kowhai has. Read PDFs through PdfParseClient (pdf-parse-client.ts), which sends the bytes to the utility process started from pdf-worker-process.ts (decision 0037).",
+      from: { path: "^apps/desktop/src/main/", pathNot: ["^apps/desktop/src/main/pdf-worker-(process|handler)\\.ts$", "^apps/desktop/src/main/testing/", "\\.test\\.ts$"] },
+      to: { path: ["pdfjs-dist", "^packages/agent-runner/src/pdf-pages\\.ts$", "^apps/desktop/src/main/pdf-worker-handler\\.ts$"] },
+    },
+    {
+      name: "main-process-never-loads-pdfjs",
+      severity: "error",
+      comment:
+        "Nothing the Electron main process loads may reach pdf.js, not even through a package index. Keep PDF parsing behind @kowhai/agent-runner/pdf-pages and call it only from pdf-worker-handler.ts (decision 0037).",
+      from: { path: "^apps/desktop/src/main/index\\.ts$" },
+      to: { path: "pdfjs-dist", reachable: true },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

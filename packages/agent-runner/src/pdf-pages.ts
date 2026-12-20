@@ -61,6 +61,22 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export type PdfDocumentOptions = NonNullable<Parameters<typeof getDocument>[0]>;
+
+export function pdfDocumentOptions(bytes: Uint8Array): PdfDocumentOptions {
+  return {
+    data: new Uint8Array(bytes),
+    disableFontFace: true,
+    useSystemFonts: false,
+    enableXfa: false,
+    useWorkerFetch: false,
+    useWasm: false,
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    verbosity: VerbosityLevel.ERRORS,
+  };
+}
+
 async function loadWorkerOnThisThread(): Promise<void> {
   if (Reflect.get(globalThis, "pdfjsWorker") === undefined) {
     Reflect.set(globalThis, "pdfjsWorker", await import("pdfjs-dist/legacy/build/pdf.worker.mjs"));
@@ -69,12 +85,7 @@ async function loadWorkerOnThisThread(): Promise<void> {
 
 export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): Promise<PdfPagesResult> {
   await loadWorkerOnThisThread();
-  const task = getDocument({
-    data: new Uint8Array(bytes),
-    disableFontFace: true,
-    useSystemFonts: false,
-    verbosity: VerbosityLevel.ERRORS,
-  });
+  const task = getDocument(pdfDocumentOptions(bytes));
   try {
     const document = await task.promise;
     if (document.numPages > limit) {
@@ -116,12 +127,7 @@ export type PdfPageCount = { readonly ok: true; readonly pages: number | undefin
 
 export async function countPdfPages(bytes: Uint8Array): Promise<PdfPageCount> {
   await loadWorkerOnThisThread();
-  const task = getDocument({
-    data: new Uint8Array(bytes),
-    disableFontFace: true,
-    useSystemFonts: false,
-    verbosity: VerbosityLevel.ERRORS,
-  });
+  const task = getDocument(pdfDocumentOptions(bytes));
   try {
     const document = await task.promise;
     return { ok: true, pages: document.numPages };
