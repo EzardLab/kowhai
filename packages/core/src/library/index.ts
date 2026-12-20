@@ -30,6 +30,7 @@ export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } 
 export type { NewPaper, PaperFile } from "./papers";
 export { getReadingStatus, setReadingStatus, startReading } from "./reading-status";
 export {
+  checkRemovals,
   getRemovalSuggestion,
   isPendingRemovalSuggestion,
   listRemovalSuggestions,

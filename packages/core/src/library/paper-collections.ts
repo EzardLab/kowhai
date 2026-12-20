@@ -127,7 +127,7 @@ export function renamePaperCollection(library: Library, id: string, name: string
   });
 }
 
-function withDescendants(library: Library, id: string): string[] {
+export function withDescendants(library: Library, id: string): string[] {
   const all = listPaperCollections(library);
   const found = [id];
   for (let index = 0; index < found.length; index += 1) {

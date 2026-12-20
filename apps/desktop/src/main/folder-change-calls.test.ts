@@ -91,6 +91,17 @@ describe("folder changes asked for by an agent", () => {
     expect(pendingSuggestions(host)).toEqual([]);
   });
 
+  it("saves nothing when one deletion in the batch cannot be read", () => {
+    const { host, paper, fusion } = seeded();
+    const outcome = proposeFolderChanges(host, [
+      { kind: "copy", paperId: paper, to: { folderId: fusion }, reason: "r" },
+      { kind: "delete-folder", folderId: "x".repeat(201), reason: "r" },
+    ]);
+    expect(outcome).toMatchObject({ ok: false });
+    expect(pendingSuggestions(host)).toEqual([]);
+    expect(listJobs(host.library)[0]?.outcome).toBe("failed");
+  });
+
   it("says which changes were left out and why", () => {
     const { host, paper, reactors, fusion } = seeded();
     const outcome = proposeFolderChanges(host, [

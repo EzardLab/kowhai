@@ -1,4 +1,4 @@
-import { finishJob, getPaper, proposeCollectionSuggestions, proposeRemovals, startJob, type ProposedRemoval, type ProposedSuggestion, type SuggestionTarget } from "@kowhai/core";
+import { checkRemovals, finishJob, getPaper, proposeCollectionSuggestions, proposeRemovals, startJob, type ProposedRemoval, type ProposedSuggestion, type SuggestionTarget } from "@kowhai/core";
 import type { ProposedFolder } from "../shared/classify";
 import { folderChangesChannel, parseFolderChanges, type FolderChange, type FolderChangesOutcome, type FolderDeletion, type FolderPlace } from "../shared/folder-changes";
 import type { ClassifyHost } from "./classify-calls";
@@ -45,6 +45,11 @@ export function proposeFolderChanges({ library, owner }: ClassifyHost, changes: 
     finishJob(library, job.value.id, { outcome: "failed", summary: message.slice(0, 500) });
     return { ok: false, message };
   };
+  const removals = asked.filter(isRemoval);
+  const readable = checkRemovals(removals);
+  if (!readable.ok) {
+    return failed(readable.message);
+  }
   const filed = proposeCollectionSuggestions(
     library,
     job.value.id,
@@ -54,7 +59,7 @@ export function proposeFolderChanges({ library, owner }: ClassifyHost, changes: 
   if (!filed.ok) {
     return failed(filed.message);
   }
-  const removed = proposeRemovals(library, job.value.id, asked.filter(isRemoval));
+  const removed = proposeRemovals(library, job.value.id, removals);
   if (!removed.ok) {
     return failed(removed.message);
   }

@@ -8,10 +8,12 @@ import {
   finishJob,
   getPaper,
   getPaperCollection,
+  getCollectionSuggestion,
   getRemovalSuggestion,
   listPaperCollections,
   listPapers,
   listRemovalSuggestions,
+  proposeCollectionSuggestions,
   proposeRemovals,
   rejectRemovalSuggestion,
   removePaper,
@@ -100,6 +102,53 @@ describe("removal suggestions", () => {
     value(verifyRemovalSuggestion(library, ofPaper, ezard));
     value(verifyRemovalSuggestion(library, ofFolder, ezard));
     expect(listRemovalSuggestions(library, { state: "pending" })).toEqual([]);
+  });
+
+  it("rejects the folder changes waiting on an approved paper, and keeps the others", () => {
+    const { library, ezard, paper, other, cores, twins, jobId, proposeOne } = seeded();
+    const [copy, move, unrelated] = value(
+      proposeCollectionSuggestions(
+        library,
+        jobId,
+        [
+          { paperId: paper, target: { kind: "existing", collectionId: twins }, reason: "r" },
+          { paperId: paper, fromCollectionId: cores, target: { kind: "new", name: "Pumps" }, reason: "r" },
+          { paperId: other, target: { kind: "existing", collectionId: twins }, reason: "r" },
+        ],
+        { severalPerPaper: true },
+      ),
+    ).proposed.map((found) => found.id);
+    value(verifyRemovalSuggestion(library, proposeOne({ kind: "paper", paperId: paper }), ezard));
+    for (const id of [copy, move]) {
+      expect(getCollectionSuggestion(library, id ?? "")).toMatchObject({ state: "rejected", rejectedBy: ezard.id, rejectionReason: "Its paper was deleted" });
+    }
+    expect(getCollectionSuggestion(library, unrelated ?? "")?.state).toBe("pending");
+  });
+
+  it("rejects what waits on an approved folder or the folders inside it, and keeps the others", () => {
+    const { library, ezard, paper, other, reactors, cores, twins, jobId, proposeOne } = seeded();
+    const [into, from, under, unrelated] = value(
+      proposeCollectionSuggestions(
+        library,
+        jobId,
+        [
+          { paperId: paper, target: { kind: "existing", collectionId: reactors }, reason: "r" },
+          { paperId: other, fromCollectionId: cores, target: { kind: "existing", collectionId: twins }, reason: "r" },
+          { target: { kind: "new", name: "Pumps", parentId: cores }, reason: "r" },
+          { paperId: paper, target: { kind: "existing", collectionId: twins }, reason: "r" },
+        ],
+        { severalPerPaper: true },
+      ),
+    ).proposed.map((found) => found.id);
+    const inner = proposeOne({ kind: "collection", collectionId: cores });
+    const paperRemoval = proposeOne({ kind: "paper", paperId: other });
+    value(verifyRemovalSuggestion(library, proposeOne({ kind: "collection", collectionId: reactors }), ezard));
+    for (const id of [into, from, under]) {
+      expect(getCollectionSuggestion(library, id ?? "")).toMatchObject({ state: "rejected", rejectedBy: ezard.id, rejectionReason: "Its folder was deleted" });
+    }
+    expect(getRemovalSuggestion(library, inner.id)).toMatchObject({ state: "rejected", rejectedBy: ezard.id, rejectionReason: "Its folder was deleted" });
+    expect(getCollectionSuggestion(library, unrelated ?? "")?.state).toBe("pending");
+    expect(getRemovalSuggestion(library, paperRemoval.id)?.state).toBe("pending");
   });
 
   it("keeps the paper when a member rejects, and the paper can be suggested again", () => {
