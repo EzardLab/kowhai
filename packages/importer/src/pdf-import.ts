@@ -24,9 +24,10 @@ export type PdfIdentification =
 
 export const pagesSearched = 2;
 export const maxLookups = 3;
+export const charactersSearched = 50_000;
 
 const arxivStamp = /arxiv:\s*(\d{4}\.\d{4,5}(?:v\d+)?|[a-zA-Z-]+(?:\.[A-Za-z]{2})?\/\d{7}(?:v\d+)?)\s*\[[^\]\n]{1,40}\]/gi;
-const doiBrokenAtLineEnd = /(10\.\d{4,9}\/(?:[^\s"<>]*[/\-_])?)[ \t]*\r?\n[ \t]*(?=[^\s"<>])/g;
+const doiBrokenAtLineEnd = /(10\.\d{4,9}\/(?:[^\s"<>]{0,300}[/\-_])?)[ \t]*\r?\n[ \t]*(?=[^\s"<>])/g;
 
 export function pdfSha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -48,7 +49,7 @@ function stamps(text: string): Identifier[] {
 }
 
 export function pdfIdentifiers(pages: readonly string[]): Identifier[] {
-  const searched = pages.slice(0, pagesSearched).map((page) => page.replace(doiBrokenAtLineEnd, "$1"));
+  const searched = pages.slice(0, pagesSearched).map((page) => page.slice(0, charactersSearched).replace(doiBrokenAtLineEnd, "$1"));
   const ordered = [...searched.flatMap(stamps), ...searched.flatMap(findIdentifiersInOrder)];
   const seen = new Set<string>();
   return ordered.filter((identifier) => {

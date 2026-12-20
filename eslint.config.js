@@ -88,6 +88,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ["apps/desktop/src/main/**/*.ts"],
+    ignores: ["apps/desktop/src/main/pdf-worker-process.ts", "apps/desktop/src/main/pdf-worker-handler.ts", "apps/desktop/src/main/testing/**", "**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["pdfjs-dist", "pdfjs-dist/*", "@kowhai/agent-runner/pdf-pages", "**/pdf-worker-handler"],
+              message:
+                "Electron main never parses a PDF in its own process. Read PDFs through PdfParseClient (pdf-parse-client.ts), which runs pdf.js in the PDF worker utility process (decision 0037).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["packages/core/src/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {

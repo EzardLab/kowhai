@@ -28,7 +28,9 @@ import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCa
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
-import { readPdfPageCount, readPdfPages } from "./pdf-page-reader";
+import { pdfPageReader } from "./pdf-page-reader";
+import { PdfParseClient } from "./pdf-parse-client";
+import { spawnPdfWorker } from "./pdf-worker-spawn";
 import { serveSearch } from "./search-calls";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
@@ -46,6 +48,12 @@ import { serveCitations } from "./citation-calls";
 import { electronCitationDeps } from "./citations-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
+
+const pdfParser = new PdfParseClient(spawnPdfWorker);
+const { readPages: readPdfPages, readPageCount: readPdfPageCount } = pdfPageReader(pdfParser);
+app.on("will-quit", () => {
+  pdfParser.close();
+});
 
 function loadAppIcon(): Electron.NativeImage {
   return nativeImage.createFromPath(appIconPath(app.getAppPath()));
