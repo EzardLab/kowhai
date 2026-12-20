@@ -3,9 +3,10 @@ import type { ClassifySuggestion } from "../../shared/classify";
 import type { FolderSuggestions as Suggestions } from "../hooks/use-classify";
 import { EmptyState } from "../shell/EmptyState";
 import { AgentReason, Button, RejectForm } from "../ui";
-import { groupSuggestions, paperCount, type SuggestionGroup } from "./classify-view";
+import { deletionNote, groupSuggestions, paperCount, suggestionTitle, type SuggestionGroup } from "./classify-view";
 
 const rejectReasons = ["不屬於這個資料夾", "先不分類"];
+const keepReasons = ["還需要", "先不刪"];
 
 interface RowProps {
   readonly suggestion: ClassifySuggestion;
@@ -16,6 +17,7 @@ interface RowProps {
 function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
   const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const deletion = deletionNote(suggestion);
   const run = async (action: Promise<boolean>): Promise<void> => {
     setBusy(true);
     if (await action) {
@@ -27,16 +29,19 @@ function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
     <li className="k-list-row" data-testid="classify-suggestion" data-suggestion-id={suggestion.id}>
       <div className="k-list-text">
         <p className={suggestion.paperTitle === undefined ? "text-heading" : "text-paper-title"} data-testid="classify-paper">
-          {suggestion.paperTitle ?? "建立空資料夾"}
+          {suggestionTitle(suggestion)}
         </p>
         {suggestion.fromFolderPath === undefined ? null : (
           <p className="k-list-meta" data-testid="classify-from">{`從「${suggestion.fromFolderPath}」移到這裡`}</p>
         )}
+        {deletion === undefined ? null : (
+          <p className="k-list-meta" data-testid="classify-deletion">{deletion}</p>
+        )}
         <AgentReason testId="classify-reason">{suggestion.reason}</AgentReason>
       </div>
       <div className="k-list-actions">
-        <Button size="sm" data-testid="classify-accept" disabled={busy} onClick={() => void run(onAccept())}>
-          同意
+        <Button variant={deletion === undefined ? "secondary" : "danger"} size="sm" data-testid="classify-accept" disabled={busy} onClick={() => void run(onAccept())}>
+          {deletion === undefined ? "同意" : "同意刪除"}
         </Button>
         <Button variant="quiet" size="sm" data-testid="classify-reject" disabled={busy} onClick={() => { setRejecting(true); }}>
           退回
@@ -45,7 +50,7 @@ function SuggestionRow({ suggestion, onAccept, onReject }: RowProps) {
       {rejecting ? (
         <RejectForm
           testId="classify-reject"
-          reasons={rejectReasons}
+          reasons={deletion === undefined ? rejectReasons : keepReasons}
           placeholder="其他原因"
           optional
           busy={busy}
@@ -71,7 +76,7 @@ function Group({ group, accept, reject }: { readonly group: SuggestionGroup; rea
         </h2>
         {group.isNew ? <span className="k-list-meta">新資料夾，同意時會建立</span> : null}
         {papers === 0 ? null : <span className="k-list-meta">{`${String(papers)} 篇`}</span>}
-        {group.items.length > 1 ? (
+        {group.items.length > 1 && !group.deletes ? (
           <Button
             size="sm"
             className="classify-accept-group"
@@ -108,7 +113,7 @@ export function FolderSuggestions({ suggestions, error, accept, reject }: Sugges
         {groups.length === 0 ? null : (
           <p className="k-list-meta">
             <span data-testid="classify-count">{`${String(suggestions?.length ?? 0)} 個待確認`}</span>
-            。同意後才會真的建立資料夾或移動論文。
+            。同意後才會真的更改資料夾或刪除論文。
           </p>
         )}
       </header>
@@ -119,7 +124,7 @@ export function FolderSuggestions({ suggestions, error, accept, reject }: Sugges
       )}
       {suggestions !== null && suggestions.length === 0 ? (
         <EmptyState testId="classify-empty" title="沒有待確認的資料夾變更">
-          在 AI 對話裡請 AI 建資料夾、複製或搬移論文後，它的建議會出現在這裡，等你同意或退回。
+          在 AI 對話裡請 AI 建資料夾、複製或搬移論文、刪除資料夾或論文後，它的建議會出現在這裡，等你同意或退回。
         </EmptyState>
       ) : (
         <div className="classify-list" data-testid="classify-list">

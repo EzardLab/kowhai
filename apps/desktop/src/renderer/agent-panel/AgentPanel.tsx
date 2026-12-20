@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { agentNames } from "../../shared/agent-terminal";
+import { useAgentAsk } from "../hooks/use-agent-ask";
 import { PanelHandle } from "../shell/PanelHandle";
 import { Button } from "../ui/Button";
 import { AgentTerminal } from "./AgentTerminal";
-import { addTab, agentLabels, closeTab, noTabs, restartTab } from "./tabs";
+import { askPrompt } from "./ask-prompt";
+import { addTab, agentLabels, closeTab, noTabs, restartTab, typeInClaude } from "./tabs";
 
 export function AgentPanel({ hidden, onHide }: { readonly hidden: boolean; readonly onHide: () => void }) {
   const [state, setState] = useState(noTabs);
+  useAgentAsk((ask) => {
+    setState((now) => typeInClaude(now, askPrompt(ask)));
+  });
   const newButtons = agentNames.map((agent) => (
     <Button
       key={agent}
@@ -77,6 +82,7 @@ export function AgentPanel({ hidden, onHide }: { readonly hidden: boolean; reado
           title={tab.title}
           active={tab.key === state.activeKey}
           shown={!hidden && tab.key === state.activeKey}
+          typed={tab.typed}
           onRestart={() => {
             setState((now) => restartTab(now, tab.key));
           }}

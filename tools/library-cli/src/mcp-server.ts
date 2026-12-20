@@ -5,6 +5,7 @@ import {
   type McpId,
 } from "./boundaries/mcp-messages.ts";
 import type { AppCall } from "./app-client.ts";
+import { readChangesReply } from "./boundaries/app-messages.ts";
 import {
   proposeSuggestions,
   runLibraryCommand,
@@ -55,6 +56,20 @@ const suggestionSchema = {
     reason: { type: "string", maxLength: 500, description: "One sentence a member reads when deciding." },
   },
   required: ["paperId", "reason"],
+  additionalProperties: false,
+} as const;
+
+const maxReason = 500;
+const maxDeletions = 500;
+
+const deletionSchema = {
+  type: "object",
+  properties: {
+    paperId: { type: "string", description: "A paper to delete, from list_papers or search_papers. Give this or folderId, not both." },
+    folderId: { type: "string", description: "A folder to delete, from list_folders. Give this or paperId, not both." },
+    reason: { type: "string", minLength: 1, maxLength: maxReason, description: "One sentence a member reads when deciding." },
+  },
+  required: ["reason"],
   additionalProperties: false,
 } as const;
 
@@ -116,10 +131,25 @@ export const mcpTools: readonly McpTool[] = [
     },
     annotations: { readOnlyHint: false },
   },
+  {
+    name: "propose_deletions",
+    title: "Propose deletions",
+    description:
+      "Asks a member to delete papers or folders, each with a reason. Nothing is deleted: the requests wait in Kowhai under 任務, 資料夾變更, until a member accepts or rejects them. Deleting a paper removes it from the library with its highlights, notes and claims. Deleting a folder removes the folders inside it too; its papers stay in the library. Each item has paperId or folderId, and a reason. At most 500 per call.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        deletions: { type: "array", items: deletionSchema, minItems: 1, maxItems: maxDeletions },
+      },
+      required: ["deletions"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false },
+  },
 ];
 
 const instructions =
-  "Reads the Kowhai paper library that is open on this computer and proposes folders for papers. Proposals only wait for a member's decision in the app; no tool accepts or rejects them. Kowhai must be open.";
+  "Reads the Kowhai paper library that is open on this computer, proposes folders for papers and asks to delete papers or folders. Proposals only wait for a member's decision in the app; no tool accepts or rejects them. Kowhai must be open.";
 
 type ToolRun =
   | { readonly ok: true; readonly run: () => Promise<CommandResult> }
@@ -139,6 +169,53 @@ function command(deps: McpDeps, kind: LibraryCommand): () => Promise<CommandResu
         readText: () => Promise.reject(new Error("The MCP server reads no files")),
       },
     );
+}
+
+type Deletion =
+  | { readonly kind: "delete-paper"; readonly paperId: string; readonly reason: string }
+  | { readonly kind: "delete-folder"; readonly folderId: string; readonly reason: string };
+
+const deletionHelp =
+  "propose_deletions needs 1 to 500 deletions, each with either paperId or folderId (not both) and a reason of 1 to 500 characters";
+
+function readDeletion(value: unknown): Deletion | undefined {
+  const item = argumentRecord(value);
+  if (item === undefined || Object.keys(item).some((key) => key !== "paperId" && key !== "folderId" && key !== "reason")) {
+    return undefined;
+  }
+  const paperId = optionalString(item, "paperId");
+  const folderId = optionalString(item, "folderId");
+  const reason = item["reason"];
+  if (typeof reason !== "string" || reason.trim() === "" || reason.length > maxReason || paperId === null || folderId === null) {
+    return undefined;
+  }
+  if (paperId !== undefined && folderId === undefined) {
+    return { kind: "delete-paper", paperId, reason };
+  }
+  return folderId !== undefined && paperId === undefined ? { kind: "delete-folder", folderId, reason } : undefined;
+}
+
+function readDeletions(value: unknown): readonly Deletion[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxDeletions) {
+    return undefined;
+  }
+  const deletions = value.map(readDeletion).filter((deletion) => deletion !== undefined);
+  return deletions.length === value.length ? deletions : undefined;
+}
+
+async function proposeDeletions(deletions: readonly Deletion[], deps: McpDeps): Promise<CommandResult> {
+  const answer = await deps.call("folders:propose", { changes: deletions });
+  if (!answer.ok) {
+    return { ok: false, text: answer.message };
+  }
+  const reply = readChangesReply(answer.value);
+  if (reply === undefined) {
+    return { ok: false, text: "Kowhai sent an answer this tool does not understand" };
+  }
+  if (!reply.ok) {
+    return { ok: false, text: reply.message };
+  }
+  return { ok: reply.proposed > 0, text: JSON.stringify({ proposed: reply.proposed, skipped: reply.skipped }) };
 }
 
 function toolRun(name: string, args: Record<string, unknown>, deps: McpDeps): ToolRun {
@@ -187,6 +264,10 @@ function toolRun(name: string, args: Record<string, unknown>, deps: McpDeps): To
           "Each suggestion needs paperId, reason (at most 500 characters) and either folderId or, with allowNewFolders: true, newFolder: {name, parentId?}. At most 500 suggestions per call.",
         ),
     };
+  }
+  if (name === "propose_deletions") {
+    const deletions = readDeletions(args["deletions"]);
+    return deletions === undefined ? { ok: false, message: deletionHelp } : { ok: true, run: () => proposeDeletions(deletions, deps) };
   }
   return { ok: false, message: `Unknown tool ${name}` };
 }

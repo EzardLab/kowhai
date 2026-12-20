@@ -1,10 +1,12 @@
 import {
+  relatedPapersInput,
   runFindPapersJob,
   type FindPapersJobError,
   type FindPapersJobInput,
   type FindPapersJobResult,
   type FoundPaperReport,
   type PaperLookup,
+  type RelatedSeed,
 } from "@kowhai/agent-runner";
 import {
   getPaperCandidate,
@@ -30,6 +32,7 @@ import {
   type PaperCandidateView,
 } from "../shared/find-papers";
 import { readLookupRecordings } from "./boundaries/lookup-recordings";
+import { candidateMarks } from "./candidate-marks";
 import { serveLibraryCall, type IpcHandle } from "./library-calls";
 import type { LibraryHost } from "./library-host";
 
@@ -117,7 +120,10 @@ export function toCandidateView(candidate: AnyPaperCandidate): PaperCandidateVie
 }
 
 export function listCandidates(library: Library): readonly PaperCandidateView[] {
-  return listPaperCandidates(library).reverse().map(toCandidateView);
+  const marks = candidateMarks(library);
+  return listPaperCandidates(library)
+    .reverse()
+    .map((candidate) => ({ ...toCandidateView(candidate), ...marks(candidate) }));
 }
 
 function pending(library: Library, candidateId: string): PaperCandidate<"pending"> | undefined {
@@ -202,7 +208,15 @@ export class FindPapersService {
     return this.jobId;
   }
 
-  async start(topic: string, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
+  start(topic: string, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
+    return this.search({ topic }, onJobStarted);
+  }
+
+  startRelated(seed: RelatedSeed, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
+    return this.search(relatedPapersInput(seed), onJobStarted);
+  }
+
+  private async search(search: Pick<FindPapersJobInput, "topic" | "paperIds" | "promptFor">, onJobStarted: ((jobId: string) => void) | undefined): Promise<FindPapersReport> {
     if (this.controller !== undefined) {
       return { ok: false, reason: "busy", message: "已經在找論文了，請等它完成或先停止。" };
     }
@@ -212,7 +226,7 @@ export class FindPapersService {
     try {
       const run = this.deps.run ?? runFindPapersJob;
       const result = await run(this.host.library, {
-        topic,
+        ...search,
         requestedBy: this.host.owner().id,
         lookup: this.deps.lookup,
         timeoutMs: this.deps.timeoutMs ?? findPapersTimeoutMs,

@@ -10,10 +10,13 @@ import type {
   paperCollectionFieldsSchema,
   paperSchema,
   readingStatusSchema,
+  removalFieldsSchema,
+  removalTargetSchema,
   replySchema,
   storedReviewSchema,
   suggestionFieldsSchema,
   suggestionTargetSchema,
+  summaryFieldsSchema,
   textQuoteSchema,
 } from "./schemas";
 
@@ -54,12 +57,19 @@ export type Review<S extends ReviewState> = S extends "verified"
 export type Claim<S extends ReviewState> = z.infer<typeof claimFieldsSchema> & Review<S>;
 export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
 
+export type PaperSummary<S extends ReviewState> = z.infer<typeof summaryFieldsSchema> & Review<S>;
+export type AnyPaperSummary = PaperSummary<"pending"> | PaperSummary<"verified"> | PaperSummary<"rejected">;
+
 export type PaperCandidate<S extends ReviewState> = z.infer<typeof candidateFieldsSchema> & Review<S>;
 export type AnyPaperCandidate = PaperCandidate<"pending"> | PaperCandidate<"verified"> | PaperCandidate<"rejected">;
 
 export type SuggestionTarget = z.infer<typeof suggestionTargetSchema>;
 export type CollectionSuggestion<S extends ReviewState> = z.infer<typeof suggestionFieldsSchema> & Review<S>;
 export type AnyCollectionSuggestion = CollectionSuggestion<"pending"> | CollectionSuggestion<"verified"> | CollectionSuggestion<"rejected">;
+
+export type RemovalTarget = z.infer<typeof removalTargetSchema>;
+export type RemovalSuggestion<S extends ReviewState> = z.infer<typeof removalFieldsSchema> & Review<S>;
+export type AnyRemovalSuggestion = RemovalSuggestion<"pending"> | RemovalSuggestion<"verified"> | RemovalSuggestion<"rejected">;
 
 export type LibraryError =
   | "invalid-input"
@@ -71,6 +81,7 @@ export type LibraryError =
   | "claim-not-found"
   | "candidate-not-found"
   | "suggestion-not-found"
+  | "summary-not-found"
   | "already-reviewed"
   | "collection-not-found"
   | "name-taken";

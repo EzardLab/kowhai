@@ -3,13 +3,17 @@ import { sha256Of } from "@kowhai/sync";
 import {
   addImportedPapers,
   addImportedPdf,
+  attachFileToPaper,
   attachImportedFile,
+  fileAttachRefusal,
   fileImportedCollections,
   findIdentifiers,
   identifyPdf,
   pagesSearched,
+  paperFromFileName,
   parseZoteroExport,
   type ExportResult,
+  type FileAttachOutcome,
   type ImportOutcome,
   type ImportedPaper,
   type ImportProblem,
@@ -18,8 +22,11 @@ import {
 } from "@kowhai/importer";
 import {
   importChannels,
+  parseAttachPdfInput,
   parseExportFileInput,
   parsePdfInput,
+  type AttachPdfInput,
+  type AttachPdfResult,
   type ImportExportFileInput,
   type ImportPdfInput,
   type ImportReport,
@@ -196,25 +203,80 @@ export async function importPdf(
     if (found.reason === "unreadable") {
       return problem(input.fileName, `無法讀取這個 PDF：${found.message.replace(unreadablePrefix, "")}`);
     }
-    if (found.reason === "no-identifier") {
-      return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+    if (input.orFileName !== true) {
+      if (found.reason === "no-identifier") {
+        return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+      }
+      return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
     }
-    return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
   }
-  const outcome = addImportedPdf(host.library, host.owner().id, found.paper, found.file);
+  const paper = found.ok ? found.paper : paperFromFileName(input.fileName);
+  const outcome = addImportedPdf(host.library, host.owner().id, paper, found.file);
   switch (outcome.kind) {
     case "added":
     case "attached":
       await host.savePaperFile(input.bytes);
-      return { ...nothing, added: [paperLabel(outcome.paper)] };
+      return {
+        ...nothing,
+        added: [paperLabel(outcome.paper)],
+        paperIds: [outcome.paper.id],
+        ...(found.ok || outcome.kind === "attached" ? {} : { fromFileName: true }),
+      };
     case "already-in-library":
       await host.savePaperFile(input.bytes);
-      return { ...nothing, repeated: [paperLabel(outcome.paper)] };
+      return { ...nothing, repeated: [paperLabel(outcome.paper)], paperIds: [outcome.paper.id] };
     case "has-other-file":
       return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");
     case "failed":
       return problem(input.fileName, outcome.message);
   }
+}
+
+function readFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return `無法讀取這個 PDF：${message.replace(unreadablePrefix, "")}`;
+}
+
+export type PageCounter = (bytes: Uint8Array) => Promise<number | undefined>;
+
+export async function attachPdf(host: LibraryHost, countPages: PageCounter, input: AttachPdfInput): Promise<AttachPdfResult> {
+  let pageCount: number | undefined;
+  try {
+    pageCount = await countPages(input.bytes);
+  } catch (error) {
+    return { ok: false, message: readFailure(error) };
+  }
+  const sha256 = sha256Of(input.bytes);
+  const refused = fileAttachRefusal(host.library, input.paperId, sha256);
+  if (refused !== undefined && refused.kind !== "already-attached") {
+    return attachResult(refused);
+  }
+  await host.savePaperFile(input.bytes);
+  return attachResult(attachFileToPaper(host.library, input.paperId, pageCount === undefined ? { sha256 } : { sha256, pageCount }));
+}
+
+function attachResult(outcome: FileAttachOutcome): AttachPdfResult {
+  switch (outcome.kind) {
+    case "attached":
+    case "already-attached":
+      return { ok: true };
+    case "has-other-file":
+      return { ok: false, message: "這篇已經有另一個 PDF，沒有換掉它" };
+    case "file-on-other-paper":
+      return { ok: false, message: `這個 PDF 已經是「${paperLabel(outcome.paper)}」的，沒有再放一次` };
+    case "not-in-library":
+      return { ok: false, message: "書庫裡找不到這篇論文" };
+    case "failed":
+      return { ok: false, message: outcome.message };
+  }
+}
+
+export function attachPdfCall(countPages: PageCounter): LibraryCall<AttachPdfInput, AttachPdfResult> {
+  return {
+    channel: importChannels.attachPdf,
+    parse: parseAttachPdfInput,
+    run: (host, input) => attachPdf(host, countPages, input),
+  };
 }
 
 export const importExportFileCall: LibraryCall<ImportExportFileInput, ImportReport> = {

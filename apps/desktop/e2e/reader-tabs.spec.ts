@@ -50,7 +50,7 @@ test("keeps several papers open in tabs, each at its own page", async () => {
     await select(window, "eight-page-paper.pdf");
     await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
     await expect(page).toHaveAttribute("data-page", "5");
-    await expect(window.getByTestId("app-crumb")).toHaveText("書庫");
+    await expect(window.getByTestId("home-tab")).toHaveCount(0);
     await window.screenshot({ path: test.info().outputPath("reader-tabs.png") });
 
     await window.getByTestId("open-pdf").setInputFiles(fixture("sample-paper.pdf"));
@@ -77,7 +77,7 @@ test("keeps several papers open in tabs, each at its own page", async () => {
   }
 });
 
-test("the library is the first tab: papers open from it, closing the last one goes back to it, and tabs come back after a restart", async () => {
+test("the rail goes back from a paper: papers open from the library, closing the last tab goes back, and tabs come back after a restart", async () => {
   test.setTimeout(120_000);
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-home-tab-"));
   const launch = () => electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
@@ -86,12 +86,13 @@ test("the library is the first tab: papers open from it, closing the last one go
     let window = await app.firstWindow();
     await wideWindow(app, window);
     await expect(window.getByTestId("nav-reader")).toHaveCount(0);
-    await expect(window.getByTestId("home-tab")).toHaveAttribute("data-active", "true");
+    await expect(window.getByTestId("home-tab")).toHaveCount(0);
+    await expect(window.getByTestId("nav-library")).toHaveAttribute("aria-current", "page");
     await openFile(window, "eight-page-paper.pdf");
     await openFile(window, "sample-paper.pdf");
-    await expect(window.getByTestId("home-tab")).toHaveAttribute("data-active", "false");
+    await expect(window.getByTestId("nav-library")).not.toHaveAttribute("aria-current", "page");
 
-    await window.getByTestId("home-tab").getByRole("tab").click();
+    await window.getByTestId("nav-library").click();
     await expect(window.getByTestId("library-screen")).toBeVisible();
     await expect(window.getByTestId("reader-screen")).toBeHidden();
     await expect(window.getByTestId("reader-panel-toggle")).toBeHidden();
@@ -100,7 +101,7 @@ test("the library is the first tab: papers open from it, closing the last one go
     await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).click();
     await window.getByTestId("paper-read").click();
     await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
-    await window.getByTestId("home-tab").getByRole("tab").click();
+    await window.getByTestId("nav-library").click();
     await expect(window.getByTestId("library-search")).toHaveValue("eight");
     await expect(window.getByTestId("library-row")).toHaveCount(1);
     await expect(window.getByTestId("paper-detail")).toBeVisible();
@@ -108,10 +109,10 @@ test("the library is the first tab: papers open from it, closing the last one go
     await expect(window.getByTestId("reader-tab")).toHaveCount(2);
 
     await window.getByTestId("nav-import").click();
-    await expect(window.getByTestId("app-crumb")).toHaveText("匯入");
+    await expect(window.getByTestId("view-import")).toBeVisible();
     await select(window, "sample-paper.pdf");
     await shownText(window);
-    await window.getByTestId("home-tab").getByRole("tab").click();
+    await window.getByTestId("nav-import").click();
     await expect(window.getByTestId("view-import")).toBeVisible();
     await app.close();
 
@@ -129,6 +130,34 @@ test("the library is the first tab: papers open from it, closing the last one go
     await tabOf(window, "sample-paper.pdf").getByRole("tab").click({ button: "middle" });
     await expect(window.getByTestId("reader-tab")).toHaveCount(0);
     await expect(window.getByTestId("view-import")).toBeVisible();
+    await expect(window.getByTestId("reader-error")).toHaveCount(0);
+  } finally {
+    await app.close();
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+test("double-clicking a paper in the library opens it in a new tab", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-double-click-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  try {
+    const window = await app.firstWindow();
+    await wideWindow(app, window);
+    await openFile(window, "eight-page-paper.pdf");
+    await openFile(window, "sample-paper.pdf");
+    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
+    await expect(window.getByTestId("reader-tab")).toHaveCount(1);
+
+    await window.getByTestId("nav-library").click();
+    await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).dblclick();
+    await expect(window.getByTestId("reader-tab")).toHaveText(["sample-paper.pdf", "eight-page-paper.pdf"]);
+    await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+    await shownText(window);
+
+    await window.getByTestId("nav-library").click();
+    await expect(window.getByTestId("paper-detail")).toBeVisible();
+    await expect(window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u })).toHaveAttribute("aria-expanded", "true");
     await expect(window.getByTestId("reader-error")).toHaveCount(0);
   } finally {
     await app.close();
