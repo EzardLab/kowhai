@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
+import { useAgentAskWaiting } from "./hooks/use-agent-ask";
 import { useDismiss } from "./hooks/use-dismiss";
 import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
@@ -61,6 +62,10 @@ export function App() {
   const noted = usePapersWithNotes();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
+  const askWaiting = useAgentAskWaiting();
+  if (askWaiting && agentPanel !== "shown") {
+    setAgentPanel("shown");
+  }
   const [readerReading, setReaderReading] = useState(false);
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);

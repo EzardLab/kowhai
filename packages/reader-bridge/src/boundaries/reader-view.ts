@@ -1,3 +1,4 @@
+import { selectionFromRanges, withAskItem, type ReaderSelection } from "../selection";
 import { scrollModeFrom, spreadModeFrom, viewMenu, type ContextMenuGroups, type ReaderViewControls, type ReaderViewState, type SplitType } from "../view-menu";
 
 type Fn = (...args: readonly unknown[]) => unknown;
@@ -98,7 +99,7 @@ function annotationIds(value: unknown): readonly string[] {
   });
 }
 
-function openMenuFor(reader: object, inner: HTMLIFrameElement, event: MouseEvent, menu: () => ContextMenuGroups): void {
+function openMenuFor(reader: object, inner: HTMLIFrameElement, event: MouseEvent, menu: (view: object) => ContextMenuGroups): void {
   const page = pageViewFor(reader, inner);
   if (page === undefined || method(page.view, "_textAnnotationFocused")?.() === true) {
     return;
@@ -122,7 +123,7 @@ function openMenuFor(reader: object, inner: HTMLIFrameElement, event: MouseEvent
   if (selected.length > 0) {
     invoke(page.options, "onSelectAnnotations", [], event);
   }
-  invoke(reader, "openContextMenu", { x, y, itemGroups: menu() });
+  invoke(reader, "openContextMenu", { x, y, itemGroups: menu(page.view) });
 }
 
 const elementNode = 1;
@@ -164,14 +165,23 @@ export function eachInnerDocument(frame: HTMLIFrameElement, attach: (inner: HTML
   }).observe(doc.documentElement, { childList: true, subtree: true });
 }
 
-export function watchViewContextMenus(frame: HTMLIFrameElement, reader: object, onError: (error: unknown) => void): void {
+function selectionIn(view: object): ReaderSelection | undefined {
+  return selectionFromRanges(Reflect.get(view, "_selectionRanges"));
+}
+
+export function watchViewContextMenus(
+  frame: HTMLIFrameElement,
+  reader: object,
+  onError: (error: unknown) => void,
+  onAskAboutSelection?: (selection: ReaderSelection) => void,
+): void {
   const controls = readerViewControls(reader);
   eachInnerDocument(frame, (inner, innerDoc) => {
     innerDoc.addEventListener(
       "contextmenu",
       (event) => {
         try {
-          openMenuFor(reader, inner, event, () => viewMenu(controls));
+          openMenuFor(reader, inner, event, (view) => withAskItem(viewMenu(controls), selectionIn(view), onAskAboutSelection));
         } catch (error) {
           onError(error);
         }
