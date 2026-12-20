@@ -104,7 +104,7 @@ const features = {
     const chooser = window.waitForEvent("filechooser", { timeout: 5_000 }).then(() => true, () => false);
     await window.getByTestId("library-empty").getByRole("button").click();
     const pickerOpens = await chooser;
-    const homeLabel = await window.getByTestId("app-crumb").textContent();
+    const libraryCurrent = await window.getByTestId("nav-library").getAttribute("aria-current");
     await window.getByTestId("nav-sync").click();
     const syncShown = await window.getByTestId("sync-screen").waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
     const readerHidden = !(await window.getByTestId("reader-screen").isVisible());
@@ -146,7 +146,7 @@ const features = {
       checks: [
         { name: "the app opens on the empty library", pass: emptyShown && emptySummary === "還沒有論文", actual: emptySummary },
         { name: "the library loads the real library without an error", pass: !libraryError, actual: libraryError ? "library-error shown" : "no error" },
-        { name: "the empty library's button opens the file picker, and the first tab is 書庫", pass: pickerOpens && homeLabel === "書庫", actual: { pickerOpens, homeLabel } },
+        { name: "the empty library's button opens the file picker, and the rail shows 書庫 as the current screen", pass: pickerOpens && libraryCurrent === "page", actual: { pickerOpens, libraryCurrent } },
         { name: "the sync screen opens from the rail and hides the reader", pass: syncShown && readerHidden },
         { name: "the sample library lists five papers", pass: rowCount === 5, actual: rowCount },
         { name: "each paper is one line, at most 40 px tall", pass: rowHeight > 0 && rowHeight <= 40, actual: rowHeight },

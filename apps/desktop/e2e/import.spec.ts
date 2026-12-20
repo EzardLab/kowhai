@@ -11,7 +11,6 @@ test("imports a Zotero export once and reports the repeats the second time", asy
 
   await window.getByTestId("nav-import").click();
   await expect(window.getByTestId("import-screen")).toBeVisible();
-  await expect(window.getByTestId("app-crumb")).toHaveText("匯入");
 
   await window.getByTestId("import-file").setInputFiles(exportFile());
   await expect(window.getByTestId("import-summary")).toHaveText("新增 20 篇");

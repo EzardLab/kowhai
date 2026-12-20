@@ -38,19 +38,6 @@ import { Icon } from "./ui";
 const viewIds = registeredViews.map((view) => view.id);
 const rail = railGroups(registeredViews);
 
-function homeLabel(screen: Screen): string {
-  switch (screen) {
-    case "library":
-      return "書庫";
-    case "sync":
-      return "同步";
-    case "design":
-      return "設計系統";
-    default:
-      return registeredViews.find((view) => view.id === screen)?.label ?? "書庫";
-  }
-}
-
 export function App() {
   const [route, navigate] = useRoute(viewIds);
   const { tasks } = useTasks();
@@ -227,12 +214,8 @@ export function App() {
       <header className="app-bar">
         <img src={icon} alt="" width={24} height={24} />
         <ReaderTabStrip
-          homeLabel={homeLabel(onReader ? home : screen)}
           tabs={reader.tabs}
           onReader={onReader}
-          onHome={() => {
-            go(home);
-          }}
           onSelect={reader.select}
           onClose={closePaper}
         />
