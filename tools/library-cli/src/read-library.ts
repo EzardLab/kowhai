@@ -1,15 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  currentSummary,
   listAnnotations,
   listClaims,
   listMembers,
   listPaperCollections,
   listPapers,
+  listSummaries,
   openLibrary,
   paperNote,
   type Annotation,
   type AnyClaim,
+  type AnyPaperSummary,
   type Library,
   type Paper,
   type PaperCollection,
@@ -240,6 +243,31 @@ function claimsOutput(library: Library, paper: Paper): CommandOutput {
   return { ok: true, text: [`${counted(claims.length, "claim")} on ${oneLine(paper.csl.title)}`, ...blocks].join("\n\n") };
 }
 
+function summaryState(summary: AnyPaperSummary, shownId: string | undefined): string {
+  switch (summary.state) {
+    case "verified":
+      return `${summary.id === shownId ? "confirmed by a person" : "confirmed earlier, replaced by a newer one"}${summary.originalText === undefined ? "" : ", who edited it"}`;
+    case "rejected":
+      return `rejected by a person: ${oneLine(summary.rejectionReason)}`;
+    case "pending":
+      return "waiting for a person to confirm";
+  }
+}
+
+const summaryOrder: Readonly<Record<AnyPaperSummary["state"], number>> = { verified: 1, pending: 2, rejected: 3 };
+
+function summaryOutput(library: Library, paper: Paper): CommandOutput {
+  const shownId = currentSummary(library, paper.id)?.id;
+  const summaries = listSummaries(library, { paperId: paper.id })
+    .reverse()
+    .sort((a, b) => (a.id === shownId ? 0 : summaryOrder[a.state]) - (b.id === shownId ? 0 : summaryOrder[b.state]));
+  if (summaries.length === 0) {
+    return { ok: true, text: "No summary of this paper yet. kowhai-library summarize <paper> asks for one." };
+  }
+  const head = `${String(summaries.length)} ${summaries.length === 1 ? "summary" : "summaries"} on ${oneLine(paper.csl.title)}`;
+  return { ok: true, text: [head, ...summaries.map((summary) => `${summaryState(summary, shownId)}\n  ${oneLine(summary.text)}`)].join("\n\n") };
+}
+
 function foundLines(pages: readonly string[], range: PageRange, words: string): CommandOutput {
   const wanted = folded(words).replace(/\s+/gu, " ");
   const lines: string[] = [];
@@ -322,6 +350,8 @@ export async function readLibrary(command: ReadCommand, options: ReadLibraryOpti
       return annotationsOutput(library, paper);
     case "claims":
       return claimsOutput(library, paper);
+    case "summary":
+      return summaryOutput(library, paper);
     case "note": {
       const note = noteText(library, paper);
       return { ok: true, text: note === "" ? "No note on this paper." : note };

@@ -10,6 +10,7 @@ import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
+import { useSetReadingStatus } from "./hooks/use-reading-status";
 import { useRoute } from "./hooks/use-route";
 import { useShortcutSheet } from "./hooks/use-shortcut-sheet";
 import { useTabKeys } from "./hooks/use-tab-keys";
@@ -53,6 +54,7 @@ export function App() {
   const claims = useExtractClaims();
   const waiting = useWaitingCount();
   const noted = usePapersWithNotes();
+  const readingStatus = useSetReadingStatus();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const askWaiting = useAgentAskWaiting();
@@ -222,6 +224,7 @@ export function App() {
               go("import");
             },
             noted,
+            reading: readingStatus,
             onShowReader: () => {
               go("reader");
             },

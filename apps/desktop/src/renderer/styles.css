@@ -2,6 +2,7 @@
 @import "./review/review.css";
 @import "./import/import.css";
 @import "./library/collections.css";
+@import "./library/reading-status.css";
 @import "./find-papers/find-papers.css";
 @import "@xterm/xterm/css/xterm.css";
 @import "./agent-panel/agent-panel.css";

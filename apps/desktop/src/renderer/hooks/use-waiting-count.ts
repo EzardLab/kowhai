@@ -3,9 +3,9 @@ import { groupCandidates } from "../find-papers/find-papers-view";
 import { waitingTotal } from "../tasks/task-places";
 
 async function countWaiting(): Promise<number> {
-  const { review, classify, findPapers } = window.kowhai;
-  const [papers, folders, candidates] = await Promise.all([review.list(), classify.pending(), findPapers.candidates()]);
-  return waitingTotal({ papers, folders: folders.length, found: groupCandidates(candidates).pending.length });
+  const { review, classify, findPapers, summaries } = window.kowhai;
+  const [papers, folders, candidates, waitingSummaries] = await Promise.all([review.list(), classify.pending(), findPapers.candidates(), summaries.waiting()]);
+  return waitingTotal({ papers, folders: folders.length, found: groupCandidates(candidates).pending.length, summaries: waitingSummaries.length });
 }
 
 export function useWaitingCount(): number {
