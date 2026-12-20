@@ -1,5 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, type TextPiece } from "./pdf-pages";
+import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, pdfDocumentOptions, PdfPagesFailure, type TextPiece } from "./pdf-pages";
 import { checkQuote } from "./quote-check";
 import { tinyPdf } from "./testing/tiny-pdf";
 
@@ -93,5 +96,43 @@ describe("countPdfPages", () => {
 
   it("refuses bytes that are not a PDF", async () => {
     expect(await countPdfPages(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false });
+  });
+});
+
+describe("pdfDocumentOptions", () => {
+  it("turns off every pdf.js feature that loads fonts, forms, code or files from outside the PDF", () => {
+    const options = pdfDocumentOptions(new Uint8Array([1, 2, 3]));
+    expect(options).toMatchObject({
+      disableFontFace: true,
+      useSystemFonts: false,
+      enableXfa: false,
+      useWorkerFetch: false,
+      useWasm: false,
+      isOffscreenCanvasSupported: false,
+      isImageDecoderSupported: false,
+    });
+    expect(options.url).toBeUndefined();
+    expect(options.standardFontDataUrl).toBeUndefined();
+    expect(options.cMapUrl).toBeUndefined();
+    expect(options.wasmUrl).toBeUndefined();
+  });
+
+  it("hands pdf.js a copy of the bytes", () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const { data } = pdfDocumentOptions(bytes);
+    expect(data).toEqual(bytes);
+    expect(data).not.toBe(bytes);
+  });
+});
+
+describe("the pdf.js build", () => {
+  const buildFolder = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "legacy", "build");
+  const builds = ["pdf.mjs", "pdf.worker.mjs"];
+
+  it.each(builds)("%s compiles no code at run time, so it needs no isEvalSupported option", async (file) => {
+    const source = await readFile(join(buildFolder, file), "utf8");
+    expect(source).not.toMatch(/\bnew Function\s*\(/u);
+    expect(source).not.toMatch(/(^|[^.\w])eval\s*\(/mu);
+    expect(source).not.toContain("isEvalSupported");
   });
 });
