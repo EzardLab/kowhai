@@ -6,6 +6,7 @@ import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { extractButton, extractionLine } from "./claims-extraction";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
+import { RelatedPapers } from "./RelatedPapers";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
 const sortStorageKey = "kowhai.library.sort";
@@ -158,6 +159,7 @@ function PaperDetail({
         </>
       )}
       {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
+      <RelatedPapers paperId={paper.id} />
       <p className="text-label">標註</p>
       <div className="paper-detail-row">
         <ReaderMark reader="person" label={`我 ${paper.personCount} 個`} />
