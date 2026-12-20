@@ -1,6 +1,6 @@
 # Run several AI jobs at once (AI 工作佇列)
 
-Every AI job (找論文, 找相關論文, 請 AI 擷取論點, and `kowhai-library find-papers` / `extract-claims` from AI 對話) goes through one queue in Electron main, `apps/desktop/src/main/job-scheduler.ts`. Up to `maxRunningJobs` (3) `claude -p` jobs run at once; the rest wait in order instead of being refused. Decision: `docs/decisions/0036-ai-job-queue.md`.
+Every AI job (找論文, 找相關論文, 請 AI 擷取論點, and `kowhai-library find-papers` / `extract-claims` from AI 對話) goes through one queue in Electron main, `apps/desktop/src/main/job-scheduler.ts`. Up to `maxRunningJobs` (3) `claude -p` jobs run at once; the rest wait in order instead of being refused. Decision: `docs/decisions/0037-ai-job-queue.md`.
 
 ## Sub-features
 

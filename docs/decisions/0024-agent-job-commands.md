@@ -12,7 +12,7 @@ The buttons stay for now. Once the commands have been used for about a week and 
 
 - **Kowhai runs the job, the agent does not report on itself.** An agent that has to say "started" and "done" can forget. Kowhai knows the status of a job it runs, and 停止 in 任務 works on it.
 - **The command returns as soon as the job has a task.** A job takes minutes, longer than an agent's command may run.
-- **One job of each kind at a time,** as with the buttons. A second one is refused with the reason. (Replaced by [0036](0036-ai-job-queue.md): a second job waits in the queue.)
+- **One job of each kind at a time,** as with the buttons. A second one is refused with the reason. (Replaced by [0037](0037-ai-job-queue.md): a second job waits in the queue.)
 - **No command accepts, rejects or stops.** Accepting stays with a member. The person stops a job in 任務.
 
 ## Limits

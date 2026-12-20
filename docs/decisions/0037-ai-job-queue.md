@@ -1,4 +1,4 @@
-# 0036 One queue for every AI job
+# 0037 One queue for every AI job
 
 Date: 2026-12-20. Several AI 對話 tabs can run at once, and each may start a job with `kowhai-library find-papers` or `extract-claims` (decision 0024). Until now each job kind ran one at a time and refused a second one ("已經在找論文了…", "AI 正在擷取另一篇論文的論點…"), so the second conversation's job was lost, and a person could not ask for two papers' claims in a row. AI summaries and comparison tables are about to add more kinds with the same pattern.
 
