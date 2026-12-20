@@ -29,6 +29,7 @@ export {
 export { paperDetails } from "./detail-edits";
 export type { DetailEdit, PaperAuthor, PaperDetail } from "./detail-edits";
 export { editPaperDetails, paperDetailEdits } from "./paper-details";
+export { resetPaperDetails } from "./paper-details-reset";
 export type { PaperDetailsEdit } from "./paper-details";
 export { currentSummary, getSummary, isPendingSummary, listSummaries, proposeSummary, rejectSummary, verifySummary } from "./paper-summaries";
 export type { SummaryEdit, SummaryFilter, SummaryProposal } from "./paper-summaries";
