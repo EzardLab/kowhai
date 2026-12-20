@@ -4,7 +4,7 @@ Date: 2026-12-20.
 
 ## Problem
 
-Kowhai reads PDFs from anywhere: the file picker, drag and drop, Zotero exports, and soon automatic downloads. Electron main parsed them itself with pdf.js 6.5 (`packages/agent-runner/src/pdf-pages.ts`) for the claims job, related papers, PDF import and attach, and the PDF text search in pull request #188 reads them the same way. Main has every right Kowhai has: the library, the Google tokens, the agent socket, the terminals, the user's files and the network. A pdf.js bug in main, like CVE-2024-4367 (code run from a crafted font in pdf.js before 4.2), would hand all of that to whoever made the PDF. A crafted PDF that only hangs or eats memory would freeze or kill the whole app.
+Kowhai reads PDFs from anywhere: the file picker, drag and drop, Zotero exports, and soon automatic downloads. Electron main parsed them itself with pdf.js 6.5 (`packages/agent-runner/src/pdf-pages.ts`) for the claims job, related papers, PDF import and attach; the PDF text search in pull request #188 uses the same reader. Main has every right Kowhai has: the library, the Google tokens, the agent socket, the terminals, the user's files and the network. A pdf.js bug in main, like CVE-2024-4367 (code run from a crafted font in pdf.js before 4.2), would hand all of that to whoever made the PDF. A crafted PDF that only hangs or eats memory would freeze or kill the whole app.
 
 The reader (zotero/reader's pdf.js 5.7 in a sandboxed, context-isolated renderer) is less exposed and already sets `isEvalSupported` to false; it is not changed here.
 
