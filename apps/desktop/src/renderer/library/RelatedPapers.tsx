@@ -1,10 +1,11 @@
 import { useRelatedPapers } from "../hooks/use-related-papers";
+import { queuedLine } from "../tasks/job-status";
 import { Button, ReviewBadge } from "../ui";
 import { inLibraryRows, relatedButton, relatedLine } from "./related-papers";
 
 export function RelatedPapers({ paperId }: { readonly paperId: string }) {
   const related = useRelatedPapers();
-  const button = relatedButton({ paperId, runningHere: related.running });
+  const button = relatedButton(related.status(paperId));
   const report = related.reports.get(paperId);
   const error = related.errors.get(paperId);
   const known = report === undefined ? [] : inLibraryRows(report);
@@ -12,17 +13,17 @@ export function RelatedPapers({ paperId }: { readonly paperId: string }) {
     <section className="paper-related" aria-label="相關論文" data-testid="paper-related">
       <p className="text-label">相關論文</p>
       <div className="paper-detail-row">
-        {button.kind === "running-here" ? (
+        {button.kind !== "ready" ? (
           <>
-            <span className="paper-detail-source" role="status" data-testid="paper-related-running">
-              AI 正在找相關論文…
+            <span className="paper-detail-source" role="status" data-testid={button.kind === "running-here" ? "paper-related-running" : "paper-related-queued"}>
+              {button.kind === "running-here" ? "AI 正在找相關論文…" : queuedLine(button.place)}
             </span>
             <Button
               variant="secondary"
               size="sm"
               data-testid="paper-related-cancel"
               onClick={() => {
-                void related.cancel();
+                void related.stop(paperId, button.id);
               }}
             >
               停止
@@ -33,7 +34,6 @@ export function RelatedPapers({ paperId }: { readonly paperId: string }) {
             variant="secondary"
             size="sm"
             data-testid="paper-find-related"
-            disabled={button.kind === "disabled"}
             onClick={() => {
               void related.find(paperId);
             }}
@@ -42,11 +42,6 @@ export function RelatedPapers({ paperId }: { readonly paperId: string }) {
           </Button>
         )}
       </div>
-      {button.kind === "disabled" ? (
-        <p className="paper-detail-source" data-testid="paper-related-why">
-          {button.why}
-        </p>
-      ) : null}
       {report === undefined ? null : (
         <p className="paper-detail-source" role="status" data-testid="paper-related-report" data-ok={report.ok}>
           {relatedLine(report)}

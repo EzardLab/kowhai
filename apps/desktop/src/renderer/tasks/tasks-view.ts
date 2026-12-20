@@ -1,4 +1,5 @@
 import type { TaskKind, TaskRecord, TaskState } from "../../shared/tasks";
+import { queuedLine } from "./job-status";
 
 export type TaskFilter = "all" | TaskState;
 
@@ -30,6 +31,7 @@ const units: Readonly<Record<TaskKind, string>> = {
 };
 
 const stateNames: Readonly<Record<TaskState, string>> = {
+  queued: "排隊中",
   running: "進行中",
   succeeded: "已完成",
   failed: "失敗",
@@ -37,7 +39,15 @@ const stateNames: Readonly<Record<TaskState, string>> = {
   unfinished: "沒有完成",
 };
 
-const stateOrder: readonly TaskState[] = ["running", "succeeded", "failed", "cancelled", "unfinished"];
+const stateOrder: readonly TaskState[] = ["running", "queued", "succeeded", "failed", "cancelled", "unfinished"];
+
+export function activeCount(tasks: readonly TaskRecord[]): number {
+  return tasks.filter((task) => task.state === "running" || task.state === "queued").length;
+}
+
+export function stopAllQuestion(count: number): string {
+  return `要停止全部 ${String(count)} 個 AI 工作嗎？排隊中的不會開始，進行中的會中止，已經提出的結果會留著。`;
+}
 
 export function kindName(kind: TaskKind): string {
   return kindNames[kind];
@@ -60,7 +70,12 @@ export function listTitle(filter: TaskFilter): string {
 
 export function railTasks(tasks: readonly TaskRecord[], waiting: number): { readonly tip?: string; readonly count?: number } {
   const running = tasks.filter((task) => task.state === "running").length;
-  const notes = [...(waiting === 0 ? [] : [`${String(waiting)} 個等你確認`]), ...(running === 0 ? [] : [`${String(running)} 個進行中`])];
+  const queued = tasks.filter((task) => task.state === "queued").length;
+  const notes = [
+    ...(waiting === 0 ? [] : [`${String(waiting)} 個等你確認`]),
+    ...(running === 0 ? [] : [`${String(running)} 個進行中`]),
+    ...(queued === 0 ? [] : [`${String(queued)} 個排隊中`]),
+  ];
   return { ...(notes.length === 0 ? {} : { tip: notes.join("，") }), ...(waiting === 0 ? {} : { count: waiting }) };
 }
 
@@ -91,10 +106,11 @@ export function groupTasks(tasks: readonly TaskRecord[], filter: TaskFilter, now
       group.push(task);
     }
   };
-  for (const task of shown.filter((each) => each.state === "running")) {
+  const queued = shown.filter((each) => each.state === "queued").sort((one, other) => (one.place ?? 0) - (other.place ?? 0));
+  for (const task of [...shown.filter((each) => each.state === "running"), ...queued]) {
     add("正在進行", task);
   }
-  for (const task of shown.filter((each) => each.state !== "running")) {
+  for (const task of shown.filter((each) => each.state !== "running" && each.state !== "queued")) {
     add(dayName(task.startedAt, now), task);
   }
   return [...groups].map(([title, grouped]) => ({ title, tasks: grouped }));
@@ -102,6 +118,8 @@ export function groupTasks(tasks: readonly TaskRecord[], filter: TaskFilter, now
 
 export function resultLine(task: TaskRecord): string {
   switch (task.state) {
+    case "queued":
+      return queuedLine(task.place ?? 1);
     case "running":
       return task.kind === "find-papers" ? "AI 正在搜尋與查詢論文。" : "AI 正在讀論文。";
     case "failed":
@@ -130,6 +148,9 @@ export function timeLine(task: TaskRecord, now: Date): string {
   const clock = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
   if (task.finishedAt !== undefined) {
     return `${clock} · 花了 ${duration(start.getTime(), Date.parse(task.finishedAt))}`;
+  }
+  if (task.state === "queued") {
+    return `${clock} 加入佇列`;
   }
   return task.state === "running" ? `${clock} 開始 · 已 ${duration(start.getTime(), now.getTime())}` : `${clock} 開始`;
 }

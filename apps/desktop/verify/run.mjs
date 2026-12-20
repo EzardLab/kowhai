@@ -25,6 +25,7 @@ import { relatedPapersFeature } from "./features/related-papers.mjs";
 import { summaryCardFeature } from "./features/summary-card.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
+import { jobQueueFeature } from "./features/job-queue.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { attachPdfFeature } from "./features/attach-pdf.mjs";
 import { editPaperDetailsFeature } from "./features/edit-paper-details.mjs";
@@ -51,6 +52,7 @@ import { searchEverythingFeature } from "./features/search-everything.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
+import { parseShard, shardOf } from "./shard.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appDir, "../..");
@@ -577,6 +579,7 @@ const features = {
   "related-papers": relatedPapersFeature,
   "summary-card": summaryCardFeature,
   tasks: tasksFeature,
+  "job-queue": jobQueueFeature,
   "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,
@@ -891,12 +894,20 @@ async function main() {
       out: { type: "string" },
       doctor: { type: "boolean", default: false },
       "no-build": { type: "boolean", default: false },
+      shard: { type: "string" },
+      list: { type: "boolean", default: false },
     },
   });
-  const selected = values.feature ?? Object.keys(features);
-  const unknown = selected.filter((name) => !(name in features));
+  const named = values.feature ?? Object.keys(features);
+  const unknown = named.filter((name) => !(name in features));
   if (unknown.length > 0) {
     throw new Error(`Unknown feature: ${unknown.join(", ")}. Known: ${Object.keys(features).join(", ")}`);
+  }
+  const shard = values.shard === undefined ? null : parseShard(values.shard);
+  const selected = shard === null ? named : shardOf(named, shard);
+  if (values.list) {
+    console.log(selected.join("\n"));
+    return;
   }
 
   await ensureFreshBuild({ allowBuild: !values["no-build"] });
@@ -905,7 +916,7 @@ async function main() {
   }
 
   const outDir = values.out === undefined
-    ? join(repoRoot, "verify-artifacts", stamp())
+    ? join(repoRoot, "verify-artifacts", shard === null ? stamp() : `${stamp()}-shard-${String(shard.index)}-of-${String(shard.total)}`)
     : resolve(process.env["INIT_CWD"] ?? process.cwd(), values.out);
   await mkdir(outDir, { recursive: true });
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-"));
@@ -922,7 +933,7 @@ async function main() {
     },
   };
 
-  const report = { startedAt: new Date().toISOString(), platform: process.platform, outDir, doctor: {}, features: [], passed: false };
+  const report = { startedAt: new Date().toISOString(), platform: process.platform, shard: shard === null ? null : `${String(shard.index)}/${String(shard.total)}`, outDir, doctor: {}, features: [], passed: false };
   let app;
   try {
     app = await electron.launch({ args: [appDir, `--user-data-dir=${userDataDir}`], cwd: appDir });
@@ -960,6 +971,7 @@ async function main() {
     `# Verify report: ${report.passed ? "PASS" : "FAIL"}`,
     "",
     `- Platform: ${report.platform}`,
+    ...(report.shard === null ? [] : [`- Shard: ${report.shard} (${String(selected.length)} features)`]),
     `- Electron: ${report.doctor.electron ?? "not started"}`,
     `- Isolated user data dir: ${report.doctor.isolated ? "yes" : "no"}`,
     "",

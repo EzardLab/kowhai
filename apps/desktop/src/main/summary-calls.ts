@@ -4,10 +4,11 @@ import { agentJobChannels, type JobStart } from "../shared/agent-jobs";
 import { parsePaperId } from "../shared/claims";
 import type { ReviewOutcome } from "../shared/review";
 import { parseSummaryConfirm, parseSummaryReject, summaryChannels, type SummaryConfirm, type SummaryReject, type SummaryReport, type WaitingSummary } from "../shared/summaries";
-import { startJobInBackground } from "./agent-job-calls";
+import { jobStart } from "./agent-job-calls";
 import { claudePathEnv } from "./find-papers-calls";
 import { serveLibraryCall, type IpcHandle, type LibraryCall } from "./library-calls";
 import type { LibraryHost } from "./library-host";
+import { JobScheduler, type JobLane, type ScheduledJob } from "./job-scheduler";
 
 export interface SummaryHost {
   readonly library: Library;
@@ -24,6 +25,8 @@ export interface SummaryDeps {
 
 export const summaryTimeoutMs = 10 * 60_000;
 
+const stoppedSummary = "已停止寫摘要。";
+
 export function summaryFailureMessage(error: SummaryJobError): string {
   switch (error.kind) {
     case "not-installed":
@@ -34,7 +37,7 @@ export function summaryFailureMessage(error: SummaryJobError): string {
     case "timeout":
       return `超過 ${String(Math.round(error.timeoutMs / 60_000))} 分鐘沒有完成，已停止。`;
     case "cancelled":
-      return "已停止寫摘要。";
+      return stoppedSummary;
     case "claude-error":
       return `Claude Code 回報錯誤：${error.message}`;
     case "exited":
@@ -57,78 +60,70 @@ function failed(paperId: string, reason: string, message: string): SummaryReport
 }
 
 export class SummaryService {
-  private controller: AbortController | undefined;
-  private paperId: string | undefined;
-  private jobId: string | undefined;
+  private readonly lane: JobLane<SummaryReport>;
 
   constructor(
     private readonly host: SummaryHost,
     private readonly deps: SummaryDeps,
-  ) {}
+    readonly scheduler: JobScheduler = new JobScheduler(),
+  ) {
+    this.lane = scheduler.lane<SummaryReport>();
+  }
 
   get running(): string | null {
-    return this.paperId ?? null;
+    return this.scheduler.active.find((job) => job.kind === "summarize" && job.state === "running")?.paperId ?? null;
   }
 
-  get runningJob(): string | undefined {
-    return this.jobId;
+  write(paperId: string): Promise<SummaryReport> {
+    const job = this.submit(paperId);
+    return "ok" in job ? Promise.resolve(job) : job.result;
   }
 
-  async write(paperId: string, onJobStarted?: (jobId: string) => void): Promise<SummaryReport> {
-    if (this.controller !== undefined) {
-      return failed(paperId, "busy", "AI 正在寫另一篇論文的摘要，請等它完成或先停止。");
-    }
+  submit(paperId: string): ScheduledJob<SummaryReport> | SummaryReport {
     const paper = getPaper(this.host.library, paperId);
     if (paper === undefined) {
       return failed(paperId, "unknown", "書庫裡沒有這篇論文。");
     }
-    if (paper.sha256 === undefined) {
+    const sha256 = paper.sha256;
+    if (sha256 === undefined) {
       return failed(paperId, "no-pdf", "這篇論文沒有 PDF，AI 沒有內容可讀。");
     }
-    const controller = new AbortController();
-    this.controller = controller;
-    this.paperId = paperId;
-    try {
-      const bytes = await this.host.readPaperFile(paper.sha256);
-      if (bytes === undefined) {
-        return failed(paperId, "not-here", "這台電腦上還沒有這篇論文的 PDF。請先同步或重新加入。");
-      }
-      let pages: readonly string[];
-      try {
-        pages = await this.deps.readPages(bytes);
-      } catch (error) {
-        return failed(paperId, "unreadable", `讀不了這份 PDF：${error instanceof Error ? error.message : String(error)}`);
-      }
-      const override = this.deps.env[claudePathEnv];
-      const run = this.deps.run ?? runSummaryJob;
-      const result = await run(this.host.library, {
-        paperId,
-        requestedBy: this.host.owner().id,
-        title: paper.csl.title,
-        pages,
-        timeoutMs: this.deps.timeoutMs ?? summaryTimeoutMs,
-        signal: controller.signal,
-        onJobStarted: (jobId) => {
-          this.jobId = jobId;
-          onJobStarted?.(jobId);
-        },
-        env: this.deps.env,
-        ...(override === undefined || override === "" ? {} : { claudePath: override }),
-      });
-      return result.ok ? { ok: true, paperId, dropped: result.dropped } : failed(paperId, result.error.kind, summaryFailureMessage(result.error));
-    } finally {
-      this.controller = undefined;
-      this.paperId = undefined;
-      this.jobId = undefined;
-    }
+    return this.lane.submit({
+      kind: "summarize",
+      key: paperId,
+      subject: paper.csl.title,
+      paperId,
+      stopped: () => failed(paperId, "cancelled", stoppedSummary),
+      refused: (message) => failed(paperId, "not-queued", message),
+      run: (signal, onJobStarted) => this.run(paperId, paper.csl.title, sha256, signal, onJobStarted),
+    });
   }
 
-  cancel(): boolean {
-    if (this.controller === undefined) {
-      return false;
+  private async run(paperId: string, title: string, sha256: string, signal: AbortSignal, onJobStarted: (jobId: string) => void): Promise<SummaryReport> {
+    const bytes = await this.host.readPaperFile(sha256);
+    if (bytes === undefined) {
+      return failed(paperId, "not-here", "這台電腦上還沒有這篇論文的 PDF。請先同步或重新加入。");
     }
-    this.controller.abort();
-    return true;
+    let pages: readonly string[];
+    try {
+      pages = await this.deps.readPages(bytes);
+    } catch (error) {
+      return failed(paperId, "unreadable", `讀不了這份 PDF：${error instanceof Error ? error.message : String(error)}`);
+    }
+    const override = this.deps.env[claudePathEnv];
+    const run = this.deps.run ?? runSummaryJob;
+    const result = await run(this.host.library, {
+      paperId,
+      requestedBy: this.host.owner().id,
+      title,
+      pages,
+      timeoutMs: this.deps.timeoutMs ?? summaryTimeoutMs,
+      signal,
+      onJobStarted,
+      env: this.deps.env,
+      ...(override === undefined || override === "" ? {} : { claudePath: override }),
+    });
+    return result.ok ? { ok: true, paperId, dropped: result.dropped } : failed(paperId, result.error.kind, summaryFailureMessage(result.error));
   }
 }
 
@@ -169,17 +164,16 @@ export function rejectWaitingSummary(host: Pick<SummaryHost, "library" | "owner"
   return result.ok ? { ok: true } : { ok: false, message: result.message };
 }
 
-export function summarizeJobCall(service: Pick<SummaryService, "write">): LibraryCall<string, JobStart> {
+export function summarizeJobCall(service: Pick<SummaryService, "submit" | "scheduler">): LibraryCall<string, JobStart> {
   return {
     channel: agentJobChannels.summarize,
     parse: parsePaperId,
-    run: (_host, paperId) => startJobInBackground((onJobStarted) => service.write(paperId, onJobStarted)),
+    run: (_host, paperId) => jobStart(service.scheduler, service.submit(paperId)),
   };
 }
 
 export function serveSummaries(ipc: IpcHandle, host: LibraryHost, service: SummaryService): void {
   serveLibraryCall(ipc, host, { channel: summaryChannels.write, parse: parsePaperId, run: (_host, paperId) => service.write(paperId) });
-  serveLibraryCall(ipc, host, { channel: summaryChannels.cancel, parse: () => true, run: () => service.cancel() });
   serveLibraryCall(ipc, host, { channel: summaryChannels.running, parse: () => true, run: () => service.running });
   serveLibraryCall(ipc, host, { channel: summaryChannels.waiting, parse: () => true, run: (current) => listWaitingSummaries(current.library) });
   serveLibraryCall(ipc, host, { channel: summaryChannels.confirm, parse: parseSummaryConfirm, run: (current, input) => confirmSummary(current, input) });

@@ -14,13 +14,13 @@ describe("extractionLine", () => {
 });
 
 describe("extractButton", () => {
-  it("is ready for a paper with a PDF when nothing runs", () => {
-    expect(extractButton({ hasPdf: true, running: null, paperId: "p" })).toEqual({ kind: "ready" });
+  it("is ready for a paper with a PDF while other jobs run", () => {
+    expect(extractButton({ hasPdf: true, status: null })).toEqual({ kind: "ready" });
   });
 
-  it("shows the running state on the paper being read, and is off for a reference-only paper or while another paper runs", () => {
-    expect(extractButton({ hasPdf: true, running: "p", paperId: "p" })).toEqual({ kind: "running-here" });
-    expect(extractButton({ hasPdf: false, running: null, paperId: "p" })).toEqual({ kind: "disabled", why: "需要 PDF 才能擷取論點。" });
-    expect(extractButton({ hasPdf: true, running: "q", paperId: "p" })).toEqual({ kind: "disabled", why: "AI 正在擷取另一篇論文的論點。" });
+  it("shows this paper's own job running or queued, and is off only for a reference-only paper", () => {
+    expect(extractButton({ hasPdf: true, status: { kind: "running", id: "j" } })).toEqual({ kind: "running-here", id: "j" });
+    expect(extractButton({ hasPdf: true, status: { kind: "queued", id: "q", place: 2 } })).toEqual({ kind: "queued-here", id: "q", place: 2 });
+    expect(extractButton({ hasPdf: false, status: null })).toEqual({ kind: "disabled", why: "需要 PDF 才能擷取論點。" });
   });
 });

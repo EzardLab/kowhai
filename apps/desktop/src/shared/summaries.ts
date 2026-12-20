@@ -23,7 +23,6 @@ export interface SummaryReject {
 
 export interface SummariesBridge {
   readonly write: (paperId: string) => Promise<SummaryReport>;
-  readonly cancel: () => Promise<boolean>;
   readonly running: () => Promise<string | null>;
   readonly waiting: () => Promise<readonly WaitingSummary[]>;
   readonly confirm: (summaryId: string, text?: string) => Promise<ReviewOutcome>;
@@ -32,7 +31,6 @@ export interface SummariesBridge {
 
 export const summaryChannels = {
   write: "summaries:write",
-  cancel: "summaries:cancel",
   running: "summaries:running",
   waiting: "summaries:waiting",
   confirm: "summaries:confirm",

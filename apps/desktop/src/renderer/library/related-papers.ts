@@ -1,15 +1,13 @@
+import type { JobStatus } from "../tasks/job-status";
 import type { FindPapersReport, FoundRow } from "../../shared/find-papers";
 
-export type RelatedButton = { readonly kind: "ready" } | { readonly kind: "running-here" } | { readonly kind: "disabled"; readonly why: string };
+export type RelatedButton = { readonly kind: "ready" } | { readonly kind: "running-here"; readonly id: string } | { readonly kind: "queued-here"; readonly id: string; readonly place: number };
 
-export function relatedButton(input: { readonly paperId: string; readonly runningHere: string | null }): RelatedButton {
-  if (input.runningHere === input.paperId) {
-    return { kind: "running-here" };
+export function relatedButton(status: JobStatus | null): RelatedButton {
+  if (status === null) {
+    return { kind: "ready" };
   }
-  if (input.runningHere !== null) {
-    return { kind: "disabled", why: "AI 正在找另一篇論文的相關論文，請等它完成。" };
-  }
-  return { kind: "ready" };
+  return status.kind === "running" ? { kind: "running-here", id: status.id } : { kind: "queued-here", id: status.id, place: status.place };
 }
 
 export function relatedLine(report: FindPapersReport): string {
@@ -31,7 +29,6 @@ export function inLibraryRows(report: FindPapersReport): readonly FoundRow[] {
 }
 
 export interface RelatedState {
-  readonly running: string | null;
   readonly reports: ReadonlyMap<string, FindPapersReport>;
   readonly errors: ReadonlyMap<string, string>;
 }
@@ -51,7 +48,7 @@ function without<T>(map: ReadonlyMap<string, T>, key: string): ReadonlyMap<strin
 }
 
 export function createRelatedStore(): RelatedStore {
-  let state: RelatedState = { running: null, reports: new Map(), errors: new Map() };
+  let state: RelatedState = { reports: new Map(), errors: new Map() };
   const listeners = new Set<() => void>();
   const set = (next: RelatedState): void => {
     state = next;
@@ -68,13 +65,13 @@ export function createRelatedStore(): RelatedStore {
       };
     },
     begin: (paperId) => {
-      set({ running: paperId, reports: without(state.reports, paperId), errors: without(state.errors, paperId) });
+      set({ reports: without(state.reports, paperId), errors: without(state.errors, paperId) });
     },
     finish: (paperId, report) => {
-      set({ ...state, running: state.running === paperId ? null : state.running, reports: new Map(state.reports).set(paperId, report) });
+      set({ ...state, reports: new Map(state.reports).set(paperId, report) });
     },
     fail: (paperId, message) => {
-      set({ ...state, running: state.running === paperId ? null : state.running, errors: new Map(state.errors).set(paperId, message) });
+      set({ ...state, errors: new Map(state.errors).set(paperId, message) });
     },
   };
 }

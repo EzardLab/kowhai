@@ -39,6 +39,13 @@ describe("runJobCommand", () => {
     expect(result.text).toContain("not finished");
   });
 
+  it("says a job waits in line instead of refusing it when Kowhai runs as many as it may", async () => {
+    const { result } = await run(["find-papers", "loop twins"], { ok: true, taskId: "queued-4", place: 2 });
+    expect(result.ok).toBe(true);
+    expect(result.text).toContain("Queued, number 2 in line");
+    expect(result.text).toContain("under 任務");
+  });
+
   it("finds the paper by DOI and passes on why a job did not start", async () => {
     const { result, sent } = await run(["extract-claims", "10.5555/salt"], { ok: false, message: "這篇論文沒有 PDF，AI 沒有內容可讀。" });
     expect(sent).toEqual([["jobs:extract-claims", "aaaa-1111"]]);
@@ -59,12 +66,14 @@ describe("runJobCommand", () => {
         { ...shared, state: "running", subject: "loop\u001b twins" },
         { ...shared, state: "succeeded", subject: "salts", proposed: 3, waiting: 2 },
         { ...shared, state: "failed", subject: "old", problem: "找不到 Claude Code。" },
+        { ...shared, state: "queued", subject: "next", place: 1 },
       ],
     );
     expect(result.text.split("\n")).toEqual([
       "running · find-papers · loop twins · 2026-12-19T09:00:00.000Z",
       "finished · find-papers · salts · 2026-12-19T09:00:00.000Z · 3 proposed, 2 waiting for the person",
       "failed · find-papers · old · 2026-12-19T09:00:00.000Z · 找不到 Claude Code。",
+      "waiting for a free slot · find-papers · next · 2026-12-19T09:00:00.000Z",
     ]);
   });
 });

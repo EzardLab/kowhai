@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ExtractClaimsReport } from "../../shared/claims";
+import { jobStatus, type JobStatus } from "../tasks/job-status";
+import { useActiveJobs } from "./use-active-jobs";
 
 export interface ExtractClaimsState {
-  readonly running: string | null;
-  readonly report: ExtractClaimsReport | null;
+  readonly status: (paperId: string) => JobStatus | null;
+  readonly reports: ReadonlyMap<string, ExtractClaimsReport>;
   readonly error: string | null;
   readonly extract: (paperId: string) => Promise<void>;
-  readonly cancel: () => Promise<void>;
+  readonly stop: (id: string) => Promise<void>;
 }
 
 function message(reason: unknown): string {
@@ -14,54 +16,37 @@ function message(reason: unknown): string {
 }
 
 export function useExtractClaims(): ExtractClaimsState {
-  const [running, setRunning] = useState<string | null>(null);
-  const [report, setReport] = useState<ExtractClaimsReport | null>(null);
+  const { active, stop: stopJob } = useActiveJobs();
+  const [reports, setReports] = useState<ReadonlyMap<string, ExtractClaimsReport>>(new Map());
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const load = (): void => {
-      window.kowhai.claims
-        .running()
-        .then((paperId) => {
-          if (active) {
-            setRunning(paperId);
-          }
-        })
-        .catch(() => undefined);
-    };
-    load();
-    const stop = window.kowhai.library.onChanged((change) => {
-      if (change.parts.includes("jobs")) {
-        load();
-      }
-    });
-    return () => {
-      active = false;
-      stop();
-    };
-  }, []);
+  const status = useCallback((paperId: string) => jobStatus(active, (task) => task.kind === "extract-claims" && task.paperId === paperId), [active]);
 
   const extract = useCallback(async (paperId: string) => {
-    setRunning(paperId);
-    setReport(null);
+    setReports((current) => {
+      const next = new Map(current);
+      next.delete(paperId);
+      return next;
+    });
     setError(null);
     try {
-      setReport(await window.kowhai.claims.extract(paperId));
-    } catch (reason) {
-      setError(message(reason));
-    } finally {
-      setRunning(null);
-    }
-  }, []);
-
-  const cancel = useCallback(async () => {
-    try {
-      await window.kowhai.claims.cancel();
+      const report = await window.kowhai.claims.extract(paperId);
+      setReports((current) => new Map(current).set(paperId, report));
     } catch (reason) {
       setError(message(reason));
     }
   }, []);
 
-  return { running, report, error, extract, cancel };
+  const stop = useCallback(
+    async (id: string) => {
+      try {
+        await stopJob(id);
+      } catch (reason) {
+        setError(message(reason));
+      }
+    },
+    [stopJob],
+  );
+
+  return { status, reports, error, extract, stop };
 }

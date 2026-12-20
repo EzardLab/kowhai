@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { claimsChannels, isExtractClaimsReport, isRunningPaper, parsePaperId } from "../shared/claims";
 import { claimsFailureMessage, ClaimsService, serveClaims, type ClaimsHost } from "./claims-calls";
+import { JobScheduler } from "./job-scheduler";
 import type { IpcHandle } from "./library-calls";
 import { LibraryHost } from "./library-host";
 
@@ -138,29 +139,57 @@ describe("ClaimsService", () => {
     expect(runs).toBe(0);
   });
 
-  it("runs one paper at a time, says which one runs, and stops it on cancel", async () => {
+  it("runs papers side by side, joins a second ask for the same paper, and stops each on its own", async () => {
     const { host, withPdf, missingFile } = setup();
-    let signal: AbortSignal | undefined;
+    const signals: AbortSignal[] = [];
     const service = new ClaimsService(host, {
       readPages: () => Promise.resolve(pages),
       env: {},
       run: (_library, input) => {
-        signal = input.signal;
+        const signal = input.signal;
+        if (signal !== undefined) {
+          signals.push(signal);
+        }
         return new Promise((done) => {
-          input.signal?.addEventListener("abort", () => {
+          signal?.addEventListener("abort", () => {
             done({ ok: false, job: undefined, error: { kind: "cancelled" } });
           });
         });
       },
     });
-    expect(service.cancel()).toBe(false);
-    const first = service.extract(withPdf);
-    await expect.poll(() => signal).toBeDefined();
+    expect(service.scheduler.stopAll()).toBe(0);
+    const first = service.submit(withPdf);
+    if ("ok" in first) {
+      throw new Error("the paper has a PDF");
+    }
+    await expect.poll(() => signals.length).toBe(1);
     expect(service.running).toBe(withPdf);
-    expect(await service.extract(missingFile)).toMatchObject({ ok: false, reason: "busy" });
-    expect(service.cancel()).toBe(true);
-    expect(await first).toEqual({ ok: false, paperId: withPdf, reason: "cancelled", message: "已停止擷取論點。" });
+    expect(service.submit(withPdf)).toMatchObject({ id: first.id, joined: true });
+    expect(await service.extract(missingFile)).toMatchObject({ ok: false, reason: "not-here" });
+    expect(service.scheduler.cancel(first.id)).toBe(true);
+    expect(await first.result).toEqual({ ok: false, paperId: withPdf, reason: "cancelled", message: "已停止擷取論點。" });
     expect(service.running).toBeNull();
+  });
+
+  it("waits in the queue when every slot is taken, and a stopped queued paper never starts", async () => {
+    const { host, withPdf } = setup();
+    let runs = 0;
+    const scheduler = new JobScheduler({ limit: 1 });
+    const blocker = scheduler.lane<string>().submit({ kind: "find-papers", key: "t", subject: "t", stopped: () => "stopped", refused: (message) => message, run: () => new Promise(() => undefined) });
+    const service = new ClaimsService(host, { readPages: () => Promise.resolve(pages), env: {}, run: (library, input) => { runs += 1; return proposeTwo(library, input); } }, scheduler);
+    const queued = service.submit(withPdf);
+    if ("ok" in queued) {
+      throw new Error("the paper has a PDF");
+    }
+    expect(scheduler.place(queued.id)).toBe(1);
+    expect(scheduler.active.map((job) => [job.kind, job.state, job.paperId])).toEqual([
+      ["find-papers", "running", undefined],
+      ["extract-claims", "queued", withPdf],
+    ]);
+    expect(scheduler.cancel(queued.id)).toBe(true);
+    expect(await queued.result).toMatchObject({ ok: false, reason: "cancelled" });
+    expect(runs).toBe(0);
+    expect(scheduler.place(blocker.id)).toBeUndefined();
   });
 
   it("explains each way the job can fail in words a reader understands", () => {
@@ -187,7 +216,7 @@ describe("claims bridge", () => {
     expect(parsePaperId(3)).toBeUndefined();
   });
 
-  it("serves extract, cancel and running on their channels and refuses a bad paper id", async () => {
+  it("serves extract and running on their channels and refuses a bad paper id", async () => {
     const { host, withPdf } = setup();
     const served = await LibraryHost.open({ dataDir: await mkdtemp(join(tmpdir(), "kowhai-claims-")), mode: "off", store: undefined });
     const handlers = new Map<string, (event: unknown, input: unknown) => unknown>();
@@ -197,7 +226,6 @@ describe("claims bridge", () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(claimsChannels).sort());
     expect(await handlers.get(claimsChannels.extract)?.(null, withPdf)).toMatchObject({ ok: true, proposed: 2 });
     expect(handlers.get(claimsChannels.running)?.(null, null)).toBeNull();
-    expect(handlers.get(claimsChannels.cancel)?.(null, null)).toBe(false);
     expect(() => handlers.get(claimsChannels.extract)?.(null, "")).toThrow(TypeError);
   });
 });

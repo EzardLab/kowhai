@@ -1,4 +1,4 @@
-export type JobStart = { readonly ok: true; readonly taskId: string } | { readonly ok: false; readonly message: string };
+export type JobStart = { readonly ok: true; readonly taskId: string; readonly place?: number } | { readonly ok: false; readonly message: string };
 
 export const agentJobChannels = {
   findPapers: "jobs:find-papers",
