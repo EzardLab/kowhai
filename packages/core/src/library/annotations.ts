@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { requireMember } from "./members";
-import { requirePaper } from "./papers";
+import { listPapers, requirePaper } from "./papers";
 import { annotationSchema, replySchema } from "./schemas";
 import {
   byTimeThenId,
@@ -96,11 +96,29 @@ export function getAnnotation(library: Library, id: string): Annotation | undefi
   return parsed.success ? parsed.data : undefined;
 }
 
+const byPageThenTime = (a: Annotation, b: Annotation): number => a.page - b.page || byTimeThenId<Annotation>((annotation) => annotation.createdAt)(a, b);
+
+function visibleAnnotations(library: Library, viewerId: string): Annotation[] {
+  return parsedList(annotationSchema, readAll(library, "annotations")).filter((annotation) => annotation.visibility === "team" || annotation.authorId === viewerId);
+}
+
 export function listAnnotations(library: Library, paperId: string, viewerId: string): Annotation[] {
-  return parsedList(annotationSchema, readAll(library, "annotations"))
+  return visibleAnnotations(library, viewerId)
     .filter((annotation) => annotation.paperId === paperId)
-    .filter((annotation) => annotation.visibility === "team" || annotation.authorId === viewerId)
-    .sort((a, b) => a.page - b.page || byTimeThenId<Annotation>((annotation) => annotation.createdAt)(a, b));
+    .sort(byPageThenTime);
+}
+
+export function listVisibleAnnotations(library: Library, viewerId: string): Annotation[] {
+  const byPaper = new Map<string, Annotation[]>();
+  for (const annotation of visibleAnnotations(library, viewerId)) {
+    const list = byPaper.get(annotation.paperId);
+    if (list === undefined) {
+      byPaper.set(annotation.paperId, [annotation]);
+    } else {
+      list.push(annotation);
+    }
+  }
+  return listPapers(library).flatMap((paper) => (byPaper.get(paper.id) ?? []).sort(byPageThenTime));
 }
 
 export function updateAnnotation(library: Library, id: string, change: AnnotationChange): Result<Annotation> {

@@ -1,4 +1,4 @@
-export { addAnnotation, getAnnotation, listAnnotations, removeAnnotation, replyToAnnotation, updateAnnotation } from "./annotations";
+export { addAnnotation, getAnnotation, listAnnotations, listVisibleAnnotations, removeAnnotation, replyToAnnotation, updateAnnotation } from "./annotations";
 export type { AnnotationChange, NewAnnotation } from "./annotations";
 export { getPaperCandidate, isPendingCandidate, listPaperCandidates, proposePapers, rejectPaperCandidate, verifyPaperCandidate } from "./candidates";
 export type { AcceptedPaper, CandidateFilter, ProposedPaper } from "./candidates";
