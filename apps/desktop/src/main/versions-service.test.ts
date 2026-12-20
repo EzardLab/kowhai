@@ -7,13 +7,14 @@ import { describe, expect, it } from "vitest";
 import { LibraryHost } from "./library-host";
 import { exportFolderName, VersionsService } from "./versions-service";
 
-async function setup(): Promise<{ host: LibraryHost; service: VersionsService }> {
+async function setup(onChanged?: () => void): Promise<{ host: LibraryHost; service: VersionsService }> {
   const host = await LibraryHost.open({ dataDir: await mkdtemp(join(tmpdir(), "kowhai-versions-host-")), mode: "off", store: undefined });
   let tick = Date.parse("2026-12-14T00:00:00Z");
   const service = new VersionsService({
     host,
     dir: await mkdtemp(join(tmpdir(), "kowhai-versions-")),
     now: () => new Date((tick += 1000)),
+    ...(onChanged === undefined ? {} : { onChanged }),
   });
   return { host, service };
 }
@@ -43,6 +44,18 @@ describe("versions service", { timeout: 30_000 }, () => {
     expect(await service.saveAuto()).toBe(false);
     add(host, "B");
     expect(await service.saveAuto()).toBe(true);
+  });
+
+  it("says when an automatic version is saved, so an open versions screen can show it", async () => {
+    let changes = 0;
+    const { host, service } = await setup(() => {
+      changes += 1;
+    });
+    add(host, "A");
+    await service.saveAuto();
+    expect(changes).toBe(1);
+    await service.saveAuto();
+    expect(changes).toBe(1);
   });
 
   it("restores a version and keeps a backup of the library as it was", async () => {
