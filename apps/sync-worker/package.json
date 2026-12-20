@@ -1,0 +1,17 @@
+{
+  "name": "@kowhai/sync-worker",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p worker/tsconfig.json"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@kowhai/sync": "workspace:*",
+    "miniflare": "^5.20261216.0",
+    "typescript": "^6.0.3",
+    "yjs": "^13.6.33"
+  }
+}

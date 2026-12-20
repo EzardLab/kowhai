@@ -9,6 +9,8 @@ export type { SchedulerTimers, SyncSchedulerOptions, SyncSchedulerStatus } from 
 export { GoogleDriveStore, defaultDriveApiBase, driveFileScope, driveFolderPage } from "./google-drive-store";
 export type { AccessTokenProvider, GoogleDriveStoreOptions } from "./google-drive-store";
 export { LocalFolderStore } from "./local-folder-store";
+export { CloudflareStore, packDeviceFile, unpackDeviceFile } from "./cloudflare-store";
+export type { CloudflareStoreOptions } from "./cloudflare-store";
 export {
   GoogleSignInError,
   GoogleTokenSource,
