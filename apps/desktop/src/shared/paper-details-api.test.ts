@@ -58,8 +58,22 @@ describe("isPaperDetailsView", () => {
     expect(isPaperDetailsView({ values, edits: { title: { by: "Ezard", at: "2026-12-20T00:00:00.000Z" } } })).toBe(true);
   });
 
+  it("accepts an imported paper of any size, since only edits have limits", () => {
+    const huge = {
+      title: "T".repeat(30_000),
+      authors: [...Array.from({ length: 3000 }, (_, index) => ({ family: `A${String(index)}`, given: "B" })), { literal: "Consortium ".repeat(40) }],
+      year: 2024,
+      venue: "V".repeat(30_000),
+      doi: null,
+      abstract: "a".repeat(30_000),
+    };
+    expect(isPaperDetailsView({ values: huge, edits: { title: { by: "E".repeat(2000), at: "2026-12-20T00:00:00.000Z" } } })).toBe(true);
+  });
+
   it("refuses anything else", () => {
     expect(isPaperDetailsView(undefined)).toBe(false);
+    expect(isPaperDetailsView({ values: { ...values, authors: [{ given: "Bo" }] }, edits: {} })).toBe(false);
+    expect(isPaperDetailsView({ values: { ...values, authors: [{ literal: "A", family: "B" }] }, edits: {} })).toBe(false);
     expect(isPaperDetailsView({ values: { ...values, year: "2024" }, edits: {} })).toBe(false);
     expect(isPaperDetailsView({ values, edits: { keyword: { by: "Ezard", at: "t" } } })).toBe(false);
     expect(isPaperDetailsView({ values, edits: { title: { by: "Ezard" } } })).toBe(false);

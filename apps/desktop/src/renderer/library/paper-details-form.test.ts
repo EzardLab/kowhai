@@ -1,8 +1,8 @@
 import { addMember, addPaper, editPaperDetails, openLibrary, type Library } from "@kowhai/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import type { PaperDetailName, PaperDetailsEdit, PaperDetailValues } from "../../shared/paper-details-api";
-import { checkForm, clearEditedError, editNote, formFrom, parseAuthors, type DetailsForm } from "./paper-details-form";
+import type { PaperDetailsEdit, PaperDetailValues } from "../../shared/paper-details-api";
+import { checkForm, editNote, emptyTitleError, formFrom, parseAuthors, type DetailsForm } from "./paper-details-form";
 
 const values: PaperDetailValues = {
   title: "Old title",
@@ -12,8 +12,6 @@ const values: PaperDetailValues = {
   doi: "10.1000/OLD",
   abstract: null,
 };
-
-const none: ReadonlySet<PaperDetailName> = new Set();
 
 function changed(edit: Partial<DetailsForm>): DetailsForm {
   return { ...formFrom(values), ...edit };
@@ -45,32 +43,51 @@ describe("parseAuthors", () => {
 
 describe("checkForm", () => {
   it("sends only the details that changed", () => {
-    expect(checkForm(formFrom(values), formFrom(values), none)).toEqual({ ok: true, edit: {} });
-    expect(checkForm(formFrom(values), changed({ title: " New title ", year: "2024", abstract: "Short." }), none)).toEqual({
+    expect(checkForm(values, formFrom(values))).toEqual({ ok: true, edit: {} });
+    expect(checkForm(values, changed({ title: " New title ", year: "2024", abstract: "Short." }))).toEqual({
       ok: true,
       edit: { title: "New title", year: 2024, abstract: "Short." },
     });
-    expect(checkForm(formFrom(values), changed({ authors: "Lee, Bo; Huldra Team" }), none)).toEqual({
+    expect(checkForm(values, changed({ authors: "Lee, Bo; Huldra Team" }))).toEqual({
       ok: true,
       edit: { authors: [{ family: "Lee", given: "Bo" }, { literal: "Huldra Team" }] },
     });
   });
 
-  it("keeps the imported value when a field nobody edited is cleared", () => {
-    expect(checkForm(formFrom(values), changed({ title: "", venue: "  ", doi: "" }), none)).toEqual({ ok: true, edit: {} });
+  it("clears a detail when its field is emptied", () => {
+    expect(checkForm(values, changed({ venue: "  ", doi: "", year: "", authors: " " }))).toEqual({
+      ok: true,
+      edit: { venue: null, doi: null, year: null, authors: [] },
+    });
+    expect(checkForm({ ...values, abstract: "Old." }, { ...formFrom({ ...values, abstract: "Old." }), abstract: "" })).toEqual({ ok: true, edit: { abstract: null } });
   });
 
-  it("does not yet clear a detail someone edited", () => {
-    expect(checkForm(formFrom(values), changed({ venue: "" }), new Set<PaperDetailName>(["venue"]))).toEqual({ ok: false, errors: { venue: clearEditedError } });
+  it("says a title cannot be empty instead of dropping the change", () => {
+    expect(checkForm(values, changed({ title: "  " }))).toEqual({ ok: false, errors: { title: emptyTitleError } });
+  });
+
+  it("keeps literal author names with commas or semicolons as they were", () => {
+    const team: PaperDetailValues = { ...values, authors: [{ literal: "Huldra Team, Equinor" }, { literal: "Wind; Gas Group" }, { family: "Lee" }] };
+    const initial = formFrom(team);
+    expect(checkForm(team, initial)).toEqual({ ok: true, edit: {} });
+    expect(checkForm(team, { ...initial, title: "New" })).toEqual({ ok: true, edit: { title: "New" } });
+    expect(checkForm(team, { ...initial, authors: `${initial.authors}; Smith, Ann` })).toEqual({
+      ok: true,
+      edit: { authors: [{ literal: "Huldra Team, Equinor" }, { literal: "Wind; Gas Group" }, { family: "Lee" }, { family: "Smith", given: "Ann" }] },
+    });
+    expect(checkForm(team, { ...initial, authors: "Lee; Huldra Team, Equinor" })).toEqual({
+      ok: true,
+      edit: { authors: [{ family: "Lee" }, { literal: "Huldra Team, Equinor" }] },
+    });
   });
 
   it("says which field is wrong and why", () => {
-    expect(checkForm(formFrom(values), changed({ year: "2024.5", doi: "not a doi", title: "x".repeat(1001) }), none)).toEqual({
+    expect(checkForm(values, changed({ year: "2024.5", doi: "not a doi", title: "x".repeat(1001) }))).toEqual({
       ok: false,
       errors: { year: "年份要是 1 到 9999 的整數", doi: "DOI 要像 10.1234/abcd 這樣", title: "標題最多 1000 個字" },
     });
-    expect(checkForm(formFrom(values), changed({ year: "0" }), none)).toMatchObject({ ok: false });
-    expect(checkForm(formFrom(values), changed({ authors: "x".repeat(201) }), none)).toEqual({ ok: false, errors: { authors: "每位作者最多 200 個字" } });
+    expect(checkForm(values, changed({ year: "0" }))).toMatchObject({ ok: false });
+    expect(checkForm(values, changed({ authors: "x".repeat(201) }))).toEqual({ ok: false, errors: { authors: "每位作者最多 200 個字" } });
   });
 
   it("accepts what core accepts and refuses what core refuses", () => {
@@ -108,7 +125,7 @@ describe("checkForm", () => {
       [{ authors: many.join("; ") }, { authors: many.map((literal) => ({ literal })) }],
     ];
     for (const [form, edit] of tries) {
-      const checked = checkForm(formFrom(values), changed(form), none);
+      const checked = checkForm(values, changed(form));
       const accepted = editPaperDetails(library, member.value.id, paper.value.id, edit).ok;
       expect({ form: Object.keys(form), accepted: checked.ok }).toEqual({ form: Object.keys(form), accepted });
       if (checked.ok) {
