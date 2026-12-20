@@ -63,30 +63,35 @@ const textOrNull = (value: unknown): value is string | null => value === null ||
 
 const yearOrNull = (value: unknown): value is number | null => value === null || (typeof value === "number" && Number.isInteger(value));
 
-function author(value: unknown): PaperAuthorInput | undefined {
+type Limits = { readonly name: number; readonly count: number };
+
+const editLimits: Limits = { name: longestId, count: mostAuthors };
+const storedLimits: Limits = { name: Number.POSITIVE_INFINITY, count: Number.POSITIVE_INFINITY };
+
+function author(value: unknown, limits: Limits): PaperAuthorInput | undefined {
   if (!isObject(value)) {
     return undefined;
   }
   const literal: unknown = Reflect.get(value, "literal");
   const family: unknown = Reflect.get(value, "family");
   const given: unknown = Reflect.get(value, "given");
-  if (text(literal, longestId) && family === undefined && given === undefined) {
+  if (text(literal, limits.name) && family === undefined && given === undefined) {
     return { literal };
   }
-  if (text(family, longestId) && literal === undefined) {
+  if (text(family, limits.name) && literal === undefined) {
     if (given === undefined) {
       return { family };
     }
-    return text(given, longestId) ? { family, given } : undefined;
+    return text(given, limits.name) ? { family, given } : undefined;
   }
   return undefined;
 }
 
-function authors(value: unknown): PaperAuthorInput[] | undefined {
-  if (!Array.isArray(value) || value.length > mostAuthors) {
+function authors(value: unknown, limits: Limits): PaperAuthorInput[] | undefined {
+  if (!Array.isArray(value) || value.length > limits.count) {
     return undefined;
   }
-  const parsed = value.map(author);
+  const parsed = value.map((each) => author(each, limits));
   return parsed.every((each): each is PaperAuthorInput => each !== undefined) ? parsed : undefined;
 }
 
@@ -100,7 +105,7 @@ function edit(value: unknown): PaperDetailsEdit | undefined {
   const doi: unknown = Reflect.get(value, "doi");
   const abstract: unknown = Reflect.get(value, "abstract");
   const rawAuthors: unknown = Reflect.get(value, "authors");
-  const people = rawAuthors === undefined ? undefined : authors(rawAuthors);
+  const people = rawAuthors === undefined ? undefined : authors(rawAuthors, editLimits);
   if (
     (title !== undefined && !text(title)) ||
     (rawAuthors !== undefined && people === undefined) ||
@@ -142,19 +147,23 @@ export function isPaperDetailsOutcome(value: unknown): value is PaperDetailsOutc
   return ok === true || (ok === false && text(Reflect.get(value, "message"), 1000));
 }
 
+const anyText = (value: unknown): value is string => typeof value === "string";
+
+const anyTextOrNull = (value: unknown): value is string | null => value === null || anyText(value);
+
 function isEditNote(value: unknown): value is PaperDetailEditNote {
-  return isObject(value) && text(Reflect.get(value, "by"), 1000) && text(Reflect.get(value, "at"), 100);
+  return isObject(value) && anyText(Reflect.get(value, "by")) && anyText(Reflect.get(value, "at"));
 }
 
 function isValues(value: unknown): value is PaperDetailValues {
   return (
     isObject(value) &&
-    text(Reflect.get(value, "title")) &&
-    authors(Reflect.get(value, "authors")) !== undefined &&
+    anyText(Reflect.get(value, "title")) &&
+    authors(Reflect.get(value, "authors"), storedLimits) !== undefined &&
     yearOrNull(Reflect.get(value, "year")) &&
-    textOrNull(Reflect.get(value, "venue")) &&
-    textOrNull(Reflect.get(value, "doi")) &&
-    textOrNull(Reflect.get(value, "abstract"))
+    anyTextOrNull(Reflect.get(value, "venue")) &&
+    anyTextOrNull(Reflect.get(value, "doi")) &&
+    anyTextOrNull(Reflect.get(value, "abstract"))
   );
 }
 

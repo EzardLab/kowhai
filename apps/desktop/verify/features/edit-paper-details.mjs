@@ -64,8 +64,10 @@ export async function editPaperDetailsFeature({ evidence }) {
     const closed = await waitFor(async () => (await form.count()) === 0);
     const titled = await waitFor(async () => (await textOf(detail.getByTestId("paper-detail-title"))) === "Deep learning, reviewed");
     const year = (await textOf(detail.getByTestId("paper-detail-source"))).includes("2016");
-    const doiKept = (await textOf(detail.getByTestId("paper-detail-doi"))) === "10.1038/nature14539";
-    const marked = await waitFor(async () => (await mark("title").count()) === 1 && (await mark("year").count()) === 1 && (await marks.count()) === 2);
+    const doiCleared = await waitFor(async () => (await detail.getByTestId("paper-detail-doi").count()) === 0 && (await textOf(detail.getByTestId("paper-detail-cleared"))) === "DOI已清空");
+    const marked = await waitFor(
+      async () => (await mark("title").count()) === 1 && (await mark("year").count()) === 1 && (await mark("doi").count()) === 1 && (await marks.count()) === 3,
+    );
     const rowRenamed = await window.getByTestId("library-rows").getByRole("button", { name: /Deep learning, reviewed/u }).isVisible();
 
     await mark("title").hover();
@@ -78,7 +80,7 @@ export async function editPaperDetailsFeature({ evidence }) {
     await form.getByTestId("paper-details-field-venue").press("Escape");
     const cancelled = await waitFor(async () => (await form.count()) === 0);
     const venueKept = (await textOf(detail.getByTestId("paper-detail-source"))).includes("Nature");
-    const stillTwo = (await marks.count()) === 2;
+    const stillThree = (await marks.count()) === 3;
     shots.push(await evidence.screenshot(window, "edit-details-cancelled.png"));
 
     return {
@@ -87,12 +89,12 @@ export async function editPaperDetailsFeature({ evidence }) {
         { name: "編輯 turns the details into a form filled with the paper's title, authors and DOI, with no marks before any edit", pass: unmarked && opened && filled, actual: { unmarked, opened, filled } },
         { name: "a year that is not a whole number is refused in the form, which stays open", pass: refused },
         {
-          name: "Enter saves the new title and year, the cleared DOI keeps the imported one, and the row shows the new title",
-          pass: closed && titled && year && doiKept && rowRenamed,
-          actual: { closed, titled, year, doiKept, rowRenamed },
+          name: "Enter saves the new title and year, clears the DOI, and the row shows the new title",
+          pass: closed && titled && year && doiCleared && rowRenamed,
+          actual: { closed, titled, year, doiCleared, rowRenamed },
         },
-        { name: "the title and year carry a mark and nothing else does; its tooltip says who changed it and when", pass: marked && tip, actual: { marked, tipText } },
-        { name: "Esc closes the form without saving the venue", pass: cancelled && venueKept && stillTwo, actual: { cancelled, venueKept, stillTwo } },
+        { name: "the title, year and cleared DOI carry a mark and nothing else does; the title's tooltip says who changed it and when", pass: marked && tip, actual: { marked, tipText } },
+        { name: "Esc closes the form without saving the venue", pass: cancelled && venueKept && stillThree, actual: { cancelled, venueKept, stillThree } },
       ],
       screenshots: shots,
     };

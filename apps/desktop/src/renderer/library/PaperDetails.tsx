@@ -20,7 +20,19 @@ function PlainDetails({ paper }: { readonly paper: LibraryPaper }) {
   );
 }
 
-function MarkedDetails({ paper, view, onEdit }: { readonly paper: LibraryPaper; readonly view: PaperDetailsView | null; readonly onEdit: () => void }) {
+const clearable = ["year", "venue", "doi", "abstract"] as const;
+
+export function MarkedDetails({
+  paper,
+  view,
+  error,
+  onEdit,
+}: {
+  readonly paper: LibraryPaper;
+  readonly view: PaperDetailsView | null;
+  readonly error: string | null;
+  readonly onEdit: () => void;
+}) {
   const edits = view?.edits ?? {};
   const parts: { readonly detail: PaperDetailName; readonly text: string }[] = [{ detail: "authors", text: paper.authors }];
   if (paper.venue !== undefined) {
@@ -30,6 +42,7 @@ function MarkedDetails({ paper, view, onEdit }: { readonly paper: LibraryPaper; 
     parts.push({ detail: "year", text: String(paper.year) });
   }
   const abstract = view?.values.abstract ?? null;
+  const cleared = clearable.filter((name) => view !== null && view.values[name] === null && edits[name] !== undefined);
   return (
     <>
       <div className="paper-details-head">
@@ -62,6 +75,22 @@ function MarkedDetails({ paper, view, onEdit }: { readonly paper: LibraryPaper; 
           <EditedMark detail="abstract" note={edits.abstract} />
         </p>
       )}
+      {cleared.length === 0 ? null : (
+        <p className="paper-detail-source" data-testid="paper-detail-cleared">
+          {cleared.map((name, index) => (
+            <span key={name}>
+              {index === 0 ? null : "、"}
+              {`${detailLabels[name]}已清空`}
+              <EditedMark detail={name} note={edits[name]} />
+            </span>
+          ))}
+        </p>
+      )}
+      {error === null ? null : (
+        <p className="paper-detail-source paper-details-failure" role="alert" data-testid="paper-details-load-error">
+          讀不到這篇論文的資料，所以還不能編輯：{error}
+        </p>
+      )}
     </>
   );
 }
@@ -77,19 +106,18 @@ function DetailsEditor({
   readonly source: PaperDetailsBridge;
   readonly onDone: () => void;
 }) {
-  const [initial] = useState(() => formFrom(view.values));
-  const [form, setForm] = useState<DetailsForm>(initial);
+  const [base] = useState(view.values);
+  const [form, setForm] = useState<DetailsForm>(() => formFrom(base));
   const [errors, setErrors] = useState<DetailsErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const edited = new Set(Object.keys(view.edits).filter((name): name is PaperDetailName => name in detailLabels));
 
   const save = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) {
       return;
     }
-    const checked = checkForm(initial, form, edited);
+    const checked = checkForm(base, form);
     if (!checked.ok) {
       setErrors(checked.errors);
       return;
@@ -186,7 +214,7 @@ function DetailsEditor({
 }
 
 function EditableDetails({ paper, source }: { readonly paper: LibraryPaper; readonly source: PaperDetailsBridge }) {
-  const { view } = usePaperDetails(source, paper.id, paper);
+  const { view, error } = usePaperDetails(source, paper.id, paper);
   const [editing, setEditing] = useState(false);
   if (editing && view !== null) {
     return (
@@ -204,6 +232,7 @@ function EditableDetails({ paper, source }: { readonly paper: LibraryPaper; read
     <MarkedDetails
       paper={paper}
       view={view}
+      error={error}
       onEdit={() => {
         setEditing(true);
       }}

@@ -12,6 +12,18 @@ describe("MarkedDetails", () => {
     expect(html).toContain("Main returned unexpected paper details");
   });
 
+  it("marks a detail someone cleared, since it no longer shows anywhere else", () => {
+    const view = {
+      values: { title: "Wind and gas", authors: [{ family: "Lee" }], year: 2024, venue: null, doi: null, abstract: null },
+      edits: { doi: { by: "Ezard", at: "2026-12-20T00:00:00.000Z" } },
+    };
+    const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={view} error={null} onEdit={() => undefined} />);
+    expect(html).toContain('data-testid="paper-detail-cleared"');
+    expect(html).toContain("DOI已清空");
+    expect(html).toContain('data-detail="doi"');
+    expect(html).not.toContain("期刊或會議已清空");
+  });
+
   it("shows no error while the details load", () => {
     const html = renderToStaticMarkup(<MarkedDetails paper={paper} view={null} error={null} onEdit={() => undefined} />);
     expect(html).not.toContain("paper-details-load-error");

@@ -38,10 +38,12 @@ test("a member edits a paper's details from the library, and the changed ones ar
   await expect(form).toHaveCount(0);
   await expect(detail.getByTestId("paper-detail-title")).toContainText("Deep learning, reviewed");
   await expect(detail.getByTestId("paper-detail-source")).toContainText("2016");
-  await expect(detail.getByTestId("paper-detail-doi")).toHaveText("10.1038/nature14539");
+  await expect(detail.getByTestId("paper-detail-doi")).toHaveCount(0);
+  await expect(detail.getByTestId("paper-detail-cleared")).toHaveText("DOI已清空");
   await expect(detail.locator('[data-testid="paper-detail-mark"][data-detail="title"]')).toHaveCount(1);
   await expect(detail.locator('[data-testid="paper-detail-mark"][data-detail="year"]')).toHaveCount(1);
-  await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(2);
+  await expect(detail.locator('[data-testid="paper-detail-mark"][data-detail="doi"]')).toHaveCount(1);
+  await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(3);
 
   await detail.locator('[data-testid="paper-detail-mark"][data-detail="title"]').hover();
   await expect(window.getByTestId("paper-detail-mark-tip")).toContainText(/^標題：.+ 在 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} 改過$/u);
@@ -52,7 +54,7 @@ test("a member edits a paper's details from the library, and the changed ones ar
   await form.getByTestId("paper-details-field-venue").press("Escape");
   await expect(form).toHaveCount(0);
   await expect(detail.getByTestId("paper-detail-source")).toContainText("Nature");
-  await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(2);
+  await expect(detail.getByTestId("paper-detail-mark")).toHaveCount(3);
 
   await app.close();
 });
