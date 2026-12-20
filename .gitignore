@@ -10,3 +10,5 @@ playwright-report/
 .env.*
 verify-artifacts/
 __pycache__/
+.cloudflare/
+.dev.vars*

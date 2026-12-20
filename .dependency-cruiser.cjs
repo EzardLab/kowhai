@@ -134,7 +134,7 @@ module.exports = {
   options: {
     doNotFollow: { path: "node_modules" },
     builtInModules: { add: ["cloudflare:workers"] },
-    exclude: { path: "(^|/)(out|dist|test-results|playwright-report)/|^packages/reader-bridge/public/" },
+    exclude: { path: "(^|/)(out|dist|test-results|playwright-report|\\.cloudflare)/|^packages/reader-bridge/public/" },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     enhancedResolveOptions: {
