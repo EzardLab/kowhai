@@ -80,6 +80,13 @@ module.exports = {
       to: { pathNot: "^(cloudflare:workers$|apps/sync-worker/worker/)" },
     },
     {
+      name: "local-cloud-only-in-tests",
+      severity: "error",
+      comment: "apps/sync-worker runs the Kowhai cloud Worker in Miniflare for tests. The desktop app reaches the cloud through CloudflareStore from @kowhai/sync; only its tests, e2e and verify code may start a local cloud.",
+      from: { path: "^apps/desktop/", pathNot: ["\\.test\\.tsx?$", "^apps/desktop/(e2e|verify)/"] },
+      to: { path: "^apps/sync-worker/" },
+    },
+    {
       name: "core-no-node",
       severity: "error",
       comment: "packages/core has no files, network or process access, so it stays testable. Do that work in packages/sync, packages/agent-runner or apps/desktop/src/main.",

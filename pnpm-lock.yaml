@@ -95,6 +95,9 @@ importers:
         specifier: ^13.6.33
         version: 13.6.33
     devDependencies:
+      '@kowhai/sync-worker':
+        specifier: workspace:*
+        version: link:../sync-worker
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0

@@ -4,6 +4,10 @@
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
+  "exports": {
+    "./testing": "./src/local-cloud.ts",
+    "./local-cloud-server": "./src/local-cloud-server.mjs"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p worker/tsconfig.json"
   },
