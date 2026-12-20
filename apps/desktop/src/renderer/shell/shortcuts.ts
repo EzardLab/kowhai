@@ -165,6 +165,12 @@ export const shortcutSections: readonly ShortcutSection[] = [
         keys: same("Esc"),
         sources: [renderer("review/ClaimEditForm.tsx"), renderer("ui/RejectForm.tsx")],
       },
+      {
+        id: "comparison-form",
+        what: "比較表改名或改寫問題時：儲存或取消",
+        keys: same("Enter", "Esc"),
+        sources: [renderer("comparisons/ComparisonEditor.tsx"), renderer("comparisons/ComparisonGrid.tsx")],
+      },
     ],
   },
   {

@@ -47,6 +47,7 @@ import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
+import { comparisonsFeature } from "./features/comparisons.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -724,6 +725,7 @@ const features = {
   scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
   "first-run": firstRunFeature,
+  comparisons: comparisonsFeature,
   "open-drive": openDriveFeature,
 };
 

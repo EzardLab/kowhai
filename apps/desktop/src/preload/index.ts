@@ -33,6 +33,7 @@ import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type P
 import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
 import { claims } from "./claims";
+import { comparisons } from "./comparisons";
 import { findPapers } from "./find-papers";
 import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
@@ -311,6 +312,7 @@ const bridge: KowhaiBridge = {
   findPapers,
   claims,
   tasks,
+  comparisons,
   importer: {
     pathOf: (file) => webUtils.getPathForFile(file),
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
