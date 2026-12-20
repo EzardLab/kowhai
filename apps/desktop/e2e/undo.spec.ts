@@ -121,8 +121,9 @@ test("leaves Ctrl+Z to a text field while typing in it", async () => {
   await window.getByTestId("nav-tasks").click();
   const claims = window.getByTestId("review-claim");
   await expect(claims).toHaveCount(4);
-  const confirmed = claims.nth(0);
-  const other = claims.nth(1);
+  const [firstId, secondId] = await Promise.all([claims.nth(0).getAttribute("data-claim-id"), claims.nth(1).getAttribute("data-claim-id")]);
+  const confirmed = window.locator(`[data-testid="review-claim"][data-claim-id="${firstId ?? ""}"]`);
+  const other = window.locator(`[data-testid="review-claim"][data-claim-id="${secondId ?? ""}"]`);
   await confirmed.getByTestId("review-confirm").click();
   await expect(confirmed).toHaveAttribute("data-state", "verified");
 
