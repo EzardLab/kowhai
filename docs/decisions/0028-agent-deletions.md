@@ -8,6 +8,10 @@ An agent can ask to delete a paper from the library or a folder, each with a rea
 
 Core stores these as removal suggestions, in a part of the library of their own (`removalSuggestions`). `proposeRemovals` adds them, `verifyRemovalSuggestion` approves and deletes in one transaction, `rejectRemovalSuggestion` keeps the item.
 
+In the panel the agent uses `kowhai-library delete-paper` and `delete-folder`. They go through `folders:propose`, the call that folder changes already use. The guide `KOWHAI.md` tells the agent to ask only for what the person named, and to check first when it is unclear.
+
+They wait in 任務, 資料夾變更, under 刪除資料夾 and 刪除論文. Each row says what goes with it.
+
 ## What an approval deletes
 
 - **A paper:** the paper with its highlights, comments, note and claims, and its place in every folder. The same as `removePaper`.
@@ -18,7 +22,10 @@ Core stores these as removal suggestions, in a part of the library of their own 
 - **Apart from folder suggestions.** Every folder suggestion ends in a folder, and its types say so. An older Kowhai ignores the new part, so it can never take a deletion for something else.
 - **An approval whose paper or folder has already gone succeeds.** The end state is the one that was asked for, and the suggestion does not stay stuck.
 
+- **No 全部同意 for deletions.** One click should not delete many papers with their notes.
+
 ## Limits
 
+- A paper open in a reader tab stays open after it is deleted, until the tab is closed. New highlights on it are not saved.
 - The PDF file itself stays in Kowhai's data folder and on Google Drive. Nothing in Kowhai deletes PDF files yet.
 - An older Kowhai that syncs the same library does not show these suggestions.

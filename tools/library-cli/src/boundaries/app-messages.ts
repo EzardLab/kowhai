@@ -41,6 +41,7 @@ export interface CliSuggestion {
   readonly fromFolder?: string;
   readonly folder: string;
   readonly newFolder: boolean;
+  readonly deletes?: "paper" | "folder";
   readonly reason: string;
 }
 
@@ -212,6 +213,15 @@ function readSuggestion(value: unknown): CliSuggestion | undefined {
     return folder === undefined
       ? undefined
       : { ...shared, folder, newFolder: false };
+  }
+  if (target["kind"] === "delete-paper") {
+    return { ...shared, folder: "", newFolder: false, deletes: "paper" };
+  }
+  if (target["kind"] === "delete-folder") {
+    const folder = text(target["folderPath"]);
+    return folder === undefined
+      ? undefined
+      : { ...shared, folder, newFolder: false, deletes: "folder" };
   }
   const name = text(target["name"]);
   const parentPath = text(target["parentPath"]);
