@@ -17,6 +17,7 @@ import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
 import { scrollbarsFeature } from "./features/scrollbars.mjs";
 import { agentPanelFeature } from "./features/agent-panel.mjs";
+import { askClaudeFeature } from "./features/ask-claude.mjs";
 import { extractClaimsFeature } from "./features/extract-claims.mjs";
 import { findPapersFeature } from "./features/find-papers.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
@@ -560,6 +561,7 @@ const features = {
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
+  "ask-claude": askClaudeFeature,
   "find-papers": findPapersFeature,
   tasks: tasksFeature,
   "agent-jobs": agentJobsFeature,
