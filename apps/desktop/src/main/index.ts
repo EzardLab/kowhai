@@ -27,7 +27,7 @@ import { listPapersCall } from "./library-papers";
 import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
-import { runQuitSteps } from "./quit-steps";
+import { holdQuitUntilStepsEnd } from "./quit-steps";
 import { pdfPageReader } from "./pdf-page-reader";
 import { PdfParseClient } from "./pdf-parse-client";
 import { spawnPdfWorker } from "./pdf-worker-spawn";
@@ -284,27 +284,23 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
   });
-  let closing = false;
-  app.on("before-quit", (event) => {
-    if (closing) {
-      return;
-    }
-    closing = true;
-    event.preventDefault();
-    void runQuitSteps(
-      [
+  app.on(
+    "before-quit",
+    holdQuitUntilStepsEnd({
+      steps: [
         { name: "AI jobs", run: () => stopJobsForQuit(jobs.scheduler) },
         { name: "agent socket", run: () => agents?.close() ?? Promise.resolve() },
         { name: "library", run: () => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }) },
         { name: "library lock", run: () => lock.release() },
       ],
-      (name, error) => {
+      onError: (name, error) => {
         console.error(`Failed to close the ${name} on quit`, error);
       },
-    ).finally(() => {
-      app.quit();
-    });
-  });
+      quit: () => {
+        app.quit();
+      },
+    }),
+  );
 }
 
 function serveLibraryDoc(host: LibraryHost): void {
