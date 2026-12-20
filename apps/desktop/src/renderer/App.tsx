@@ -18,6 +18,7 @@ import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFol
 import { folderKey, freshView, viewOf } from "./library/library-view";
 import { LibraryScreen } from "./library/LibraryScreen";
 import { PaperFolderActions } from "./library/PaperFolderActions";
+import { PdfDrop } from "./library/PdfDrop";
 import { sampleLibrary as sampleData, samplePapers } from "./library/sample-library";
 import { readerOpens } from "./reader/reader-open";
 import { tabBeside } from "./reader/reader-tabs";
@@ -267,6 +268,7 @@ export function App() {
         <div ref={setToolSlot} className="reader-bar" hidden={!onReader} />
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
+      <PdfDrop enabled={onLibrary && !sampleLibrary} collections={collections} />
       <div className="app-body">
         <AppRail groups={rail} activeId={screen} states={railStates} hidden={onReader && readerReading} onPress={pressRail} />
         {columnShown ? (

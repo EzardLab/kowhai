@@ -7,6 +7,7 @@ describe("isImportReport", () => {
     expect(isImportReport({ added: [], repeated: [], problems: [] })).toBe(true);
     expect(isImportReport({ added: [], repeated: [], problems: [], folders: ["Thermal hydraulics（1 篇）"] })).toBe(true);
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: 3, missing: 1 } })).toBe(true);
+    expect(isImportReport({ added: ["sample-paper"], repeated: [], problems: [], paperIds: ["p1"], fromFileName: true })).toBe(true);
   });
 
   it("rejects anything else", () => {
@@ -17,6 +18,8 @@ describe("isImportReport", () => {
     expect(isImportReport({ added: [], repeated: [], problems: [], folders: [3] })).toBe(false);
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: -1, missing: 0 } })).toBe(false);
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: 1 } })).toBe(false);
+    expect(isImportReport({ added: [], repeated: [], problems: [], paperIds: [7] })).toBe(false);
+    expect(isImportReport({ added: [], repeated: [], problems: [], fromFileName: "yes" })).toBe(false);
   });
 });
 
@@ -41,6 +44,13 @@ describe("parsePdfInput", () => {
   it("keeps the file name and bytes", () => {
     const bytes = new Uint8Array([37, 80, 68, 70]);
     expect(parsePdfInput({ fileName: "paper.pdf", bytes })).toEqual({ fileName: "paper.pdf", bytes });
+  });
+
+  it("keeps the wish to name a PDF after its file when nothing is found", () => {
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, orFileName: true })).toEqual({ fileName: "paper.pdf", bytes, orFileName: true });
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, orFileName: false })).toEqual({ fileName: "paper.pdf", bytes, orFileName: false });
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, orFileName: "yes" })).toBeUndefined();
   });
 
   it("refuses anything else", () => {
