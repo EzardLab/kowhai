@@ -3,6 +3,9 @@ import type {
   annotationSchema,
   candidateFieldsSchema,
   claimFieldsSchema,
+  comparisonCellFieldsSchema,
+  comparisonFieldsSchema,
+  comparisonQuestionSchema,
   cslItemSchema,
   inkSchema,
   jobSchema,
@@ -71,6 +74,11 @@ export type RemovalTarget = z.infer<typeof removalTargetSchema>;
 export type RemovalSuggestion<S extends ReviewState> = z.infer<typeof removalFieldsSchema> & Review<S>;
 export type AnyRemovalSuggestion = RemovalSuggestion<"pending"> | RemovalSuggestion<"verified"> | RemovalSuggestion<"rejected">;
 
+export type ComparisonQuestion = z.infer<typeof comparisonQuestionSchema>;
+export type Comparison = z.infer<typeof comparisonFieldsSchema> & { readonly paperIds: readonly string[]; readonly questions: readonly ComparisonQuestion[] };
+export type ComparisonCell<S extends ReviewState> = z.infer<typeof comparisonCellFieldsSchema> & Review<S>;
+export type AnyComparisonCell = ComparisonCell<"pending"> | ComparisonCell<"verified"> | ComparisonCell<"rejected">;
+
 export type LibraryError =
   | "invalid-input"
   | "member-not-found"
@@ -84,7 +92,10 @@ export type LibraryError =
   | "summary-not-found"
   | "already-reviewed"
   | "collection-not-found"
-  | "name-taken";
+  | "name-taken"
+  | "comparison-not-found"
+  | "question-not-found"
+  | "cell-not-found";
 
 export type Result<T> =
   | { readonly ok: true; readonly value: T }
