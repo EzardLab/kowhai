@@ -27,17 +27,27 @@ export interface ImportPdfInput {
   readonly bytes: Uint8Array;
 }
 
+export interface AttachPdfInput {
+  readonly paperId: string;
+  readonly fileName: string;
+  readonly bytes: Uint8Array;
+}
+
+export type AttachPdfResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
 export interface ImportBridge {
   readonly pathOf: (file: File) => string;
   readonly exportFile: (input: ImportExportFileInput) => Promise<ImportReport>;
   readonly identifiers: (text: string) => Promise<ImportReport>;
   readonly pdf: (input: ImportPdfInput) => Promise<ImportReport>;
+  readonly attachPdf: (input: AttachPdfInput) => Promise<AttachPdfResult>;
 }
 
 export const importChannels = {
   exportFile: "import:export-file",
   identifiers: "import:identifiers",
   pdf: "import:pdf",
+  attachPdf: "import:attach-pdf",
 } as const;
 
 const isStringList = (value: unknown): value is readonly string[] =>
@@ -94,4 +104,21 @@ export function parsePdfInput(value: unknown): ImportPdfInput | undefined {
   const fileName: unknown = Reflect.get(value, "fileName");
   const bytes: unknown = Reflect.get(value, "bytes");
   return typeof fileName === "string" && bytes instanceof Uint8Array ? { fileName, bytes } : undefined;
+}
+
+export function parseAttachPdfInput(value: unknown): AttachPdfInput | undefined {
+  const pdf = parsePdfInput(value);
+  if (pdf === undefined || typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const paperId: unknown = Reflect.get(value, "paperId");
+  return typeof paperId === "string" && paperId !== "" ? { paperId, ...pdf } : undefined;
+}
+
+export function isAttachPdfResult(value: unknown): value is AttachPdfResult {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const ok: unknown = Reflect.get(value, "ok");
+  return ok === true || (ok === false && typeof Reflect.get(value, "message") === "string");
 }

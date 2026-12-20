@@ -36,6 +36,14 @@ function fakeApp(answers: Record<string, unknown>) {
   };
 }
 
+function toolText(reply: unknown): string {
+  const result: unknown = typeof reply === "object" && reply !== null ? Reflect.get(reply, "result") : undefined;
+  const content: unknown = typeof result === "object" && result !== null ? Reflect.get(result, "content") : undefined;
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  const text: unknown = typeof first === "object" && first !== null ? Reflect.get(first, "text") : undefined;
+  return typeof text === "string" ? text : "";
+}
+
 async function send(line: unknown, app = fakeApp({})): Promise<unknown> {
   const reply = await handleMcpLine(JSON.stringify(line), { call: app.call });
   return reply === undefined ? undefined : readJson(reply);
@@ -60,7 +68,7 @@ describe("library-cli mcp", () => {
     const reply = await send({ jsonrpc: "2.0", id: 3, method: "tools/list" });
     const names = mcpTools.map((tool) => tool.name);
     expect(reply).toMatchObject({ id: 3, result: { tools: names.map((name) => ({ name })) } });
-    expect(names).toEqual(["list_papers", "search_papers", "list_folders", "pending_folder_suggestions", "propose_folder_suggestions"]);
+    expect(names).toEqual(["list_papers", "search_papers", "list_folders", "pending_folder_suggestions", "propose_folder_suggestions", "propose_deletions"]);
     expect(names.some((name) => /accept|reject|verify/u.test(name))).toBe(false);
     for (const tool of mcpTools) {
       expect(tool.inputSchema.type).toBe("object");
@@ -92,6 +100,54 @@ describe("library-cli mcp", () => {
     expect(app.calls).toEqual([{ call: "classify:propose", input: { suggestions, allowNewFolders: true } }]);
     expect(reply).toMatchObject({ id: 6, result: { isError: false } });
     expect(JSON.stringify(reply)).toContain("s1");
+  });
+
+  it("asks folders:propose to delete papers and folders and reports what waits and what was left out", async () => {
+    const app = fakeApp({ "folders:propose": { ok: true, proposed: 2, skipped: [{ index: 2, reason: "collection-not-found" }] } });
+    const deletions = [
+      { paperId: "p2", reason: "Duplicate of p1" },
+      { folderId: "f1", reason: "Empty" },
+      { folderId: "gone", reason: "Old" },
+    ];
+    const reply = await send({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "propose_deletions", arguments: { deletions } } }, app);
+    expect(app.calls).toEqual([
+      {
+        call: "folders:propose",
+        input: {
+          changes: [
+            { kind: "delete-paper", paperId: "p2", reason: "Duplicate of p1" },
+            { kind: "delete-folder", folderId: "f1", reason: "Empty" },
+            { kind: "delete-folder", folderId: "gone", reason: "Old" },
+          ],
+        },
+      },
+    ]);
+    expect(reply).toMatchObject({ id: 12, result: { isError: false } });
+    expect(readJson(toolText(reply))).toEqual({ proposed: 2, skipped: [{ index: 2, reason: "collection-not-found" }] });
+  });
+
+  it("refuses a deletion that names both or neither of a paper and a folder, or has no reason, and sends nothing", async () => {
+    const app = fakeApp({ "folders:propose": { ok: true, proposed: 1, skipped: [] } });
+    const bad = [
+      [],
+      [{ paperId: "p1", folderId: "f1", reason: "r" }],
+      [{ reason: "r" }],
+      [{ paperId: "p1" }],
+      [{ paperId: "p1", reason: "" }],
+      [{ paperId: "p1", reason: "r".repeat(501) }],
+      ["p1"],
+    ];
+    for (const deletions of bad) {
+      expect(await send({ jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "propose_deletions", arguments: { deletions } } }, app)).toMatchObject({ error: { code: -32602 } });
+    }
+    expect(app.calls).toEqual([]);
+  });
+
+  it("reports nothing stored as a tool error", async () => {
+    const app = fakeApp({ "folders:propose": { ok: true, proposed: 0, skipped: [{ index: 0, reason: "paper-not-found" }] } });
+    const reply = await send({ jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "propose_deletions", arguments: { deletions: [{ paperId: "x", reason: "r" }] } } }, app);
+    expect(reply).toMatchObject({ id: 14, result: { isError: true } });
+    expect(toolText(reply)).toContain("paper-not-found");
   });
 
   it("reports a closed app or bad arguments as a tool error the agent can read", async () => {
