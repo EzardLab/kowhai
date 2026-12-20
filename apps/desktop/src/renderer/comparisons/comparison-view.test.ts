@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LibraryCollectionRecord } from "../../shared/bridge";
 import type { ComparisonCellView, ComparisonTable } from "../../shared/comparisons";
 import type { LibraryPaper } from "../library/papers";
-import { cellAt, exportNotice, folderChoices, papersToAdd, waitingLabel } from "./comparison-view";
+import { cellAt, exportNotice, fillBlockReason, fillNotice, fillsFor, fillStatus, folderChoices, papersToAdd, tableFillBlock, waitingLabel } from "./comparison-view";
 
 function cell(id: string, paperId: string, questionId: string, state: ComparisonCellView["state"]): ComparisonCellView {
   return { id, paperId, questionId, text: id, page: 1, quote: "q", quoteCheck: "matched", state };
@@ -64,5 +64,39 @@ describe("waitingLabel and exportNotice", () => {
     expect(exportNotice({ kind: "saved", path: "/out/表.csv" })).toBe("已匯出到 /out/表.csv");
     expect(exportNotice({ kind: "cancelled" })).toBeNull();
     expect(exportNotice({ kind: "failed", message: "磁碟滿了" })).toBe("磁碟滿了");
+  });
+});
+
+describe("filling with AI", () => {
+  it("blocks a table with no questions or no paper with a PDF, and says why", () => {
+    expect(tableFillBlock(table)).toBeNull();
+    expect(tableFillBlock({ ...table, columns: [] })).toBe("no-questions");
+    expect(tableFillBlock({ ...table, rows: [{ paperId: "p2", title: "Two", hasPdf: false }] })).toBe("no-pdf");
+    expect(tableFillBlock({ ...table, rows: [] })).toBe("no-pdf");
+    expect(fillBlockReason("no-questions")).toContain("問題");
+    expect(fillBlockReason("no-pdf")).toContain("PDF");
+    expect(fillBlockReason(null)).toBeUndefined();
+  });
+
+  it("splits the fills in progress into the whole table's and each row's", () => {
+    const fills = fillsFor(
+      [
+        { taskId: "queued-1", comparisonId: "t1", state: "running" },
+        { taskId: "queued-2", comparisonId: "t1", paperId: "p2", state: "queued", place: 2 },
+        { taskId: "queued-3", comparisonId: "other", state: "running" },
+      ],
+      "t1",
+    );
+    expect(fills.table?.taskId).toBe("queued-1");
+    expect([...fills.rows.keys()]).toEqual(["p2"]);
+    expect(fillsFor([], "t1")).toEqual({ table: undefined, rows: new Map() });
+  });
+
+  it("says whether a fill runs or waits, and what happened when one was asked for", () => {
+    expect(fillStatus({ taskId: "q", comparisonId: "t1", state: "running" })).toBe("AI 正在填寫…");
+    expect(fillStatus({ taskId: "q", comparisonId: "t1", state: "queued", place: 3 })).toBe("排隊中，第 3 位");
+    expect(fillNotice({ ok: true, taskId: "j1" })).toContain("AI 開始填寫了");
+    expect(fillNotice({ ok: true, taskId: "q", place: 2 })).toContain("已排隊，第 2 位");
+    expect(fillNotice({ ok: false, message: "佇列已滿" })).toBe("佇列已滿");
   });
 });

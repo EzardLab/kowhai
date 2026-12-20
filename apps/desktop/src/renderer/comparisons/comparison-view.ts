@@ -1,5 +1,5 @@
 import type { LibraryCollectionRecord } from "../../shared/bridge";
-import type { ComparisonCellView, ComparisonExportOutcome, ComparisonTable } from "../../shared/comparisons";
+import type { CompareFillStart, ComparisonCellView, ComparisonExportOutcome, ComparisonFill, ComparisonTable } from "../../shared/comparisons";
 import { collectionPath } from "../library/collections";
 import { matchPapers, type LibraryPaper } from "../library/papers";
 
@@ -70,4 +70,54 @@ export function exportNotice(outcome: ComparisonExportOutcome): string | null {
     case "failed":
       return outcome.message;
   }
+}
+
+export type FillBlock = "no-questions" | "no-pdf" | null;
+
+export function tableFillBlock(table: ComparisonTable): FillBlock {
+  if (table.columns.length === 0) {
+    return "no-questions";
+  }
+  return table.rows.some((row) => row.hasPdf) ? null : "no-pdf";
+}
+
+export function fillBlockReason(block: FillBlock): string | undefined {
+  switch (block) {
+    case "no-questions":
+      return "先寫下要比較的問題，AI 才知道要填什麼。";
+    case "no-pdf":
+      return "比較表裡的論文都沒有 PDF，AI 沒有內容可讀。";
+    case null:
+      return undefined;
+  }
+}
+
+export const noPdfRow = "沒有 PDF，AI 會跳過這篇";
+
+export interface Fills {
+  readonly table: ComparisonFill | undefined;
+  readonly rows: ReadonlyMap<string, ComparisonFill>;
+}
+
+export function fillsFor(fills: readonly ComparisonFill[], comparisonId: string): Fills {
+  const mine = fills.filter((fill) => fill.comparisonId === comparisonId);
+  const rows = new Map<string, ComparisonFill>();
+  for (const fill of mine) {
+    if (fill.paperId !== undefined) {
+      rows.set(fill.paperId, fill);
+    }
+  }
+  return { table: mine.find((fill) => fill.paperId === undefined), rows };
+}
+
+export function fillStatus(fill: ComparisonFill): string {
+  return fill.state === "running" ? "AI 正在填寫…" : `排隊中，第 ${String(fill.place ?? 1)} 位`;
+}
+
+export function fillNotice(start: CompareFillStart): string {
+  if (!start.ok) {
+    return start.message;
+  }
+  const where = start.place === undefined ? "AI 開始填寫了" : `已排隊，第 ${String(start.place)} 位`;
+  return `${where}。填好的格子會先等你確認，在「任務」可以看進度。`;
 }

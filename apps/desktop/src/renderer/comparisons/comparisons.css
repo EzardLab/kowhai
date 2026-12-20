@@ -254,3 +254,17 @@
 .compare-empty-cell {
   color: var(--ink-muted);
 }
+
+.compare-row-tools,
+.compare-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-family: var(--font-sans);
+}
+
+.compare-fill {
+  margin-top: 0;
+}
