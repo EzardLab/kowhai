@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDoubleClickOpen } from "../hooks/use-double-click-open";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import { PaperNote } from "../notes/PaperNote";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
@@ -186,10 +187,17 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
+  const openOnDoubleClick = useDoubleClickOpen((paperId) => {
+    const paper = papers.find((each) => each.id === paperId);
+    if (paper !== undefined) {
+      onView({ ...view, selectedId: paper.id });
+      onOpenPaper(paper);
+    }
+  });
 
   return (
     <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
-      <div className="library-list">
+      <div className="library-list" {...openOnDoubleClick}>
         <div className="screen-head">
           <div className="screen-head-top">
             <div className="screen-head-grow">
@@ -252,10 +260,6 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             }}
             onSelect={(paper) => {
               onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
-            }}
-            onOpen={(paper) => {
-              onView({ ...view, selectedId: paper.id });
-              onOpenPaper(paper);
             }}
           />
         )}
