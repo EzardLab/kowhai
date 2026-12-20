@@ -1,4 +1,4 @@
-import { listAnnotations, listClaims, listPapers, paperNote, type Library, type Member, type Paper } from "@kowhai/core";
+import { listClaims, listPapers, listVisibleAnnotations, paperNote, type Library, type Member, type Paper } from "@kowhai/core";
 import * as Y from "yjs";
 import {
   matchesAll,
@@ -111,14 +111,13 @@ export function searchLibrary(library: Library, viewerId: string, query: string,
   const titles = new Map(papers.map((paper) => [paper.id, paper.csl.title]));
   const found = (text: string) => (matchesAll(text, words) ? snippetOf(text, words) : undefined);
   const paperHits = collect(papers, limit, (paper) => paperHit(paper, words));
-  const highlightHits = collect(
-    papers.flatMap((paper) => listAnnotations(library, paper.id, viewerId).map((annotation) => ({ paper, annotation }))),
-    limit,
-    ({ paper, annotation }): SearchHit | undefined => {
-      const snippet = found([annotation.quote?.exact ?? "", annotation.comment].join("\n"));
-      return snippet === undefined ? undefined : { kind: "highlight", paperId: paper.id, paperTitle: paper.csl.title, annotationId: annotation.id, page: annotation.page, snippet };
-    },
-  );
+  const highlightHits = collect(listVisibleAnnotations(library, viewerId), limit, (annotation): SearchHit | undefined => {
+    const paperTitle = titles.get(annotation.paperId);
+    const snippet = paperTitle === undefined ? undefined : found([annotation.quote?.exact ?? "", annotation.comment].join("\n"));
+    return paperTitle === undefined || snippet === undefined
+      ? undefined
+      : { kind: "highlight", paperId: annotation.paperId, paperTitle, annotationId: annotation.id, page: annotation.page, snippet };
+  });
   const noteHits = collect(papers, limit, (paper): SearchHit | undefined => {
     const note = paperNote(library, paper.id);
     const snippet = note === undefined ? undefined : found(noteText(note));
