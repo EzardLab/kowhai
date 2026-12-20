@@ -3,6 +3,7 @@ import { sha256Of } from "@kowhai/sync";
 import {
   addImportedPapers,
   addImportedPdf,
+  addPdfWithGuessedTitle,
   attachFileToPaper,
   attachImportedFile,
   fileAttachRefusal,
@@ -10,7 +11,6 @@ import {
   findIdentifiers,
   identifyPdf,
   pagesSearched,
-  paperFromPdfFile,
   parseZoteroExport,
   type ExportResult,
   type FileAttachOutcome,
@@ -18,6 +18,7 @@ import {
   type ImportedPaper,
   type ImportProblem,
   type MetadataLookup,
+  type PdfAddOutcome,
   type PageTextReader,
   type PdfTitleReader,
   type PdfTitleSource,
@@ -213,10 +214,10 @@ export async function importPdf(
       return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
     }
   }
-  const titled: { readonly paper: ImportedPaper; readonly titleFrom?: PdfTitleSource } = found.ok
-    ? { paper: found.paper }
-    : paperFromPdfFile(input.fileName, await readTitles(input.bytes));
-  const outcome = addImportedPdf(host.library, host.owner().id, titled.paper, found.file);
+  const memberId = host.owner().id;
+  const { outcome, titleFrom }: { readonly outcome: PdfAddOutcome; readonly titleFrom?: PdfTitleSource } = found.ok
+    ? { outcome: addImportedPdf(host.library, memberId, found.paper, found.file) }
+    : addPdfWithGuessedTitle(host.library, memberId, input.fileName, await readTitles(input.bytes), found.file);
   switch (outcome.kind) {
     case "added":
     case "attached":
@@ -225,7 +226,7 @@ export async function importPdf(
         ...nothing,
         added: [paperLabel(outcome.paper)],
         paperIds: [outcome.paper.id],
-        ...(titled.titleFrom === undefined || outcome.kind === "attached" ? {} : { titleGuessedFrom: titled.titleFrom }),
+        ...(titleFrom === undefined || outcome.kind === "attached" ? {} : { titleGuessedFrom: titleFrom }),
       };
     case "already-in-library":
       await host.savePaperFile(input.bytes);

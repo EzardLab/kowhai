@@ -303,6 +303,27 @@ describe("importPdf", () => {
     await library.close();
   });
 
+  it("adds two PDFs that share a template title as two papers", async () => {
+    const library = await host();
+    const template = storedTitle("Paper Title (use style: paper title)");
+    const first = await importPdf(library, pagesOf, template, lookup(), { ...pdf("Gas plumes on platforms"), fileName: "gas_plumes.pdf", orFileName: true });
+    const second = await importPdf(library, pagesOf, template, lookup(), { ...pdf("Wind loads on topsides"), fileName: "wind_loads.pdf", orFileName: true });
+    expect([first.added, second.added]).toEqual([["gas plumes"], ["wind loads"]]);
+    expect(second.problems).toEqual([]);
+    expect(listPapers(library.library)).toHaveLength(2);
+    await library.close();
+  });
+
+  it("names a PDF after its file when its stored title belongs to a paper with another file", async () => {
+    const library = await host();
+    const shared = storedTitle("Quarterly progress notes");
+    await importPdf(library, pagesOf, shared, lookup(), { ...pdf("March notes"), fileName: "notes_march.pdf", orFileName: true });
+    const second = await importPdf(library, pagesOf, shared, lookup(), { ...pdf("June notes"), fileName: "notes_june.pdf", orFileName: true });
+    expect(second).toMatchObject({ added: ["notes june"], problems: [], titleGuessedFrom: "file-name" });
+    expect(listPapers(library.library).map((paper) => paper.csl.title).sort()).toEqual(["Quarterly progress notes", "notes june"]);
+    await library.close();
+  });
+
   it("reads the stored title only when it has to guess one", async () => {
     const library = await host();
     const readTitles = vi.fn(noTitles);
