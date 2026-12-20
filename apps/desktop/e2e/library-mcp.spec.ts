@@ -83,6 +83,16 @@ test("Claude Code's MCP connection reads the open library and proposes folders t
     const pending = await mcp.request("tools/call", { name: "pending_folder_suggestions", arguments: {} });
     expect(String(toolText(pending))).toContain("Proposed over MCP");
 
+    const deletion = await mcp.request("tools/call", {
+      name: "propose_deletions",
+      arguments: { deletions: [{ folderId: reactors.id, reason: "Deletion asked over MCP" }] },
+    });
+    expect(deletion.result).toMatchObject({ isError: false });
+    const deletionRow = window.getByTestId("classify-suggestion").filter({ hasText: "Deletion asked over MCP" });
+    await expect(deletionRow.getByTestId("classify-deletion")).toBeVisible();
+    const stillThere = await mcp.request("tools/call", { name: "list_folders", arguments: {} });
+    expect(String(toolText(stillThere))).toContain("Reactors");
+
     await app.close();
     const closed = await mcp.request("tools/call", { name: "list_folders", arguments: {} });
     expect(closed.result).toMatchObject({ isError: true });
