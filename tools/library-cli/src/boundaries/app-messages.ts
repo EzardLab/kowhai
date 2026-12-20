@@ -329,3 +329,31 @@ export function readTasks(value: unknown): CliTask[] | undefined {
 export function readJson(raw: string): unknown {
   return parsed(raw);
 }
+
+export interface CliComparison {
+  readonly id: string;
+  readonly name: string;
+  readonly papers: number;
+  readonly questions: number;
+  readonly waiting: number;
+}
+
+function readComparison(value: unknown): CliComparison | undefined {
+  const table = record(value);
+  const id = text(table?.["id"]);
+  const name = text(table?.["name"]);
+  const papers = table?.["papers"];
+  const questions = table?.["questions"];
+  const waiting = table?.["waiting"];
+  return id === undefined ||
+    name === undefined ||
+    typeof papers !== "number" ||
+    typeof questions !== "number" ||
+    typeof waiting !== "number"
+    ? undefined
+    : { id, name, papers, questions, waiting };
+}
+
+export function readComparisons(value: unknown): CliComparison[] | undefined {
+  return all(value, readComparison);
+}

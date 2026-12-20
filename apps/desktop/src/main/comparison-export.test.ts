@@ -6,8 +6,8 @@ const table: ComparisonTable = {
   id: "t1",
   name: "熱流模型",
   rows: [
-    { paperId: "p1", title: "Thermal striping, revisited" },
-    { paperId: "p2", title: "A | B models" },
+    { paperId: "p1", title: "Thermal striping, revisited", hasPdf: true },
+    { paperId: "p2", title: "A | B models", hasPdf: false },
   ],
   columns: [
     { id: "q1", text: "用什麼方法？" },

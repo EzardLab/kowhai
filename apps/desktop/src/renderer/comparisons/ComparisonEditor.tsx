@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { ComparisonAction, ComparisonCellView, ComparisonExportFormat, ComparisonExportOutcome, ComparisonOutcome, ComparisonTable } from "../../shared/comparisons";
 import { Button } from "../ui";
+import { useComparisonFills } from "../hooks/use-comparison-fills";
 import { AddPapers } from "./AddPapers";
 import { ComparisonGrid } from "./ComparisonGrid";
-import { exportNotice } from "./comparison-view";
+import { exportNotice, fillBlockReason, fillNotice, fillsFor, noPdfRow, tableFillBlock } from "./comparison-view";
+import { FillControl } from "./FillControl";
 
 export interface ComparisonEditorProps {
   readonly table: ComparisonTable;
@@ -85,6 +87,13 @@ export function ComparisonEditor({ table, change, exportTable, openPage, onRemov
   const [notice, setNotice] = useState<string | null>(null);
   const done = async (action: ComparisonAction): Promise<boolean> => (await change(action)).ok;
   const titleOf = (paperId: string): string => table.rows.find((row) => row.paperId === paperId)?.title ?? "";
+  const ai = useComparisonFills();
+  const fills = fillsFor(ai.fills, table.id);
+  const noQuestions = table.columns.length === 0 ? fillBlockReason("no-questions") : undefined;
+  const startFill = async (paperId?: string): Promise<void> => {
+    setNotice(null);
+    setNotice(fillNotice(await ai.fill(table.id, paperId)));
+  };
 
   const exportAs = (format: ComparisonExportFormat): void => {
     setNotice(null);
@@ -98,6 +107,14 @@ export function ComparisonEditor({ table, change, exportTable, openPage, onRemov
       <header className="compare-head">
         <NameHead table={table} rename={(name) => done({ kind: "rename", id: table.id, name })} />
         <div className="compare-toolbar">
+          <FillControl
+            testId="compare-fill"
+            title="請 AI 讀每篇論文的 PDF，填寫空著的格子。答案會先等你確認。"
+            fill={fills.table}
+            blocked={fillBlockReason(tableFillBlock(table))}
+            start={() => startFill()}
+            stop={ai.stop}
+          />
           <Button
             data-testid="compare-add-papers"
             aria-expanded={adding}
@@ -220,6 +237,23 @@ export function ComparisonEditor({ table, change, exportTable, openPage, onRemov
           rewriteQuestion={(questionId, text) => done({ kind: "replace-question", id: table.id, questionId, text })}
           removeQuestion={(questionId) => done({ kind: "remove-question", id: table.id, questionId })}
           removePaper={(paperId) => done({ kind: "remove-papers", id: table.id, paperIds: [paperId] })}
+          rowTools={(row) =>
+            row.hasPdf ? (
+              <FillControl
+                testId="compare-row-fill"
+                size="sm"
+                title="請 AI 讀這篇的 PDF，填寫這一列空著的格子。"
+                fill={fills.rows.get(row.paperId)}
+                blocked={noQuestions}
+                start={() => startFill(row.paperId)}
+                stop={ai.stop}
+              />
+            ) : (
+              <span className="k-list-meta" data-testid="compare-row-no-pdf">
+                {noPdfRow}
+              </span>
+            )
+          }
         />
       )}
     </div>

@@ -5,15 +5,18 @@ import {
   addAnnotation,
   addPaper,
   addToPaperCollection,
+  createComparison,
   createPaperCollection,
   ensureMember,
   openLibrary,
   paperNote,
   proposeClaims,
+  proposeComparisonCells,
   proposeSummary,
   rejectSummary,
   startJob,
   verifyClaim,
+  verifyComparisonCell,
   verifySummary,
   type Result,
 } from "@kowhai/core";
@@ -51,7 +54,7 @@ beforeAll(async () => {
       sha256,
     }),
   );
-  must(addPaper(library, owner.id, { csl: { type: "article-journal", title: "Graph networks" }, arxivId: "2101.00001v2" }));
+  const graph = must(addPaper(library, owner.id, { csl: { type: "article-journal", title: "Graph networks" }, arxivId: "2101.00001v2" }));
   const parent = must(createPaperCollection(library, owner.id, "Hydraulics"));
   const child = must(createPaperCollection(library, owner.id, "Striping", parent.id));
   must(addToPaperCollection(library, child.id, [loop.id]));
@@ -75,6 +78,25 @@ beforeAll(async () => {
   const kept = must(proposeSummary(library, { jobId: summaryJob.id, paperId: loop.id, text: "The agent's summary." }));
   must(verifySummary(library, kept, owner, { text: "The loop's temperature swings, measured." }));
   must(proposeSummary(library, { jobId: summaryJob.id, paperId: loop.id, text: "A newer summary waits." }));
+  const table = must(createComparison(library, owner.id, { name: "Loop studies", paperIds: [loop.id, graph.id], questions: ["Which fluid?", "Which sensors?"] }));
+  const [fluid, sensors] = table.questions;
+  if (fluid !== undefined && sensors !== undefined) {
+    const compareJob = must(startJob(library, owner.id, { kind: "compare", paperIds: [loop.id], topic: table.name }));
+    const cells = must(
+      proposeComparisonCells(library, {
+        jobId: compareJob.id,
+        comparisonId: table.id,
+        cells: [
+          { paperId: loop.id, questionId: fluid.id, text: "Sodium", page: 0, quote: { exact: "a sodium loop", prefix: "", suffix: "" }, quoteCheck: "matched" },
+          { paperId: loop.id, questionId: sensors.id, text: "Thermocouples", page: 1, quote: { exact: "thermocouples along the wall", prefix: "", suffix: "" }, quoteCheck: "matched" },
+        ],
+      }),
+    );
+    const [answered] = cells;
+    if (answered !== undefined) {
+      must(verifyComparisonCell(library, answered, owner));
+    }
+  }
   saved = encodeDeviceFile(Y.encodeStateAsUpdate(doc));
   await writeFile(join(dataFolder, "library.kowhai"), saved);
 });
@@ -169,6 +191,27 @@ describe("summary", () => {
 
   it("says when a paper has none", async () => {
     expect((await run("summary", "2101.00001")).text).toBe("No summary of this paper yet. kowhai-library summarize <paper> asks for one.");
+  });
+});
+
+describe("comparison tables", () => {
+  it("lists the tables with how many answers wait for a person", async () => {
+    const { text } = await run("comparisons");
+    expect(text).toMatch(/^\S+ {2}Loop studies {2}\(2 papers, 2 questions, 1 answers waiting for a person\)$/u);
+  });
+
+  it("shows each paper's confirmed and waiting answers, and which paper AI cannot fill", async () => {
+    const { ok, text } = await run("comparison", "loop studies");
+    expect(ok).toBe(true);
+    const lines = text.split("\n");
+    expect(lines.slice(0, 3)).toEqual(["Loop studies: 2 papers, 2 questions", "Q1. Which fluid?", "Q2. Which sensors?"]);
+    expect(text).toContain("  Q1: Sodium (page 1, confirmed by a person)");
+    expect(text).toContain("  Q2: no confirmed answer\n    waiting for a person: Thermocouples (page 2, quote: thermocouples along the wall)");
+    expect(text).toMatch(/ {2}Graph networks \(no PDF, so AI cannot fill it\)\n {2}Q1: no confirmed answer\n {2}Q2: no confirmed answer$/u);
+  });
+
+  it("says when no table fits", async () => {
+    expect(await run("comparison", "Wind")).toEqual({ ok: false, text: "No comparison table Wind. `comparisons` lists them." });
   });
 });
 

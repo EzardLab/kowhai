@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ComparisonColumn, ComparisonTable } from "../../shared/comparisons";
+import { useState, type ReactNode } from "react";
+import type { ComparisonColumn, ComparisonRow, ComparisonTable } from "../../shared/comparisons";
 import { Button } from "../ui";
 import { ComparisonCell, type CellActions } from "./ComparisonCell";
 import { cellAt } from "./comparison-view";
@@ -10,6 +10,7 @@ export interface ComparisonGridProps {
   readonly rewriteQuestion: (questionId: string, text: string) => Promise<boolean>;
   readonly removeQuestion: (questionId: string) => Promise<boolean>;
   readonly removePaper: (paperId: string) => Promise<boolean>;
+  readonly rowTools?: (row: ComparisonRow) => ReactNode;
 }
 
 function RemoveButton({
@@ -160,7 +161,7 @@ function QuestionHead({
   );
 }
 
-export function ComparisonGrid({ table, actions, rewriteQuestion, removeQuestion, removePaper }: ComparisonGridProps) {
+export function ComparisonGrid({ table, actions, rewriteQuestion, removeQuestion, removePaper, rowTools }: ComparisonGridProps) {
   return (
     <div className="compare-grid-scroll">
       <table className="compare-grid" data-testid="compare-grid">
@@ -184,7 +185,10 @@ export function ComparisonGrid({ table, actions, rewriteQuestion, removeQuestion
             <tr key={row.paperId} data-testid="compare-row" data-paper-id={row.paperId}>
               <th scope="row" className="compare-paper">
                 <span data-testid="compare-row-title">{row.title}</span>
-                <RemoveButton testId="compare-row-remove" label="移出" title="把這篇和它的答案移出比較表" remove={() => removePaper(row.paperId)} />
+                <span className="compare-row-tools">
+                  {rowTools?.(row)}
+                  <RemoveButton testId="compare-row-remove" label="移出" title="把這篇和它的答案移出比較表" remove={() => removePaper(row.paperId)} />
+                </span>
               </th>
               {table.columns.map((column) => (
                 <ComparisonCell key={column.id} paperId={row.paperId} questionId={column.id} content={cellAt(table, row.paperId, column.id)} actions={actions} />

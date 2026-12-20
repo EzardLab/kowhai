@@ -13,6 +13,7 @@ export interface ComparisonSummary {
 export interface ComparisonRow {
   readonly paperId: string;
   readonly title: string;
+  readonly hasPdf: boolean;
 }
 
 export interface ComparisonColumn {
@@ -67,11 +68,28 @@ export type ComparisonExportOutcome =
   | { readonly kind: "cancelled" }
   | { readonly kind: "failed"; readonly message: string };
 
+export interface CompareFillRequest {
+  readonly comparisonId: string;
+  readonly paperId?: string;
+}
+
+export type CompareFillStart = { readonly ok: true; readonly taskId: string; readonly place?: number } | { readonly ok: false; readonly message: string };
+
+export interface ComparisonFill {
+  readonly taskId: string;
+  readonly comparisonId: string;
+  readonly paperId?: string;
+  readonly state: "queued" | "running";
+  readonly place?: number;
+}
+
 export interface ComparisonsBridge {
   readonly list: () => Promise<readonly ComparisonSummary[]>;
   readonly table: (id: string) => Promise<ComparisonTable | null>;
   readonly change: (action: ComparisonAction) => Promise<ComparisonOutcome>;
   readonly exportTable: (request: ComparisonExport) => Promise<ComparisonExportOutcome>;
+  readonly fill: (request: CompareFillRequest) => Promise<CompareFillStart>;
+  readonly filling: () => Promise<readonly ComparisonFill[]>;
 }
 
 export const comparisonChannels = {
@@ -79,6 +97,8 @@ export const comparisonChannels = {
   table: "comparisons:table",
   change: "comparisons:change",
   exportTable: "comparisons:export",
+  fill: "comparisons:fill",
+  filling: "comparisons:filling",
 } as const;
 
 export const comparisonParts: readonly string[] = ["comparisons", "comparisonCells", "papers"];
@@ -191,7 +211,7 @@ export function isComparisonSummaries(value: unknown): value is readonly Compari
 }
 
 function isRow(value: unknown): value is ComparisonRow {
-  return isRecord(value) && isId(at(value, "paperId")) && isString(at(value, "title"));
+  return isRecord(value) && isId(at(value, "paperId")) && isString(at(value, "title")) && typeof at(value, "hasPdf") === "boolean";
 }
 
 function isColumn(value: unknown): value is ComparisonColumn {
@@ -263,4 +283,51 @@ export function isComparisonExportOutcome(value: unknown): value is ComparisonEx
     default:
       return false;
   }
+}
+
+export function parseCompareFillRequest(value: unknown): CompareFillRequest | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const comparisonId = at(value, "comparisonId");
+  const paperId = at(value, "paperId");
+  if (!isId(comparisonId)) {
+    return undefined;
+  }
+  if (paperId === undefined) {
+    return { comparisonId };
+  }
+  return isId(paperId) ? { comparisonId, paperId } : undefined;
+}
+
+const isPlace = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 1;
+
+export function isCompareFillStart(value: unknown): value is CompareFillStart {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const ok = at(value, "ok");
+  const place = at(value, "place");
+  return ok === true ? isId(at(value, "taskId")) && (place === undefined || isPlace(place)) : ok === false && isString(at(value, "message"));
+}
+
+const fillStates: readonly unknown[] = ["queued", "running"];
+
+function isFill(value: unknown): value is ComparisonFill {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const paperId = at(value, "paperId");
+  const place = at(value, "place");
+  return (
+    isId(at(value, "taskId")) &&
+    isId(at(value, "comparisonId")) &&
+    (paperId === undefined || isId(paperId)) &&
+    fillStates.includes(at(value, "state")) &&
+    (place === undefined || isPlace(place))
+  );
+}
+
+export function isComparisonFills(value: unknown): value is readonly ComparisonFill[] {
+  return Array.isArray(value) && value.every(isFill);
 }
