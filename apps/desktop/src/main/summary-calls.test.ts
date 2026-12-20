@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { agentJobChannels } from "../shared/agent-jobs";
 import { summaryChannels } from "../shared/summaries";
+import { JobScheduler } from "./job-scheduler";
 import type { IpcHandle } from "./library-calls";
 import { LibraryHost } from "./library-host";
 import { confirmSummary, listWaitingSummaries, rejectWaitingSummary, serveSummaries, summarizeJobCall, summaryFailureMessage, SummaryService, type SummaryHost } from "./summary-calls";
@@ -86,7 +87,6 @@ describe("SummaryService", () => {
     expect(seen[0]).toMatchObject({ paperId: withPdf, requestedBy: owner.id, title: "A reduced-order digital twin", pages, claudePath: "/fake/claude" });
     expect(listSummaries(host.library, { paperId: withPdf, state: "pending" })).toHaveLength(1);
     expect(service.running).toBeNull();
-    expect(service.runningJob).toBeUndefined();
   });
 
   it("does not start Claude Code for a paper with no PDF, a PDF not on this computer, an unknown paper or an unreadable PDF", async () => {
@@ -105,30 +105,47 @@ describe("SummaryService", () => {
     expect(runs).toBe(0);
   });
 
-  it("runs one paper at a time, names the running job, and stops it on cancel", async () => {
+  it("runs papers side by side, joins a second ask for the same paper, waits in the queue when full, and stops each on its own", async () => {
     const { host, withPdf, missingFile } = setup();
-    let signal: AbortSignal | undefined;
-    const service = new SummaryService(host, {
-      readPages: () => Promise.resolve(pages),
-      env: {},
-      run: (_library, input) => {
-        signal = input.signal;
-        input.onJobStarted?.("job-1");
-        return new Promise((done) => {
-          input.signal?.addEventListener("abort", () => {
-            done({ ok: false, job: undefined, error: { kind: "cancelled" } });
+    const signals: AbortSignal[] = [];
+    const scheduler = new JobScheduler({ limit: 1 });
+    const service = new SummaryService(
+      host,
+      {
+        readPages: () => Promise.resolve(pages),
+        env: {},
+        run: (_library, input) => {
+          const signal = input.signal;
+          if (signal !== undefined) {
+            signals.push(signal);
+          }
+          input.onJobStarted?.("job-1");
+          return new Promise((done) => {
+            signal?.addEventListener("abort", () => {
+              done({ ok: false, job: undefined, error: { kind: "cancelled" } });
+            });
           });
-        });
+        },
       },
-    });
-    expect(service.cancel()).toBe(false);
-    const first = service.write(withPdf);
-    await expect.poll(() => signal).toBeDefined();
+      scheduler,
+    );
+    const first = service.submit(withPdf);
+    if ("ok" in first) {
+      throw new Error("the paper has a PDF");
+    }
+    await expect.poll(() => signals.length).toBe(1);
     expect(service.running).toBe(withPdf);
-    expect(service.runningJob).toBe("job-1");
-    expect(await service.write(missingFile)).toMatchObject({ ok: false, reason: "busy" });
-    expect(service.cancel()).toBe(true);
-    expect(await first).toEqual({ ok: false, paperId: withPdf, reason: "cancelled", message: "已停止寫摘要。" });
+    expect(scheduler.runningJobs).toEqual(["job-1"]);
+    expect(service.submit(withPdf)).toMatchObject({ id: first.id, joined: true });
+    const queued = service.submit(missingFile);
+    if ("ok" in queued) {
+      throw new Error("the paper has a PDF");
+    }
+    expect(scheduler.place(queued.id)).toBe(1);
+    expect(scheduler.cancel(queued.id)).toBe(true);
+    expect(await queued.result).toEqual({ ok: false, paperId: missingFile, reason: "cancelled", message: "已停止寫摘要。" });
+    expect(scheduler.cancel("job-1")).toBe(true);
+    expect(await first.result).toEqual({ ok: false, paperId: withPdf, reason: "cancelled", message: "已停止寫摘要。" });
     expect(service.running).toBeNull();
   });
 
@@ -190,7 +207,6 @@ describe("summary calls", () => {
     serveSummaries(ipc, served, service);
     expect([...handlers.keys()].sort()).toEqual(Object.values(summaryChannels).sort());
     expect(handlers.get(summaryChannels.running)?.(null, null)).toBeNull();
-    expect(handlers.get(summaryChannels.cancel)?.(null, null)).toBe(false);
     expect(() => handlers.get(summaryChannels.write)?.(null, "")).toThrow(TypeError);
     expect(() => handlers.get(summaryChannels.confirm)?.(null, { summaryId: "" })).toThrow(TypeError);
 

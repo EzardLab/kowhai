@@ -16,25 +16,25 @@ const rejected: CardSummary = { ...base, id: "r", text: "rejected", proposedAt: 
 
 describe("summaryCard", () => {
   it("offers to write a summary when the paper has none, and says why it cannot", () => {
-    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: true, running: null })).toEqual({ kind: "none", why: null });
-    expect(summaryCard({ summaries: [rejected], paperId: "p", hasPdf: true, running: null })).toEqual({ kind: "none", why: null });
-    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: false, running: null })).toEqual({ kind: "none", why: "需要 PDF 才能寫摘要。" });
-    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: true, running: "q" })).toEqual({ kind: "none", why: "AI 正在寫另一篇論文的摘要。" });
+    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: true, status: null })).toEqual({ kind: "none", why: null });
+    expect(summaryCard({ summaries: [rejected], paperId: "p", hasPdf: true, status: null })).toEqual({ kind: "none", why: null });
+    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: false, status: null })).toEqual({ kind: "none", why: "需要 PDF 才能寫摘要。" });
   });
 
-  it("shows the running state on the paper being summarized", () => {
-    expect(summaryCard({ summaries: [confirmed("c", "2026-12-20T00:00:01.000Z")], paperId: "p", hasPdf: true, running: "p" })).toEqual({ kind: "running" });
+  it("shows this paper's own job running or queued, and stays ready while other jobs run", () => {
+    expect(summaryCard({ summaries: [confirmed("c", "2026-12-20T00:00:01.000Z")], paperId: "p", hasPdf: true, status: { kind: "running", id: "j" } })).toEqual({ kind: "running", id: "j" });
+    expect(summaryCard({ summaries: [], paperId: "p", hasPdf: true, status: { kind: "queued", id: "q", place: 2 } })).toEqual({ kind: "queued", id: "q", place: 2 });
   });
 
   it("shows the newest waiting summary before any confirmed one", () => {
     const summaries = [confirmed("c", "2026-12-20T00:00:05.000Z"), pending("old", "2026-12-20T00:00:01.000Z"), pending("new", "2026-12-20T00:00:02.000Z")];
-    expect(summaryCard({ summaries, paperId: "p", hasPdf: true, running: null })).toEqual({ kind: "pending", id: "new", text: "pending new" });
+    expect(summaryCard({ summaries, paperId: "p", hasPdf: true, status: null })).toEqual({ kind: "pending", id: "new", text: "pending new" });
   });
 
   it("shows the summary confirmed last, and whether a person changed it", () => {
     const summaries = [confirmed("late", "2026-12-20T00:00:05.000Z", "agent text"), confirmed("early", "2026-12-20T00:00:03.000Z"), rejected];
-    expect(summaryCard({ summaries, paperId: "p", hasPdf: true, running: null })).toEqual({ kind: "confirmed", text: "confirmed late", edited: true });
-    expect(summaryCard({ summaries: [confirmed("only", "2026-12-20T00:00:03.000Z")], paperId: "p", hasPdf: true, running: null })).toEqual({ kind: "confirmed", text: "confirmed only", edited: false });
+    expect(summaryCard({ summaries, paperId: "p", hasPdf: true, status: null })).toEqual({ kind: "confirmed", text: "confirmed late", edited: true });
+    expect(summaryCard({ summaries: [confirmed("only", "2026-12-20T00:00:03.000Z")], paperId: "p", hasPdf: true, status: null })).toEqual({ kind: "confirmed", text: "confirmed only", edited: false });
   });
 });
 

@@ -277,15 +277,16 @@ export function readChangesReply(value: unknown): ChangesReply | undefined {
 }
 
 export type JobStartReply =
-  | { readonly ok: true; readonly taskId: string }
+  | { readonly ok: true; readonly taskId: string; readonly place?: number }
   | { readonly ok: false; readonly message: string };
 
 export function readJobStartReply(value: unknown): JobStartReply | undefined {
   const reply = record(value);
   const taskId = text(reply?.["taskId"]);
   const message = text(reply?.["message"]);
+  const place = reply?.["place"];
   if (reply?.["ok"] === true && taskId !== undefined) {
-    return { ok: true, taskId };
+    return typeof place === "number" && Number.isInteger(place) && place > 0 ? { ok: true, taskId, place } : { ok: true, taskId };
   }
   return reply?.["ok"] === false && message !== undefined
     ? { ok: false, message }

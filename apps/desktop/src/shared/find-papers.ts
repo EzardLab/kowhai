@@ -33,7 +33,6 @@ export type CandidateOutcome = { readonly ok: true } | { readonly ok: false; rea
 
 export interface FindPapersBridge {
   readonly start: (topic: string) => Promise<FindPapersReport>;
-  readonly cancel: () => Promise<boolean>;
   readonly running: () => Promise<boolean>;
   readonly candidates: () => Promise<readonly PaperCandidateView[]>;
   readonly confirm: (candidateId: string) => Promise<CandidateOutcome>;
@@ -43,7 +42,6 @@ export interface FindPapersBridge {
 
 export const findPapersChannels = {
   start: "find-papers:start",
-  cancel: "find-papers:cancel",
   running: "find-papers:running",
   candidates: "find-papers:candidates",
   confirm: "find-papers:confirm",

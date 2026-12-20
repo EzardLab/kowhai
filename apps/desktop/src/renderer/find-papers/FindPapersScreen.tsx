@@ -1,6 +1,8 @@
 import { useState, type SubmitEvent } from "react";
 import type { FindPapersReport } from "../../shared/find-papers";
+import type { TaskRecord } from "../../shared/tasks";
 import { useFindPapers } from "../hooks/use-find-papers";
+import { queuedLine, sameTopic } from "../tasks/job-status";
 import { Button } from "../ui";
 import { CandidateLists } from "./CandidateLists";
 import { groupCandidates, outcomeLabel, reportHeadline, skippedRows } from "./find-papers-view";
@@ -22,14 +24,31 @@ function Skipped({ report }: { readonly report: FindPapersReport }) {
   );
 }
 
+function Search({ search, onStop }: { readonly search: TaskRecord; readonly onStop: () => void }) {
+  const queued = search.state === "queued";
+  return (
+    <p className="find-running" data-testid="find-running" data-state={search.state} role="status">
+      <span className="find-running-dot" aria-hidden="true" />
+      <span>
+        <strong>{`「${search.subject}」`}</strong>
+        {queued ? queuedLine(search.place ?? 1) : "AI 正在搜尋與查詢論文，可能要幾分鐘。你可以先去別的畫面。"}
+      </span>
+      <Button size="sm" data-testid="find-cancel" onClick={onStop}>
+        停止
+      </Button>
+    </p>
+  );
+}
+
 export function FindPapersScreen() {
-  const { candidates, running, report, error, start, cancel, confirm, reject } = useFindPapers();
+  const { candidates, searches, report, error, start, stop, confirm, reject } = useFindPapers();
   const [topic, setTopic] = useState("");
   const groups = groupCandidates(candidates ?? []);
+  const asked = searches.some((search) => sameTopic(search.subject, topic));
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (topic.trim() !== "" && !running) {
+    if (topic.trim() !== "" && !asked) {
       void start(topic);
     }
   };
@@ -49,32 +68,28 @@ export function FindPapersScreen() {
             value={topic}
             maxLength={500}
             placeholder="例如：熱流迴路的數位分身"
-            disabled={running}
             onChange={(event) => {
               setTopic(event.target.value);
             }}
           />
-          {running ? (
-            <Button data-testid="find-cancel" onClick={() => void cancel()}>
-              停止
-            </Button>
-          ) : (
-            <Button variant="primary" type="submit" data-testid="find-start" disabled={topic.trim() === ""}>
-              開始找
-            </Button>
-          )}
+          <Button variant="primary" type="submit" data-testid="find-start" disabled={topic.trim() === "" || asked}>
+            {asked ? "已在找這個主題" : "開始找"}
+          </Button>
         </form>
         {error === null ? null : (
           <p className="find-error" role="alert" data-testid="find-error">
             {error}
           </p>
         )}
-        {running ? (
-          <p className="find-running" data-testid="find-running" role="status">
-            <span className="find-running-dot" aria-hidden="true" />
-            AI 正在搜尋與查詢論文，可能要幾分鐘。你可以先去別的畫面。
-          </p>
-        ) : null}
+        {searches.map((search) => (
+          <Search
+            key={search.id}
+            search={search}
+            onStop={() => {
+              void stop(search.id);
+            }}
+          />
+        ))}
         {report === null ? null : (
           <p className={report.ok ? "find-report" : "find-error"} data-testid="find-report-line" data-ok={report.ok}>
             {reportHeadline(report)}

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CandidateOutcome, FindPapersReport, PaperCandidateView } from "../../shared/find-papers";
+import type { TaskRecord } from "../../shared/tasks";
+import { topicSearches } from "../tasks/job-status";
+import { useActiveJobs } from "./use-active-jobs";
 
 export interface FindPapersState {
   readonly candidates: readonly PaperCandidateView[] | null;
-  readonly running: boolean;
+  readonly searches: readonly TaskRecord[];
   readonly report: FindPapersReport | null;
   readonly error: string | null;
   readonly start: (topic: string) => Promise<void>;
-  readonly cancel: () => Promise<void>;
+  readonly stop: (id: string) => Promise<void>;
   readonly confirm: (candidateId: string) => Promise<boolean>;
   readonly reject: (candidateId: string, reason: string) => Promise<boolean>;
 }
@@ -18,7 +21,8 @@ function message(reason: unknown): string {
 
 export function useFindPapers(): FindPapersState {
   const [candidates, setCandidates] = useState<readonly PaperCandidateView[] | null>(null);
-  const [running, setRunning] = useState(false);
+  const jobs = useActiveJobs();
+  const stopJob = jobs.stop;
   const [report, setReport] = useState<FindPapersReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,14 +50,6 @@ export function useFindPapers(): FindPapersState {
             setError(message(reason));
           }
         });
-      bridge
-        .running()
-        .then((busy) => {
-          if (active) {
-            setRunning(busy);
-          }
-        })
-        .catch(() => undefined);
     };
     load();
     const stop = window.kowhai.library.onChanged(load);
@@ -65,7 +61,6 @@ export function useFindPapers(): FindPapersState {
 
   const start = useCallback(
     async (topic: string) => {
-      setRunning(true);
       setError(null);
       setReport(null);
       try {
@@ -73,20 +68,22 @@ export function useFindPapers(): FindPapersState {
       } catch (reason) {
         setError(message(reason));
       } finally {
-        setRunning(false);
         await refresh();
       }
     },
     [refresh],
   );
 
-  const cancel = useCallback(async () => {
-    try {
-      await window.kowhai.findPapers.cancel();
-    } catch (reason) {
-      setError(message(reason));
-    }
-  }, []);
+  const stop = useCallback(
+    async (id: string) => {
+      try {
+        await stopJob(id);
+      } catch (reason) {
+        setError(message(reason));
+      }
+    },
+    [stopJob],
+  );
 
   const settle = useCallback(
     async (outcome: Promise<CandidateOutcome>): Promise<boolean> => {
@@ -106,5 +103,5 @@ export function useFindPapers(): FindPapersState {
   const confirm = useCallback((candidateId: string) => settle(window.kowhai.findPapers.confirm(candidateId)), [settle]);
   const reject = useCallback((candidateId: string, reason: string) => settle(window.kowhai.findPapers.reject(candidateId, reason)), [settle]);
 
-  return { candidates, running, report, error, start, cancel, confirm, reject };
+  return { candidates, searches: topicSearches(jobs.active), report, error, start, stop, confirm, reject };
 }

@@ -4,8 +4,8 @@ The library screen, in the details below a picked paper's line, under "相關論
 
 ## Sub-features
 
-- `paper-find-related` ("找相關論文"). Disabled while another paper's related search runs, with "AI 正在找另一篇論文的相關論文，請等它完成。" in `paper-related-why`. While a topic search from 找論文 runs, pressing it reports "已經在找論文了，請等它完成或先停止。".
-- While it runs: `paper-related-running` ("AI 正在找相關論文…") and `paper-related-cancel` ("停止").
+- `paper-find-related` ("找相關論文"). Stays on while other jobs run ([job-queue](job-queue.md)).
+- While it runs: `paper-related-running` ("AI 正在找相關論文…"), or while it waits in line `paper-related-queued` ("排隊中，第 N 位。…"), and `paper-related-cancel` ("停止") for this paper's search.
 - `paper-related-report` (`data-ok`): "AI 找到 N 篇相關論文：M 篇新的等你在「任務」確認，K 篇已在書庫。", "AI 沒有找到相關論文。", or why it failed. Found papers already in the library are listed under it as `paper-related-in-library` rows with a 已在書庫 badge.
 - In 任務, 找到的論文: `find-candidate-source` ("與「<title>」相關") on each card from a related search, and `find-candidate-in-library` (已在書庫) on a waiting card that the importer's duplicate check matches to a library paper.
 - Data comes from main through `window.kowhai.findPapers.related(paperId)` (`find-papers:related`, `apps/desktop/src/main/related-papers-calls.ts`), which builds the seed and calls `FindPapersService.startRelated`.
@@ -23,4 +23,4 @@ End state that proves it: seven passing checks, the report "AI 找到 7 篇相�
 ## Gotchas
 
 - The replayed stream is the topic search's, so the prompt is checked through `FAKE_CLAUDE_SEEN_FILE`, not through what comes back.
-- One search runs at a time: a topic search on 找論文 and a related search share the lock and the 停止.
+- Topic and related searches share the AI job queue: up to three jobs of any kind run at once, and each has its own 停止.

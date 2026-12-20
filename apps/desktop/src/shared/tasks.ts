@@ -1,5 +1,5 @@
 export const taskKinds = ["find-papers", "extract-claims", "classify", "summarize"] as const;
-export const taskStates = ["running", "succeeded", "failed", "cancelled", "unfinished"] as const;
+export const taskStates = ["queued", "running", "succeeded", "failed", "cancelled", "unfinished"] as const;
 
 export type TaskKind = (typeof taskKinds)[number];
 export type TaskState = (typeof taskStates)[number];
@@ -15,13 +15,24 @@ export interface TaskRecord {
   readonly proposed: number;
   readonly waiting: number;
   readonly problem?: string;
+  readonly place?: number;
 }
 
 export interface TasksBridge {
   readonly list: () => Promise<readonly TaskRecord[]>;
+  readonly stop: (id: string) => Promise<boolean>;
+  readonly stopAll: () => Promise<number>;
+  readonly onChanged: (listener: () => void) => () => void;
 }
 
 export const tasksChannel = "tasks:list";
+export const tasksStopChannel = "tasks:stop";
+export const tasksStopAllChannel = "tasks:stop-all";
+export const tasksChangedChannel = "tasks:changed";
+
+export function parseTaskId(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
 
 function isCount(value: unknown): boolean {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -47,7 +58,8 @@ export function isTaskRecord(value: unknown): value is TaskRecord {
     optionalText("finishedAt") &&
     isCount(Reflect.get(value, "proposed")) &&
     isCount(Reflect.get(value, "waiting")) &&
-    optionalText("problem")
+    optionalText("problem") &&
+    (Reflect.get(value, "place") === undefined || isCount(Reflect.get(value, "place")))
   );
 }
 

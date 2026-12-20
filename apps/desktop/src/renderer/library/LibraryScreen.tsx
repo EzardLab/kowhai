@@ -8,6 +8,7 @@ import { useLibraryKeys } from "../hooks/use-library-keys";
 import { PaperNote } from "../notes/PaperNote";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { AttachPdf, type AttachPdfHandler } from "./AttachPdf";
+import { queuedLine } from "../tasks/job-status";
 import { extractButton, extractionLine } from "./claims-extraction";
 import type { ImportField } from "./first-run";
 import { FirstRun } from "./FirstRun";
@@ -61,23 +62,23 @@ export interface LibraryScreenProps {
 const noNotes: ReadonlySet<string> = new Set();
 
 function ClaimsSection({ paper, claims, onOpenReview }: { readonly paper: LibraryPaper; readonly claims: ExtractClaimsState; readonly onOpenReview: ((paperId: string) => void) | undefined }) {
-  const button = extractButton({ hasPdf: paper.hasPdf, running: claims.running, paperId: paper.id });
-  const report = claims.report?.paperId === paper.id ? claims.report : null;
+  const button = extractButton({ hasPdf: paper.hasPdf, status: claims.status(paper.id) });
+  const report = claims.reports.get(paper.id) ?? null;
   return (
     <>
       <p className="text-label">AI 論點</p>
       <div className="paper-detail-row">
-        {button.kind === "running-here" ? (
+        {button.kind === "running-here" || button.kind === "queued-here" ? (
           <>
-            <span className="paper-detail-source" role="status" data-testid="paper-claims-running">
-              AI 正在讀這篇論文…
+            <span className="paper-detail-source" role="status" data-testid={button.kind === "running-here" ? "paper-claims-running" : "paper-claims-queued"}>
+              {button.kind === "running-here" ? "AI 正在讀這篇論文…" : queuedLine(button.place)}
             </span>
             <Button
               variant="secondary"
               size="sm"
               data-testid="paper-claims-cancel"
               onClick={() => {
-                void claims.cancel();
+                void claims.stop(button.id);
               }}
             >
               停止

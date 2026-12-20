@@ -4,13 +4,11 @@ export type ExtractClaimsReport =
 
 export interface ClaimsBridge {
   readonly extract: (paperId: string) => Promise<ExtractClaimsReport>;
-  readonly cancel: () => Promise<boolean>;
   readonly running: () => Promise<string | null>;
 }
 
 export const claimsChannels = {
   extract: "claims:extract",
-  cancel: "claims:cancel",
   running: "claims:running",
 } as const;
 

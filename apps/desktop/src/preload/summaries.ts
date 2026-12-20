@@ -11,17 +11,12 @@ async function invoke<T>(channel: string, input: unknown, accepts: (value: unkno
   return value;
 }
 
-function isBoolean(value: unknown): value is boolean {
-  return typeof value === "boolean";
-}
-
 function outcome(channel: string, input: unknown): Promise<ReviewOutcome> {
   return invoke(channel, input, isReviewOutcome);
 }
 
 export const summaries: SummariesBridge = {
   write: (paperId) => invoke(summaryChannels.write, paperId, isSummaryReport),
-  cancel: () => invoke(summaryChannels.cancel, null, isBoolean),
   running: () => invoke(summaryChannels.running, null, isRunningPaper),
   waiting: () => invoke(summaryChannels.waiting, null, isWaitingSummaries),
   confirm: (summaryId, text) => outcome(summaryChannels.confirm, text === undefined ? { summaryId } : { summaryId, text }),

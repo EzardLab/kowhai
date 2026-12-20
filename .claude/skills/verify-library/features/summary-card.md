@@ -5,13 +5,13 @@ A paper's details in 書庫, and the top of the reader's 標註與論點 panel. 
 ## Sub-features
 
 - Card root: `paper-summary` in the library, `reader-summary` in the active reader tab (`reader-summary-idle` in others). `data-state` is `none`, `running`, `pending` or `confirmed`.
-- `summary-write` ("請 AI 寫摘要"). Disabled for a paper without a PDF ("需要 PDF 才能寫摘要。") and while another paper runs ("AI 正在寫另一篇論文的摘要。"), both in `summary-why`.
-- While it runs: `summary-running` and `summary-cancel` ("停止"), which ends with "已停止寫摘要。".
+- `summary-write` ("請 AI 寫摘要"). Disabled only for a paper without a PDF ("需要 PDF 才能寫摘要。" in `summary-why`); other jobs may run meanwhile ([job-queue](job-queue.md)).
+- While it runs: `summary-running`, or while it waits in line `summary-queued` ("排隊中，第 N 位。…"), and `summary-cancel` ("停止" for this paper's job, through `tasks:stop`), which ends with "已停止寫摘要。".
 - `summary-report` (`data-ok`): "AI 寫好摘要了，等你確認。", plus "有 N 句在原文找不到出處，已拿掉。", or why it failed (no Claude Code, no quote found, PDF without text, PDF not on this computer, timeout after 10 minutes, a bad answer).
 - Waiting: `summary-text`, the 待確認 badge, `summary-confirm` (確認), `summary-edit` (編輯, then `summary-edit-text` and `summary-edit-save` "改好並確認") and `summary-reject` (拒絕, with quick reasons and `summary-reject-reason`).
 - Confirmed: `summary-text` alone, with "你改寫過" when a person edited it.
 - 任務: `review-tab-summaries` (AI 摘要) under 等你確認 opens `waiting-summaries`, one `waiting-summary` per waiting summary with the same buttons; `waiting-summaries-empty` when none wait. Waiting summaries count in `nav-count-tasks`.
-- Main: `window.kowhai.summaries` (`summaries:write`, `cancel`, `running`, `waiting`, `confirm`, `reject`; `apps/desktop/src/main/summary-calls.ts`), which runs `runSummaryJob` from `@kowhai/agent-runner`. Agents: `jobs:summarize`.
+- Main: `window.kowhai.summaries` (`summaries:write`, `running`, `waiting`, `confirm`, `reject`; `apps/desktop/src/main/summary-calls.ts`), which runs `runSummaryJob` from `@kowhai/agent-runner`. Agents: `jobs:summarize`.
 
 ## How to get to it (user POV)
 

@@ -25,6 +25,7 @@ import { relatedPapersFeature } from "./features/related-papers.mjs";
 import { summaryCardFeature } from "./features/summary-card.mjs";
 import { agentJobsFeature } from "./features/agent-jobs.mjs";
 import { tasksFeature } from "./features/tasks.mjs";
+import { jobQueueFeature } from "./features/job-queue.mjs";
 import { openSyncedPdfFeature } from "./features/open-synced-pdf.mjs";
 import { attachPdfFeature } from "./features/attach-pdf.mjs";
 import { editPaperDetailsFeature } from "./features/edit-paper-details.mjs";
@@ -577,6 +578,7 @@ const features = {
   "related-papers": relatedPapersFeature,
   "summary-card": summaryCardFeature,
   tasks: tasksFeature,
+  "job-queue": jobQueueFeature,
   "agent-jobs": agentJobsFeature,
   "extract-claims": extractClaimsFeature,
   "open-synced-pdf": openSyncedPdfFeature,

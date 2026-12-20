@@ -67,18 +67,23 @@ test("a conversation starts a search that shows in 任務 and waits for the pers
   await app.close();
 });
 
-test("the person stops a job that a conversation started, and a second one is refused meanwhile", async () => {
+test("a second job from a conversation runs beside the first, and the person stops each one", async () => {
   const pidFile = join(mkdtempSync(join(tmpdir(), "kowhai-agent-jobs-pid-")), "fake.pid");
   const { app, window } = await launch({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_PID_FILE: pidFile });
   await window.getByTestId("nav-tasks").click();
   await openTalk(window);
   await say(window, "run kowhai-library find-papers loop twins");
-  const item = window.getByTestId("task-item");
-  await expect(item).toHaveAttribute("data-state", "running");
+  const first = window.getByTestId("task-item").filter({ hasText: "loop twins" });
+  await expect(first).toHaveAttribute("data-state", "running");
   await say(window, "run kowhai-library find-papers another");
-  await expect(talk(window)).toContainText("Not started.");
-  await item.getByTestId("task-stop").click();
-  await expect(item).toHaveAttribute("data-state", "cancelled", { timeout: 15_000 });
+  const second = window.getByTestId("task-item").filter({ hasText: "another" });
+  await expect(second).toHaveAttribute("data-state", "running");
+  await expect(talk(window)).not.toContainText("Not started.");
+  await second.getByTestId("task-stop").click();
+  await expect(second).toHaveAttribute("data-state", "cancelled", { timeout: 15_000 });
+  await expect(first).toHaveAttribute("data-state", "running");
+  await first.getByTestId("task-stop").click();
+  await expect(first).toHaveAttribute("data-state", "cancelled", { timeout: 15_000 });
   await app.close();
 });
 

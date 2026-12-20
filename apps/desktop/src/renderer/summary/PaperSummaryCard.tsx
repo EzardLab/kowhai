@@ -1,5 +1,6 @@
 import { usePaperSummaries } from "../hooks/use-paper-summaries";
 import { useWriteSummary } from "../hooks/use-write-summary";
+import { queuedLine } from "../tasks/job-status";
 import { Button, ReviewBadge } from "../ui";
 import { SummaryActions } from "./SummaryActions";
 import { summaryCard, summaryReportLine } from "./summary-card";
@@ -14,8 +15,8 @@ export interface PaperSummaryCardProps {
 export function PaperSummaryCard({ paperId, hasPdf, testId }: PaperSummaryCardProps) {
   const summaries = usePaperSummaries(paperId);
   const writer = useWriteSummary();
-  const card = summaryCard({ summaries, paperId, hasPdf, running: writer.running });
-  const report = writer.report?.paperId === paperId ? writer.report : null;
+  const card = summaryCard({ summaries, paperId, hasPdf, status: writer.status(paperId) });
+  const report = writer.reports.get(paperId) ?? null;
 
   return (
     <section className="summary-card" aria-label="AI 摘要" data-testid={testId} data-state={card.kind}>
@@ -46,17 +47,17 @@ export function PaperSummaryCard({ paperId, hasPdf, testId }: PaperSummaryCardPr
           )}
         </>
       ) : null}
-      {card.kind === "running" ? (
+      {card.kind === "running" || card.kind === "queued" ? (
         <div className="summary-actions">
-          <span className="summary-note" role="status" data-testid="summary-running">
-            AI 正在讀這篇論文，寫三句摘要…
+          <span className="summary-note" role="status" data-testid={card.kind === "running" ? "summary-running" : "summary-queued"}>
+            {card.kind === "running" ? "AI 正在讀這篇論文，寫三句摘要…" : queuedLine(card.place)}
           </span>
           <Button
             variant="secondary"
             size="sm"
             data-testid="summary-cancel"
             onClick={() => {
-              void writer.cancel();
+              void writer.stop(card.id);
             }}
           >
             停止
@@ -69,7 +70,7 @@ export function PaperSummaryCard({ paperId, hasPdf, testId }: PaperSummaryCardPr
         </p>
       ) : null}
       {card.kind === "pending" ? <SummaryActions key={card.id} summaryId={card.id} text={card.text} /> : null}
-      {report === null || card.kind === "running" ? null : (
+      {report === null || card.kind === "running" || card.kind === "queued" ? null : (
         <p className="summary-note" role="status" data-testid="summary-report" data-ok={report.ok}>
           {summaryReportLine(report)}
         </p>

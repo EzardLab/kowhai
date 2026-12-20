@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { TaskKind, TaskRecord } from "../../shared/tasks";
+import type { TaskRecord } from "../../shared/tasks";
 
 const partsShown: readonly string[] = ["jobs", "claims", "paperCandidates", "collectionSuggestions", "removalSuggestions", "papers"];
 
 export interface TasksState {
   readonly tasks: readonly TaskRecord[] | null;
   readonly error: string | null;
-  readonly stop: (kind: TaskKind) => Promise<void>;
+  readonly stop: (id: string) => Promise<void>;
+  readonly stopAll: () => Promise<void>;
 }
 
 function message(reason: unknown): string {
@@ -42,26 +43,30 @@ export function useTasks(): TasksState {
         load();
       }
     });
+    const stopTasks = window.kowhai.tasks.onChanged(load);
     load();
     return () => {
       active = false;
       unsubscribe();
+      stopTasks();
     };
   }, []);
 
-  const stop = useCallback(async (kind: TaskKind) => {
+  const stop = useCallback(async (id: string) => {
     try {
-      if (kind === "find-papers") {
-        await window.kowhai.findPapers.cancel();
-      } else if (kind === "extract-claims") {
-        await window.kowhai.claims.cancel();
-      } else if (kind === "summarize") {
-        await window.kowhai.summaries.cancel();
-      }
+      await window.kowhai.tasks.stop(id);
     } catch (reason) {
       setError(message(reason));
     }
   }, []);
 
-  return { tasks, error, stop };
+  const stopAll = useCallback(async () => {
+    try {
+      await window.kowhai.tasks.stopAll();
+    } catch (reason) {
+      setError(message(reason));
+    }
+  }, []);
+
+  return { tasks, error, stop, stopAll };
 }

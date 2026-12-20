@@ -1,8 +1,10 @@
 import type { SummaryReport } from "../../shared/summaries";
+import type { JobStatus } from "../tasks/job-status";
 
 export type SummaryCard =
   | { readonly kind: "none"; readonly why: string | null }
-  | { readonly kind: "running" }
+  | { readonly kind: "running"; readonly id: string }
+  | { readonly kind: "queued"; readonly id: string; readonly place: number }
   | { readonly kind: "pending"; readonly id: string; readonly text: string }
   | { readonly kind: "confirmed"; readonly text: string; readonly edited: boolean };
 
@@ -20,7 +22,7 @@ export interface SummaryCardInput {
   readonly summaries: readonly CardSummary[];
   readonly paperId: string;
   readonly hasPdf: boolean;
-  readonly running: string | null;
+  readonly status: JobStatus | null;
 }
 
 export const summaryRejectReasons: readonly string[] = ["和原文不符", "漏了重點", "太籠統"];
@@ -29,9 +31,12 @@ function newest<T>(items: readonly T[], at: (item: T) => string): T | undefined 
   return items.reduce<T | undefined>((best, item) => (best === undefined || at(item) > at(best) ? item : best), undefined);
 }
 
-export function summaryCard({ summaries, paperId, hasPdf, running }: SummaryCardInput): SummaryCard {
-  if (running === paperId) {
-    return { kind: "running" };
+export function summaryCard({ summaries, paperId, hasPdf, status }: SummaryCardInput): SummaryCard {
+  if (status?.kind === "running") {
+    return { kind: "running", id: status.id };
+  }
+  if (status?.kind === "queued") {
+    return { kind: "queued", id: status.id, place: status.place };
   }
   const own = summaries.filter((summary) => summary.paperId === paperId);
   const waiting = newest(own.filter((summary) => summary.state === "pending"), (summary) => summary.proposedAt);
@@ -42,10 +47,7 @@ export function summaryCard({ summaries, paperId, hasPdf, running }: SummaryCard
   if (shown !== undefined) {
     return { kind: "confirmed", text: shown.text, edited: shown.originalText !== undefined };
   }
-  if (!hasPdf) {
-    return { kind: "none", why: "需要 PDF 才能寫摘要。" };
-  }
-  return { kind: "none", why: running === null ? null : "AI 正在寫另一篇論文的摘要。" };
+  return { kind: "none", why: hasPdf ? null : "需要 PDF 才能寫摘要。" };
 }
 
 export function summaryReportLine(report: SummaryReport): string {
