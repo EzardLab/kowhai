@@ -46,10 +46,12 @@ describe("checkForm", () => {
     expect(checkForm(values, formFrom(values))).toEqual({ ok: true, reset: [], edit: {} });
     expect(checkForm(values, changed({ title: " New title ", year: "2024", abstract: "Short." }))).toEqual({
       ok: true,
+      reset: [],
       edit: { title: "New title", year: 2024, abstract: "Short." },
     });
     expect(checkForm(values, changed({ authors: "Lee, Bo; Huldra Team" }))).toEqual({
       ok: true,
+      reset: [],
       edit: { authors: [{ family: "Lee", given: "Bo" }, { literal: "Huldra Team" }] },
     });
   });
@@ -57,6 +59,7 @@ describe("checkForm", () => {
   it("clears a detail when its field is emptied", () => {
     expect(checkForm(values, changed({ venue: "  ", doi: "", year: "", authors: " " }))).toEqual({
       ok: true,
+      reset: [],
       edit: { venue: null, doi: null, year: null, authors: [] },
     });
     expect(checkForm({ ...values, abstract: "Old." }, { ...formFrom({ ...values, abstract: "Old." }), abstract: "" })).toEqual({ ok: true, reset: [], edit: { abstract: null } });
@@ -80,10 +83,12 @@ describe("checkForm", () => {
     expect(checkForm(team, { ...initial, title: "New" })).toEqual({ ok: true, reset: [], edit: { title: "New" } });
     expect(checkForm(team, { ...initial, authors: `${initial.authors}; Smith, Ann` })).toEqual({
       ok: true,
+      reset: [],
       edit: { authors: [{ literal: "Huldra Team, Equinor" }, { literal: "Wind; Gas Group" }, { family: "Lee" }, { family: "Smith", given: "Ann" }] },
     });
     expect(checkForm(team, { ...initial, authors: "Lee; Huldra Team, Equinor" })).toEqual({
       ok: true,
+      reset: [],
       edit: { authors: [{ family: "Lee" }, { literal: "Huldra Team, Equinor" }] },
     });
   });
