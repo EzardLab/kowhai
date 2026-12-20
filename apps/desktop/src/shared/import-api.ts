@@ -9,6 +9,8 @@ export interface ImportReport {
   readonly problems: readonly ImportProblemLine[];
   readonly folders?: readonly string[];
   readonly pdfs?: ImportedPdfCount;
+  readonly paperIds?: readonly string[];
+  readonly fromFileName?: boolean;
 }
 
 export interface ImportedPdfCount {
@@ -25,6 +27,7 @@ export interface ImportExportFileInput {
 export interface ImportPdfInput {
   readonly fileName: string;
   readonly bytes: Uint8Array;
+  readonly orFileName?: boolean;
 }
 
 export interface AttachPdfInput {
@@ -71,9 +74,13 @@ export function isImportReport(value: unknown): value is ImportReport {
   const problems: unknown = Reflect.get(value, "problems");
   const folders: unknown = Reflect.get(value, "folders");
   const pdfs: unknown = Reflect.get(value, "pdfs");
+  const paperIds: unknown = Reflect.get(value, "paperIds");
+  const fromFileName: unknown = Reflect.get(value, "fromFileName");
   return (
     (folders === undefined || isStringList(folders)) &&
     (pdfs === undefined || isPdfCount(pdfs)) &&
+    (paperIds === undefined || isStringList(paperIds)) &&
+    (fromFileName === undefined || typeof fromFileName === "boolean") &&
     isStringList(Reflect.get(value, "added")) &&
     isStringList(Reflect.get(value, "repeated")) &&
     Array.isArray(problems) &&
@@ -103,7 +110,14 @@ export function parsePdfInput(value: unknown): ImportPdfInput | undefined {
   }
   const fileName: unknown = Reflect.get(value, "fileName");
   const bytes: unknown = Reflect.get(value, "bytes");
-  return typeof fileName === "string" && bytes instanceof Uint8Array ? { fileName, bytes } : undefined;
+  const orFileName: unknown = Reflect.get(value, "orFileName");
+  if (typeof fileName !== "string" || !(bytes instanceof Uint8Array)) {
+    return undefined;
+  }
+  if (orFileName === undefined) {
+    return { fileName, bytes };
+  }
+  return typeof orFileName === "boolean" ? { fileName, bytes, orFileName } : undefined;
 }
 
 export function parseAttachPdfInput(value: unknown): AttachPdfInput | undefined {

@@ -214,15 +214,15 @@ describe("importPdf", () => {
   it("looks up the DOI on the first page, adds the paper with its file, then reports it as repeated", async () => {
     const library = await host();
     const first = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
-    expect(first).toEqual({ added: ["Deep learning"], repeated: [], problems: [] });
     const papers = listPapers(library.library);
+    expect(first).toEqual({ added: ["Deep learning"], repeated: [], problems: [], paperIds: [papers[0]?.id] });
     expect(papers).toHaveLength(1);
     expect(papers[0]?.sha256).toMatch(/^[0-9a-f]{64}$/u);
     expect(papers[0]?.pageCount).toBe(1);
     const stored = await library.readPaperFile(papers[0]?.sha256 ?? "");
     expect(new TextDecoder().decode(stored)).toBe("Nature 521\nhttps://doi.org/10.1038/nature14539");
     const again = await importPdf(library, pagesOf, lookup(), pdf("Nature 521\nhttps://doi.org/10.1038/nature14539"));
-    expect(again).toEqual({ added: [], repeated: ["Deep learning"], problems: [] });
+    expect(again).toEqual({ added: [], repeated: ["Deep learning"], problems: [], paperIds: [papers[0]?.id] });
     await library.close();
   });
 
@@ -246,6 +246,38 @@ describe("importPdf", () => {
     expect(result.problems).toEqual([{ where: "paper.pdf", message: "前 2 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI" }]);
     expect(listPapers(library.library)).toEqual([]);
     expect(await library.readPaperFile(pdfSha256(bytes.bytes))).toBeUndefined();
+    await library.close();
+  });
+
+  it("names a PDF after its file when asked and no DOI or arXiv id is found, then reports it as repeated", async () => {
+    const library = await host();
+    const input = { ...pdf("A paper with no identifier"), fileName: "Learning_to_rank.pdf", orFileName: true };
+    const first = await importPdf(library, pagesOf, lookup(), input);
+    const papers = listPapers(library.library);
+    expect(papers).toHaveLength(1);
+    expect(papers[0]?.csl.title).toBe("Learning to rank");
+    expect(papers[0]?.sha256).toBe(pdfSha256(input.bytes));
+    expect(first).toEqual({ added: ["Learning to rank"], repeated: [], problems: [], paperIds: [papers[0]?.id], fromFileName: true });
+    expect(await library.readPaperFile(pdfSha256(input.bytes))).toBeDefined();
+    const again = await importPdf(library, pagesOf, lookup(), input);
+    expect(again).toEqual({ added: [], repeated: ["Learning to rank"], problems: [], paperIds: [papers[0]?.id] });
+    await library.close();
+  });
+
+  it("names a PDF after its file when asked and its DOI cannot be looked up", async () => {
+    const library = await host();
+    const result = await importPdf(library, pagesOf, lookup(), { ...pdf("doi:10.5555/kowhai-does-not-exist"), orFileName: true });
+    expect(result.added).toEqual(["paper"]);
+    expect(result.fromFileName).toBe(true);
+    expect(listPapers(library.library).map((paper) => paper.csl.title)).toEqual(["paper"]);
+    await library.close();
+  });
+
+  it("still refuses a PDF it cannot read when asked to name it after its file", async () => {
+    const library = await host();
+    const result = await importPdf(library, () => Promise.reject(new Error("bad xref")), lookup(), { ...pdf("x"), orFileName: true });
+    expect(result.problems.map((line) => line.message)).toEqual(["無法讀取這個 PDF：bad xref"]);
+    expect(listPapers(library.library)).toEqual([]);
     await library.close();
   });
 

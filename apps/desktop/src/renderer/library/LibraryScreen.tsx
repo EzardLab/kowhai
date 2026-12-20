@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDoubleClickOpen } from "../hooks/use-double-click-open";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import type { ReadingStatusWriter } from "../hooks/use-reading-status";
+import { useLibraryKeys } from "../hooks/use-library-keys";
 import { PaperNote } from "../notes/PaperNote";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { AttachPdf, type AttachPdfHandler } from "./AttachPdf";
 import { extractButton, extractionLine } from "./claims-extraction";
 import type { ImportField } from "./first-run";
 import { FirstRun } from "./FirstRun";
+import { clickRow, keyOutcome } from "./library-keys";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
 import { ReadingStatusControl, savedUnreadOnly, saveUnreadOnly, UnreadFilter } from "./ReadingStatus";
@@ -194,11 +197,48 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
   const [unreadOnly, setUnreadOnly] = useState(savedUnreadOnly);
   const shown = sortPapers(matchPapers(onlyUnread(papers, unreadOnly), query), sort);
   const selected = papers.find((paper) => paper.id === selectedId);
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const searchArea = useRef<HTMLDivElement>(null);
+  const openPaper = (paper: LibraryPaper) => {
+    onView({ ...view, selectedId: paper.id });
+    onOpenPaper(paper);
+  };
+  const openOnDoubleClick = useDoubleClickOpen((paperId) => {
+    const paper = papers.find((each) => each.id === paperId);
+    if (paper !== undefined) {
+      openPaper(paper);
+    }
+  });
+  useLibraryKeys(papers.length > 0, (key) => {
+    const search = searchArea.current?.querySelector<HTMLInputElement>('[data-testid="library-search"]');
+    const outcome = keyOutcome(key, { view, ids: shown.map((paper) => paper.id), detailsOpen });
+    if (key === "escape" && search instanceof HTMLInputElement && document.activeElement === search) {
+      search.blur();
+    }
+    switch (outcome.kind) {
+      case "view":
+        setDetailsOpen(outcome.detailsOpen);
+        onView(outcome.view);
+        return;
+      case "open": {
+        const paper = shown.find((shownPaper) => shownPaper.id === outcome.paperId);
+        if (paper !== undefined) {
+          openPaper(paper);
+        }
+        return;
+      }
+      case "search":
+        search?.focus();
+        return;
+      case "none":
+        return;
+    }
+  });
 
   return (
     <section className="screen library-screen" aria-label="書庫" data-testid="library-screen">
-      <div className="library-list">
-        <div className="screen-head">
+      <div className="library-list" {...openOnDoubleClick}>
+        <div className="screen-head" ref={searchArea}>
           <div className="screen-head-top">
             <div className="screen-head-grow">
               <h1 className="text-title" data-testid="library-title">
@@ -262,18 +302,16 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} reading={reading} onAttachPdf={onAttachPdf} />}
+            detail={selected === undefined || !detailsOpen ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} reading={reading} onAttachPdf={onAttachPdf} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
               saveSort(next);
             }}
             onSelect={(paper) => {
-              onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
-            }}
-            onOpen={(paper) => {
-              onView({ ...view, selectedId: paper.id });
-              onOpenPaper(paper);
+              const next = clickRow({ selectedId, detailsOpen }, paper.id);
+              setDetailsOpen(next.detailsOpen);
+              onView({ ...view, selectedId: next.selectedId });
             }}
           />
         )}

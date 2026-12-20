@@ -34,6 +34,7 @@ import { zoteroPdfsFeature } from "./features/zotero-pdfs.mjs";
 import { openLibrary, showAllPapers } from "./features/library-nav.mjs";
 import { twoColumnNavFeature } from "./features/two-column-nav.mjs";
 import { libraryColumnsFeature } from "./features/library-columns.mjs";
+import { libraryKeyboardFeature } from "./features/library-keyboard.mjs";
 import { sidePanelsFeature } from "./features/side-panels.mjs";
 import { syncProgressFeature } from "./features/sync-progress.mjs";
 import { openDriveFeature } from "./features/open-drive.mjs";
@@ -43,6 +44,7 @@ import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
 import { readingStatusFeature } from "./features/reading-status.mjs";
+import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
@@ -580,6 +582,7 @@ const features = {
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
   "reading-status": readingStatusFeature,
+  "drop-pdfs": dropPdfsFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
@@ -710,6 +713,7 @@ const features = {
   "zotero-pdfs": zoteroPdfsFeature,
   "two-column-nav": twoColumnNavFeature,
   "library-columns": libraryColumnsFeature,
+  "library-keyboard": libraryKeyboardFeature,
   "side-panels": sidePanelsFeature,
   "sync-progress": syncProgressFeature,
   "agent-socket": agentSocketFeature,
