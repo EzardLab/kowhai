@@ -8,7 +8,7 @@ A Cloudflare Worker that stores a library's device files and PDFs, for `Cloudfla
 
 ## Limits
 
-The Worker refuses a write past 9 GB stored, 900,000 writes a month or 95 MB a file (`MAX_STORED_BYTES`, `MAX_WRITES_PER_MONTH`, `MAX_FILE_BYTES`). R2 bills past its free 10 GB and 1 M writes a month and has no spending cap, so these limits are what keeps the account free.
+The Worker refuses a write past 9 GiB stored, 900,000 writes a month or 95 MiB a file (`MAX_STORED_BYTES`, `MAX_WRITES_PER_MONTH`, `MAX_FILE_BYTES`). R2 bills past its free 10 GB and 1 M writes a month and has no spending cap, so these limits are what keeps the account free.
 
 ## Deploy
 
