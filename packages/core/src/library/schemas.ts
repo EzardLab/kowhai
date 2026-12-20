@@ -141,6 +141,16 @@ export const claimFieldsSchema = z.object({
   proposedAt: timestampSchema,
 });
 
+export const summaryTextSchema = z.string().trim().min(1).max(20000);
+
+export const summaryFieldsSchema = z.object({
+  id: idSchema,
+  paperId: idSchema,
+  jobId: idSchema,
+  text: summaryTextSchema,
+  proposedAt: timestampSchema,
+});
+
 export const candidateFieldsSchema = z.object({
   id: idSchema,
   jobId: idSchema,

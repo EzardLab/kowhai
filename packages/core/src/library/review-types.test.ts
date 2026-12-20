@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { proposeClaims, proposeComparisonCells, rejectComparisonCell, verifyComparisonCell, proposeCollectionSuggestions, proposeRemovals, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate, verifyRemovalSuggestion } from "./index";
-import type { AnyComparisonCell, ComparisonCell, AnyClaim, AnyCollectionSuggestion, AnyRemovalSuggestion, Claim, CollectionSuggestion, PaperCandidate, RemovalSuggestion, Result } from "./types";
+import type { proposeClaims, proposeComparisonCells, rejectComparisonCell, verifyComparisonCell, proposeSummary, rejectSummary, verifySummary, proposeCollectionSuggestions, proposeRemovals, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate, verifyRemovalSuggestion } from "./index";
+import type { AnyComparisonCell, ComparisonCell, AnyPaperSummary, PaperSummary, AnyClaim, AnyCollectionSuggestion, AnyRemovalSuggestion, Claim, CollectionSuggestion, PaperCandidate, RemovalSuggestion, Result } from "./types";
 
 describe("review state types", () => {
   it("a pending or rejected claim is not a verified claim", () => {
@@ -53,5 +53,14 @@ describe("review state types", () => {
     expectTypeOf<ReturnType<typeof rejectComparisonCell>>().toEqualTypeOf<Result<ComparisonCell<"rejected">>>();
     expectTypeOf<AnyComparisonCell>().not.toExtend<Parameters<typeof verifyComparisonCell>[1]>();
     expectTypeOf<ComparisonCell<"rejected">>().not.toExtend<Parameters<typeof verifyComparisonCell>[1]>();
+  });
+
+  it("an agent's summary comes back pending and only a member's review confirms it", () => {
+    expectTypeOf<PaperSummary<"pending">>().not.toExtend<PaperSummary<"verified">>();
+    expectTypeOf<ReturnType<typeof proposeSummary>>().toEqualTypeOf<Result<PaperSummary<"pending">>>();
+    expectTypeOf<ReturnType<typeof verifySummary>>().toEqualTypeOf<Result<PaperSummary<"verified">>>();
+    expectTypeOf<ReturnType<typeof rejectSummary>>().toEqualTypeOf<Result<PaperSummary<"rejected">>>();
+    expectTypeOf<AnyPaperSummary>().not.toExtend<Parameters<typeof verifySummary>[1]>();
+    expectTypeOf<PaperSummary<"rejected">>().not.toExtend<Parameters<typeof verifySummary>[1]>();
   });
 });

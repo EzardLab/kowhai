@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { ImportedPaper } from "./csl";
 import { addImportedPapers } from "./library-import";
-import { addImportedPdf, paperWithFile } from "./pdf-library";
+import { addImportedPdf, attachFileToPaper, fileAttachRefusal, paperWithFile } from "./pdf-library";
 
 function library(): { readonly library: Library; readonly memberId: string } {
   let tick = 0;
@@ -97,5 +97,58 @@ describe("addImportedPdf", () => {
         expect(new Set(hashes).size).toBe(hashes.length);
       }),
     );
+  });
+});
+
+describe("attachFileToPaper", () => {
+  it("gives a paper without a PDF the chosen file and its page count", () => {
+    const { library: lib, memberId } = library();
+    const [paper] = addImportedPapers(lib, memberId, [deepLearning]).added;
+    const outcome = attachFileToPaper(lib, paper?.id ?? "", fileA);
+    expect(outcome).toMatchObject({ kind: "attached", paper: { doi: "10.1038/nature14539", sha256: fileA.sha256, pageCount: 9 } });
+    expect(paperWithFile(lib, fileA.sha256)?.id).toBe(paper?.id);
+  });
+
+  it("says so when the paper already has this file", () => {
+    const { library: lib, memberId } = library();
+    const added = addImportedPdf(lib, memberId, deepLearning, fileA);
+    const id = added.kind === "added" ? added.paper.id : "";
+    expect(attachFileToPaper(lib, id, fileA)).toMatchObject({ kind: "already-attached", paper: { id } });
+  });
+
+  it("keeps a paper's other PDF", () => {
+    const { library: lib, memberId } = library();
+    const added = addImportedPdf(lib, memberId, deepLearning, fileA);
+    const id = added.kind === "added" ? added.paper.id : "";
+    expect(attachFileToPaper(lib, id, fileB)).toMatchObject({ kind: "has-other-file", paper: { sha256: fileA.sha256 } });
+    expect(paperWithFile(lib, fileB.sha256)).toBeUndefined();
+  });
+
+  it("does not put a file on a second paper", () => {
+    const { library: lib, memberId } = library();
+    addImportedPdf(lib, memberId, deepLearning, fileA);
+    const [other] = addImportedPapers(lib, memberId, [attention]).added;
+    expect(attachFileToPaper(lib, other?.id ?? "", fileA)).toMatchObject({ kind: "file-on-other-paper", paper: { doi: "10.1038/nature14539" } });
+    expect(listPapers(lib).find((paper) => paper.id === other?.id)?.sha256).toBeUndefined();
+  });
+
+  it("reports a paper that is not in the library", () => {
+    const { library: lib } = library();
+    expect(attachFileToPaper(lib, "missing", fileA)).toEqual({ kind: "not-in-library" });
+  });
+});
+
+describe("fileAttachRefusal", () => {
+  it("says nothing when the file can go on the paper, and names the reason when it cannot, without changing the library", () => {
+    const { library: lib, memberId } = library();
+    const [bare] = addImportedPapers(lib, memberId, [attention]).added;
+    const withFile = addImportedPdf(lib, memberId, deepLearning, fileA);
+    const holderId = withFile.kind === "added" ? withFile.paper.id : "";
+    expect(fileAttachRefusal(lib, bare?.id ?? "", fileB.sha256)).toBeUndefined();
+    expect(fileAttachRefusal(lib, bare?.id ?? "", fileA.sha256)).toMatchObject({ kind: "file-on-other-paper" });
+    expect(fileAttachRefusal(lib, holderId, fileB.sha256)).toMatchObject({ kind: "has-other-file" });
+    expect(fileAttachRefusal(lib, holderId, fileA.sha256)).toMatchObject({ kind: "already-attached" });
+    expect(fileAttachRefusal(lib, "missing", fileA.sha256)).toEqual({ kind: "not-in-library" });
+    expect(paperWithFile(lib, fileB.sha256)).toBeUndefined();
   });
 });

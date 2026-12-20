@@ -19,6 +19,7 @@ import type {
   storedReviewSchema,
   suggestionFieldsSchema,
   suggestionTargetSchema,
+  summaryFieldsSchema,
   textQuoteSchema,
 } from "./schemas";
 
@@ -59,6 +60,9 @@ export type Review<S extends ReviewState> = S extends "verified"
 export type Claim<S extends ReviewState> = z.infer<typeof claimFieldsSchema> & Review<S>;
 export type AnyClaim = Claim<"pending"> | Claim<"verified"> | Claim<"rejected">;
 
+export type PaperSummary<S extends ReviewState> = z.infer<typeof summaryFieldsSchema> & Review<S>;
+export type AnyPaperSummary = PaperSummary<"pending"> | PaperSummary<"verified"> | PaperSummary<"rejected">;
+
 export type PaperCandidate<S extends ReviewState> = z.infer<typeof candidateFieldsSchema> & Review<S>;
 export type AnyPaperCandidate = PaperCandidate<"pending"> | PaperCandidate<"verified"> | PaperCandidate<"rejected">;
 
@@ -85,6 +89,7 @@ export type LibraryError =
   | "claim-not-found"
   | "candidate-not-found"
   | "suggestion-not-found"
+  | "summary-not-found"
   | "already-reviewed"
   | "collection-not-found"
   | "name-taken"

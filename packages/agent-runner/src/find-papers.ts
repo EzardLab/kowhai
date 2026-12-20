@@ -15,6 +15,7 @@ export interface FindPapersOptions extends Omit<RunClaudeOptions, "prompt" | "cw
   readonly topic: string;
   readonly maxPapers?: number;
   readonly workRoot?: string;
+  readonly promptFor?: (maxPapers: number) => string;
 }
 
 export const findPapersTools = ["WebSearch", "WebFetch"] as const;
@@ -49,7 +50,7 @@ function clampCount(value: number | undefined): number {
 }
 
 export async function findPapers(options: FindPapersOptions): Promise<FindPapersResult> {
-  const { topic, maxPapers, workRoot, ...runOptions } = options;
+  const { topic, maxPapers, workRoot, promptFor, ...runOptions } = options;
   if (cleanTopic(topic) === "") {
     return { ok: false, error: { kind: "no-topic" } };
   }
@@ -59,7 +60,7 @@ export async function findPapers(options: FindPapersOptions): Promise<FindPapers
     const run = await runClaude({
       ...runOptions,
       maxTurns: runOptions.maxTurns ?? defaultMaxTurns,
-      prompt: findPapersPrompt(topic, count),
+      prompt: promptFor === undefined ? findPapersPrompt(topic, count) : promptFor(count),
       cwd: dir,
       jsonSchema: papersJsonSchema,
       allowedTools: findPapersTools,
