@@ -69,6 +69,9 @@ describe("titleFromPdfMetadata", () => {
       "Microsoft PowerPoint - talk",
       "Untitled document",
       "Untitled presentation",
+      "Untitled-2",
+      "Untitled Document 3",
+      "Authors (use style: author)",
       "Presentation1",
       "Article title",
       "Title of the paper",
@@ -86,9 +89,13 @@ describe("titleFromPdfMetadata", () => {
   });
 
   it("keeps real titles that only contain a template word", () => {
-    for (const title of ["Title generation for scientific papers", "Slide-based pathology at scale", "Manuscript tradition in medieval Iceland", "Layout optimisation of offshore wind farms"]) {
+    for (const title of ["Untitled Film Stills and the gaze", "When artists use style transfer on photographs", "Title generation for scientific papers", "Slide-based pathology at scale", "Manuscript tradition in medieval Iceland", "Layout optimisation of offshore wind farms"]) {
       expect(titleFromPdfMetadata({ titles: [title], makers: [] }, "paper.pdf"), title).toBe(title);
     }
+  });
+
+  it("turns control characters in a stored title into spaces", () => {
+    expect(titleFromPdfMetadata({ titles: ["Gas\u0001plume\u007F dispersion"], makers: [] }, "paper.pdf")).toBe("Gas plume dispersion");
   });
 
   it("skips titles read in the wrong text encoding", () => {

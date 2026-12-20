@@ -10,8 +10,8 @@ const placeholder = /^(?:untitled|no[\s_-]*title|title|document|unknown|none|nul
 const fileEnding = /\.(?:pdf|docx?|odt|rtf|tex|dvi|ps|eps|indd|pages|txt|html?|pptx?|xlsx?|md|qxd|wpd)$/iu;
 const officeExport = /^microsoft\s+(?:word|powerpoint|excel)\s+-\s/iu;
 const templateTitles: readonly RegExp[] = [
-  /\buse\s+style\b/iu,
-  /^untitled\b/iu,
+  /\(\s*use\s+style\s*:/iu,
+  /^untitled(?:[\s_-]*(?:document|presentation|spreadsheet|drawing|form))?(?:[\s_-]*\d+)?$/iu,
   /^(?:(?:paper|article|manuscript|chapter|document|report|thesis|your)\s+)?title(?:\s+(?:here|of\s+(?:the\s+|your\s+)?(?:paper|article|manuscript|chapter|document)))?$/iu,
   /^(?:insert|enter|type|add)\s+(?:your\s+|the\s+)?(?:paper\s+|article\s+|document\s+)?title(?:\s+here)?$/iu,
   /^(?:microsoft\s+)?power\s*point(?:[\s-]*(?:presentation|präsentation|présentation|presentación|presentazione|簡報|演示文稿))?\s*\d*$/iu,
