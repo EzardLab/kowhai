@@ -1,6 +1,6 @@
 # Kowhai cloud (prototype)
 
-A Cloudflare Worker that stores a library's device files and PDFs, for `CloudflareStore` in `packages/sync`. Prototype only: nothing in the app uses it yet, and only Ezard merges changes to it.
+A Cloudflare Worker that stores a library's device files and PDFs, for `CloudflareStore` in `packages/sync`. Prototype only: the app syncs through it only in development, when `KOWHAI_SYNC_URL` and `KOWHAI_SYNC_TOKEN` are set (`apps/desktop/src/main/sync-remote.ts`). Only Ezard merges changes to it.
 
 - `worker/index.ts`: the Worker, `LibraryIndex` (one Durable Object per library: file index and versions) and `AccountUsage` (one for the account: stored bytes and writes this month). Files live in the R2 bucket `kowhai-sync-files`.
 - `src/`: tests that run the Worker in Miniflare (`pnpm test` runs them on CI).
