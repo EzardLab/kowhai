@@ -24,6 +24,7 @@ export const iconShapes = {
   plus: { path: "M12 5v14M5 12h14" },
   refresh: { path: "M19.5 11a7.5 7.5 0 0 0-13.6-3.5M4.5 13a7.5 7.5 0 0 0 13.6 3.5M6 3.5v4h4M18 20.5v-4h-4" },
   quote: { path: "M10 7H5v5h4c0 3-1.5 4.5-4 5M20 7h-5v5h4c0 3-1.5 4.5-4 5" },
+  ask: { path: "M4 5h16v11h-9l-4 4v-4H4zM9 9.5a3 3 0 1 1 3 2.5v1M12 15h.01" },
   note: { path: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h4" },
   folder: { path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" },
 } as const satisfies Readonly<Record<string, IconShape>>;

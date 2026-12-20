@@ -181,6 +181,26 @@ describe("connectAnnotatedReader", () => {
     expect(connect().reader.opened.request?.viewState).toBeUndefined();
   });
 
+  it("hands words chosen for 問 Claude from the reader to the page", () => {
+    const reader = fakeReader(layouts);
+    const asked: unknown[] = [];
+    connectAnnotatedReader(reader.open, {
+      pdf: new Uint8Array(),
+      authorName: "Ezard",
+      authorNameOf: () => "Ezard",
+      stored: [],
+      store: fakeStore().store,
+      onAskAboutSelection: (selection) => asked.push(selection),
+      onChange: () => undefined,
+      onNeedsRelocation: () => undefined,
+      onUnsupported: () => undefined,
+      onError: () => undefined,
+    });
+    reader.opened.request?.onAskAboutSelection?.({ text: "People and agents read", page: 1 });
+    expect(asked).toEqual([{ text: "People and agents read", page: 1 }]);
+    expect(connect().reader.opened.request?.onAskAboutSelection).toBeUndefined();
+  });
+
   it("opens the reader's sidebar as it was left and reports changes to it", () => {
     const reader = fakeReader(layouts);
     const changes: unknown[] = [];

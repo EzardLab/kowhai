@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
+import { useAgentAskWaiting } from "./hooks/use-agent-ask";
 import { useDismiss } from "./hooks/use-dismiss";
 import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
@@ -10,9 +11,12 @@ import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
+import { useShortcutSheet } from "./hooks/use-shortcut-sheet";
 import { useTabKeys } from "./hooks/use-tab-keys";
 import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCount } from "./hooks/use-waiting-count";
+import { askedImport } from "./import/import-focus";
+import type { ImportField } from "./library/first-run";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { folderKey, freshView, viewOf } from "./library/library-view";
@@ -28,6 +32,7 @@ import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
 import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
+import { ShortcutSheet } from "./shell/ShortcutSheet";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
@@ -48,7 +53,15 @@ export function App() {
   const noted = usePapersWithNotes();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
+  const askWaiting = useAgentAskWaiting();
+  if (askWaiting && agentPanel !== "shown") {
+    setAgentPanel("shown");
+  }
   const [readerReading, setReaderReading] = useState(false);
+  const [shortcutsShown, setShortcutsShown] = useState(false);
+  useShortcutSheet(() => {
+    setShortcutsShown(true);
+  });
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);
   }, []);
@@ -202,10 +215,16 @@ export function App() {
         : {
             claims,
             onOpenReview: openReview,
+            onImport: (field: ImportField) => {
+              askedImport.request({ field });
+              go("import");
+            },
             noted,
             onShowReader: () => {
               go("reader");
             },
+            onAttachPdf: async (paperId: string, file: File) =>
+              window.kowhai.importer.attachPdf({ paperId, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
           })}
     />
   );
@@ -265,7 +284,16 @@ export function App() {
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
       <div className="app-body">
-        <AppRail groups={rail} activeId={screen} states={railStates} hidden={onReader && readerReading} onPress={pressRail} />
+        <AppRail
+          groups={rail}
+          activeId={screen}
+          states={railStates}
+          hidden={onReader && readerReading}
+          onPress={pressRail}
+          onHelp={() => {
+            setShortcutsShown(true);
+          }}
+        />
         {columnShown ? (
           <FolderColumn
             variant="column"
@@ -336,6 +364,14 @@ export function App() {
           />
         )}
       </div>
+      {shortcutsShown ? (
+        <ShortcutSheet
+          platform={window.kowhai.platform}
+          onClose={() => {
+            setShortcutsShown(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
