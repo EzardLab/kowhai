@@ -23,6 +23,7 @@ import {
   type SchedulerTimers,
   type SyncReport,
   type SyncResult,
+  type SyncRemote,
   type SyncSchedulerStatus,
 } from "@kowhai/sync";
 import { citationKeys } from "@kowhai/versions";
@@ -101,7 +102,11 @@ function describeSynced(result: SyncReport, papers: PaperFileSyncResult | undefi
   return `${library} Paper files: ${String(papers.uploaded.length)} uploaded, ${String(papers.downloaded.length)} downloaded${problems === 0 ? "" : `, ${String(problems)} not available`}.`;
 }
 
-function summarizePapers(papers: PaperFileSyncResult | undefined, remote: "drive" | "folder"): PaperSyncSummary | null {
+function remoteOf(mode: SyncMode): SyncRemote {
+  return mode === "off" ? "folder" : mode;
+}
+
+function summarizePapers(papers: PaperFileSyncResult | undefined, remote: SyncRemote): PaperSyncSummary | null {
   if (papers === undefined) {
     return null;
   }
@@ -452,7 +457,7 @@ export class LibraryHost {
   #refreshStatus(): void {
     const result = this.#lastResult;
     const state = this.#schedule.syncing ? "syncing" : result === undefined ? "never" : result.ok ? "ok" : "failed";
-    const remote = this.#mode === "drive" ? "drive" : "folder";
+    const remote = remoteOf(this.#mode);
     const settled = state !== "syncing" && result !== undefined;
     this.#status = {
       mode: this.#mode,

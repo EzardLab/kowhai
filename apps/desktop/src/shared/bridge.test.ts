@@ -26,11 +26,13 @@ describe("isSyncStatus", () => {
     expect(isSyncStatus({ mode: "drive", state: "failed", message: "x", deviceId: "a", problem: "offline", papers: null, ...quiet })).toBe(true);
     expect(isSyncStatus({ mode: "drive", state: "ok", message: "x", deviceId: "a", problem: null, papers: paperSummary, ...quiet })).toBe(true);
     expect(isSyncStatus({ mode: "drive", state: "syncing", message: "", deviceId: "a", problem: null, papers: null, uploading: { done: 3, total: 400 }, foldersWaiting: 360 })).toBe(true);
+    expect(isSyncStatus({ mode: "cloud", state: "failed", message: "x", deviceId: "a", problem: "cloud-full", papers: null, ...quiet })).toBe(true);
+    expect(isSyncStatus({ mode: "cloud", state: "failed", message: "x", deviceId: "a", problem: "cloud-token", papers: null, ...quiet })).toBe(true);
   });
 
   it("rejects anything else", () => {
     expect(isSyncStatus(null)).toBe(false);
-    expect(isSyncStatus({ mode: "cloud", state: "ok", message: "", deviceId: "a", ...plain })).toBe(false);
+    expect(isSyncStatus({ mode: "dropbox", state: "ok", message: "", deviceId: "a", ...plain })).toBe(false);
     expect(isSyncStatus({ mode: "off", state: "done", message: "", deviceId: "a", ...plain })).toBe(false);
     expect(isSyncStatus({ mode: "off", state: "ok", deviceId: "a", ...plain })).toBe(false);
     expect(isSyncStatus({ mode: "off", state: "ok", message: "", deviceId: "a" })).toBe(false);

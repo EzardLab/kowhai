@@ -24,11 +24,11 @@ export interface AgentBridge {
   readonly selfTest: () => Promise<AgentSelfTestResult>;
 }
 
-export type SyncMode = "off" | "folder" | "drive";
+export type SyncMode = "off" | "folder" | "drive" | "cloud";
 
 export type SyncState = "never" | "syncing" | "ok" | "failed";
 
-export type SyncProblemKind = "offline" | "sign-in" | "drive-full" | "rate-limited" | "server" | "other";
+export type SyncProblemKind = "offline" | "sign-in" | "drive-full" | "cloud-token" | "cloud-full" | "rate-limited" | "server" | "other";
 
 export interface PaperSyncSummary {
   readonly uploaded: number;
@@ -200,10 +200,10 @@ export function isAgentSelfTestResult(value: unknown): value is AgentSelfTestRes
   return ok === false && hasString(value, "reason") && hasString(value, "message");
 }
 
-const syncModes: readonly unknown[] = ["off", "folder", "drive"];
+const syncModes: readonly unknown[] = ["off", "folder", "drive", "cloud"];
 const syncStates: readonly unknown[] = ["never", "syncing", "ok", "failed"];
 
-const syncProblems: readonly unknown[] = ["offline", "sign-in", "drive-full", "rate-limited", "server", "other"];
+const syncProblems: readonly unknown[] = ["offline", "sign-in", "drive-full", "cloud-token", "cloud-full", "rate-limited", "server", "other"];
 
 function isProblemOrNull(value: unknown): value is SyncProblemKind | null {
   return value === null || syncProblems.includes(value);
