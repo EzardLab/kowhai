@@ -21,6 +21,7 @@ import { useReadingSidebar } from "../hooks/use-reading-mode";
 import { addQuote } from "../notes/add-quote";
 import { annotationQuoteContent, claimQuoteContent } from "../notes/notes-model";
 import { PaperNote } from "../notes/PaperNote";
+import { searchPalette } from "../search/search-palette";
 import { PanelHandle } from "../shell/PanelHandle";
 import { IconButton, type IconName } from "../ui";
 import { AnnotationList } from "./AnnotationList";
@@ -159,6 +160,8 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
           onShortcut: (shortcut) => {
             if (isTabShortcut(shortcut)) {
               onTabShortcut(shortcut);
+            } else if (shortcut === "search") {
+              searchPalette.toggle();
             } else {
               onToggleReading();
             }

@@ -32,6 +32,7 @@ import { collectionChannel, isCollectionOutcome, type CollectionAction, type Col
 import { agentTerminal } from "./agent-terminal";
 import { claims } from "./claims";
 import { findPapers } from "./find-papers";
+import { search } from "./search";
 import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -302,6 +303,7 @@ const bridge: KowhaiBridge = {
     pdf: (input) => invokeImport(importChannels.pdf, input),
   },
   reader,
+  search,
 };
 
 contextBridge.exposeInMainWorld("kowhai", bridge);

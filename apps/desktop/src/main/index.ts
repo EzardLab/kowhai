@@ -24,6 +24,7 @@ import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
 import { readPdfPages } from "./pdf-page-reader";
+import { serveSearch } from "./search-calls";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
@@ -246,6 +247,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveReader(ipcMain, host);
+  serveSearch(ipcMain, host, readPdfPages);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);

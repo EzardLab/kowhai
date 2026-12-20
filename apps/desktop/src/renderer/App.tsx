@@ -24,6 +24,7 @@ import { tabBeside } from "./reader/reader-tabs";
 import { ReaderMessages } from "./reader/ReaderMessages";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
+import { SearchPalette } from "./search/SearchPalette";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
 import { libraryPress, railGroups } from "./shell/rail";
@@ -267,6 +268,11 @@ export function App() {
         <div ref={setToolSlot} className="reader-bar" hidden={!onReader} />
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
+      <SearchPalette
+        onShowReader={() => {
+          go("reader");
+        }}
+      />
       <div className="app-body">
         <AppRail groups={rail} activeId={screen} states={railStates} hidden={onReader && readerReading} onPress={pressRail} />
         {columnShown ? (
