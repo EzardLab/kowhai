@@ -1,9 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  comparisonAnswer,
   currentSummary,
+  getPaper,
   listAnnotations,
   listClaims,
+  listComparisonCells,
+  listComparisons,
   listMembers,
   listPaperCollections,
   listPapers,
@@ -13,6 +17,7 @@ import {
   type Annotation,
   type AnyClaim,
   type AnyPaperSummary,
+  type Comparison,
   type Library,
   type Paper,
   type PaperCollection,
@@ -328,6 +333,49 @@ async function textOutput(paper: Paper, command: Extract<ReadCommand, { kind: "t
   return command.find === undefined ? pageText(pages, range, options.maxCharacters ?? defaultMaxCharacters) : foundLines(pages, range, command.find);
 }
 
+function comparisonsOutput(library: Library): CommandOutput {
+  const tables = listComparisons(library);
+  if (tables.length === 0) {
+    return { ok: true, text: "No comparison tables." };
+  }
+  const lines = tables.map((table) => {
+    const waiting = listComparisonCells(library, { comparisonId: table.id, state: "pending" }).length;
+    return `${table.id}  ${oneLine(table.name)}  (${counted(table.paperIds.length, "paper")}, ${counted(table.questions.length, "question")}, ${String(waiting)} answers waiting for a person)`;
+  });
+  return { ok: true, text: lines.join("\n") };
+}
+
+function findComparison(library: Library, wanted: string): Comparison | string {
+  const tables = listComparisons(library);
+  const named = folded(wanted);
+  const exact = tables.filter((table) => table.id === wanted || folded(table.name) === named);
+  const found = exact.length > 0 ? exact : wanted.length < shortestIdStart ? [] : tables.filter((table) => table.id.startsWith(wanted));
+  const [first, ...others] = found;
+  if (first === undefined) {
+    return `No comparison table ${wanted}. \`comparisons\` lists them.`;
+  }
+  return others.length === 0 ? first : `${wanted} fits ${String(found.length)} comparison tables. Give its id.`;
+}
+
+function comparisonOutput(library: Library, table: Comparison): CommandOutput {
+  const head = `${oneLine(table.name)}: ${counted(table.paperIds.length, "paper")}, ${counted(table.questions.length, "question")}`;
+  const questions = table.questions.map((question, index) => `Q${String(index + 1)}. ${oneLine(question.text)}`);
+  const rows = table.paperIds.map((paperId) => {
+    const paper = getPaper(library, paperId);
+    const title = paper === undefined ? "a paper no longer in the library" : oneLine(paper.csl.title);
+    const cells = table.questions.map((question, index) => {
+      const answer = comparisonAnswer(library, table.id, paperId, question.id);
+      const waiting = listComparisonCells(library, { comparisonId: table.id, paperId, questionId: question.id, state: "pending" });
+      const shown = answer === undefined ? "no confirmed answer" : `${oneLine(answer.text)} (page ${String(answer.page + 1)}, confirmed by a person)`;
+      const pending = waiting.map((cell) => `\n    waiting for a person: ${oneLine(cell.text)} (page ${String(cell.page + 1)}, quote: ${oneLine(cell.quote.exact)})`).join("");
+      return `  Q${String(index + 1)}: ${shown}${pending}`;
+    });
+    const pdf = paper?.sha256 === undefined ? " (no PDF, so AI cannot fill it)" : "";
+    return [`${paperId}  ${title}${pdf}`, ...cells].join("\n");
+  });
+  return { ok: true, text: [head, ...questions, "", ...rows].join("\n") };
+}
+
 export async function readLibrary(command: ReadCommand, options: ReadLibraryOptions): Promise<CommandOutput> {
   const library = await openSaved(options.dataFolder);
   if (typeof library === "string") {
@@ -338,6 +386,13 @@ export async function readLibrary(command: ReadCommand, options: ReadLibraryOpti
   }
   if (command.kind === "folders") {
     return foldersOutput(library);
+  }
+  if (command.kind === "comparisons") {
+    return comparisonsOutput(library);
+  }
+  if (command.kind === "comparison") {
+    const table = findComparison(library, command.table);
+    return typeof table === "string" ? { ok: false, text: table } : comparisonOutput(library, table);
   }
   const paper = findPaper(library, command.paper);
   if (typeof paper === "string") {

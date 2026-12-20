@@ -8,6 +8,8 @@ export interface PageRange {
 export type ReadCommand =
   | { readonly kind: "papers"; readonly words: readonly string[]; readonly folder?: string; readonly limit: number }
   | { readonly kind: "folders" }
+  | { readonly kind: "comparisons" }
+  | { readonly kind: "comparison"; readonly table: string }
   | { readonly kind: "paper" | "annotations" | "note" | "claims" | "summary"; readonly paper: string }
   | { readonly kind: "text"; readonly paper: string; readonly pages?: PageRange; readonly find?: string };
 
@@ -25,6 +27,8 @@ export function readUsage(program: string): string {
     `       ${program} note <paper>                                       the person's note, as Markdown`,
     `       ${program} claims <paper>                                     claims agents proposed, and which a person confirmed`,
     `       ${program} summary <paper>                                    the paper's AI summary, and whether a person confirmed it`,
+    `       ${program} comparisons                                        list comparison tables`,
+    `       ${program} comparison <table>                                 a comparison table: each paper's answers, and which wait for a person`,
     "",
     "<paper> is an id from `papers`, the start of one, a DOI or an arXiv id. These commands only read.",
   ].join("\n");
@@ -79,6 +83,12 @@ export function parseReadArgs(args: readonly string[]): ReadArgs {
     }
     case "folders":
       return rest.length === 0 ? { ok: true, command: { kind } } : fail("folders takes nothing after it.");
+    case "comparisons":
+      return rest.length === 0 ? { ok: true, command: { kind } } : fail("comparisons takes nothing after it.");
+    case "comparison": {
+      const table = rest.join(" ").trim();
+      return table === "" ? fail("comparison needs a table: its id, the start of it, or its name.") : { ok: true, command: { kind, table } };
+    }
     case "paper":
     case "annotations":
     case "note":

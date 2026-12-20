@@ -50,3 +50,21 @@ export function writeComparisonLibrary(file: string, seed: SeedComparison): void
   );
   writeFileSync(file, encodeDeviceFile(Y.encodeStateAsUpdate(doc)));
 }
+
+export interface SeedEmptyComparison {
+  readonly name: string;
+  readonly questions: readonly string[];
+  readonly paper: { readonly title: string; readonly pdf: Uint8Array };
+  readonly otherTitle: string;
+}
+
+export function writeEmptyComparisonLibrary(file: string, seed: SeedEmptyComparison): void {
+  const doc = new Y.Doc();
+  let next = 0;
+  const library = openLibrary(doc, { now: () => "2026-12-20T00:00:00.000Z", newId: () => `seed-${String((next += 1))}` });
+  const owner = value(ensureMember(library, { id: "owner", name: "Owner", color: "#F2B705" }));
+  const paper = value(addPaper(library, owner.id, { csl: { type: "article-journal", title: seed.paper.title }, sha256: sha256Of(seed.paper.pdf) }));
+  const other = value(addPaper(library, owner.id, { csl: { type: "article-journal", title: seed.otherTitle } }));
+  value(createComparison(library, owner.id, { name: seed.name, paperIds: [paper.id, other.id], questions: [...seed.questions] }));
+  writeFileSync(file, encodeDeviceFile(Y.encodeStateAsUpdate(doc)));
+}

@@ -55,8 +55,8 @@ describe("changeComparison", () => {
     const table = comparisonTable(library.library, id);
     expect(table?.name).toBe("熱流比較");
     expect(table?.rows).toEqual([
-      { paperId: a, title: "Thermal striping" },
-      { paperId: b, title: "Reduced-order models" },
+      { paperId: a, title: "Thermal striping", hasPdf: false },
+      { paperId: b, title: "Reduced-order models", hasPdf: false },
     ]);
     expect(table?.columns.map((column) => column.text)).toEqual(["用什麼方法？", "資料集？"]);
     expect(listComparisonSummaries(library.library)).toEqual([{ id, name: "熱流比較", papers: 2, questions: 2, waiting: 0 }]);

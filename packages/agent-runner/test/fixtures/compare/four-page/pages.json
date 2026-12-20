@@ -1,0 +1,14 @@
+{
+  "title": "Gas plume twin on a platform deck",
+  "questions": [
+    "Which solver does the paper use?",
+    "How many sensors were placed on the deck?",
+    "What wind speeds were tested?"
+  ],
+  "pages": [
+    "Gas plume twin on a platform deck\nWe model gas leaks on an offshore deck.\nThe first page only sets the scene.",
+    "Method\nThe flow is solved with OpenFOAM simpleFoam on a 12 million cell mesh.\nBoundary layers are resolved near the deck.",
+    "Sensors\nTwenty-four point sensors were placed on the deck at 2 m height.\nEach sensor reports every second.",
+    "Conclusion\nThe twin finds a leak within four minutes.\nFuture work adds more wind cases."
+  ]
+}

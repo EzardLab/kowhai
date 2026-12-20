@@ -19,7 +19,8 @@ import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
 import { readingStatusCall } from "./reading-status-calls";
 import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
-import { serveComparisons } from "./comparison-calls";
+import { comparisonListCall, serveComparisons } from "./comparison-calls";
+import { CompareService, compareFillJobCall, serveCompareFill } from "./compare-calls";
 import { electronComparisonExport } from "./comparisons-ipc";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
@@ -204,6 +205,7 @@ interface AgentJobs {
   readonly findPapers: FindPapersService;
   readonly claims: ClaimsService;
   readonly summaries: SummaryService;
+  readonly compare: CompareService;
 }
 
 interface OpenLibrary {
@@ -220,13 +222,14 @@ function agentJobs(host: LibraryHost): AgentJobs {
   const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env }, scheduler);
   const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env }, scheduler);
   const summaries = new SummaryService(host, { readPages: readPdfPages, env: process.env }, scheduler);
+  const compare = new CompareService(host, { readPages: readPdfPages, env: process.env }, scheduler);
   scheduler.onChange(() => {
     sendToWindows(tasksChangedChannel, null);
   });
-  return { scheduler, findPapers, claims, summaries };
+  return { scheduler, findPapers, claims, summaries, compare };
 }
 
-async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims, summaries }: AgentJobs): Promise<AgentSocketServer | undefined> {
+async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims, summaries, compare }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -239,6 +242,8 @@ async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, clai
         libraryAgentCall(host, findPapersJobCall(findPapers)),
         libraryAgentCall(host, extractClaimsJobCall(claims)),
         libraryAgentCall(host, summarizeJobCall(summaries)),
+        libraryAgentCall(host, compareFillJobCall(compare)),
+        libraryAgentCall(host, comparisonListCall),
         libraryAgentCall(host, tasksCall(scheduler)),
       ]),
     });
@@ -294,6 +299,7 @@ function serveLibrary({ host, history, jobs, account, lock, agents }: OpenLibrar
   serveLibraryCall(person, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(person, host, jobs.claims);
   serveSummaries(person, host, jobs.summaries);
+  serveCompareFill(person, host, jobs.compare);
   serveLibraryCall(person, host, tasksCall(jobs.scheduler));
   serveLibraryCall(person, host, tasksStopCall(jobs.scheduler));
   serveLibraryCall(person, host, tasksStopAllCall(jobs.scheduler));

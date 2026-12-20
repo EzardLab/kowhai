@@ -86,7 +86,7 @@ function tableOf(library: Library, comparison: Comparison): ComparisonTable {
   return {
     id: comparison.id,
     name: comparison.name,
-    rows: comparison.paperIds.map((paperId) => ({ paperId, title: paperTitle(library, paperId) })),
+    rows: comparison.paperIds.map((paperId) => ({ paperId, title: paperTitle(library, paperId), hasPdf: getPaper(library, paperId)?.sha256 !== undefined })),
     columns: comparison.questions.map((question) => ({ id: question.id, text: question.text })),
     answers,
     pending: pendingCells(library, comparison.id).map(cellView),
