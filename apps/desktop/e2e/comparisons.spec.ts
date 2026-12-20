@@ -9,9 +9,10 @@ const paperFile = (): string => join(test.info().project.testDir, "fixtures/eigh
 const lineOnPageSix = "Quote this line from the sixth page.";
 
 async function launch(userDataDir: string, env: Readonly<Record<string, string>>): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
-  const base = { ...process.env };
-  delete base["KOWHAI_SAMPLE_LIBRARY"];
-  delete base["KOWHAI_SYNC_FOLDER"];
+  const dropped = new Set(["KOWHAI_SAMPLE_LIBRARY", "KOWHAI_SYNC_FOLDER"]);
+  const base = Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !dropped.has(entry[0])),
+  );
   const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`], env: { ...base, ...env } });
   const window = await app.firstWindow();
   await wideWindow(app, window);

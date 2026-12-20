@@ -40,9 +40,8 @@ const extensions: Readonly<Record<ComparisonExportFormat, string>> = { csv: "csv
 const longestBaseName = 100;
 
 export function comparisonFileName(name: string, format: ComparisonExportFormat): string {
-  const safe = [...name]
-    .map((character) => (character.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(character) ? "-" : character))
-    .join("")
+  const safe = name
+    .replaceAll(/[\\/:*?"<>|\p{Cc}]/gu, "-")
     .trim()
     .slice(0, longestBaseName)
     .trim();
