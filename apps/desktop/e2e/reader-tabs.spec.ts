@@ -137,6 +137,34 @@ test("the rail goes back from a paper: papers open from the library, closing the
   }
 });
 
+test("double-clicking a paper in the library opens it in a new tab", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-double-click-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  try {
+    const window = await app.firstWindow();
+    await wideWindow(app, window);
+    await openFile(window, "eight-page-paper.pdf");
+    await openFile(window, "sample-paper.pdf");
+    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
+    await expect(window.getByTestId("reader-tab")).toHaveCount(1);
+
+    await window.getByTestId("nav-library").click();
+    await window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u }).dblclick();
+    await expect(window.getByTestId("reader-tab")).toHaveText(["sample-paper.pdf", "eight-page-paper.pdf"]);
+    await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+    await shownText(window);
+
+    await window.getByTestId("nav-library").click();
+    await expect(window.getByTestId("paper-detail")).toBeVisible();
+    await expect(window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u })).toHaveAttribute("aria-expanded", "true");
+    await expect(window.getByTestId("reader-error")).toHaveCount(0);
+  } finally {
+    await app.close();
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
 test("Ctrl+Tab goes round the tabs and Ctrl+W closes one, also from inside the PDF", async () => {
   test.setTimeout(120_000);
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-tab-keys-"));

@@ -254,6 +254,10 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             onSelect={(paper) => {
               onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
             }}
+            onOpen={(paper) => {
+              onView({ ...view, selectedId: paper.id });
+              onOpenPaper(paper);
+            }}
           />
         )}
       </div>

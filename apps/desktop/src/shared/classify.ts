@@ -1,6 +1,8 @@
 export type ClassifyTarget =
   | { readonly kind: "existing"; readonly folderId: string; readonly folderPath: string }
-  | { readonly kind: "new"; readonly name: string; readonly parentId?: string; readonly parentPath?: string };
+  | { readonly kind: "new"; readonly name: string; readonly parentId?: string; readonly parentPath?: string }
+  | { readonly kind: "delete-paper" }
+  | { readonly kind: "delete-folder"; readonly folderId: string; readonly folderPath: string; readonly subfolders: number };
 
 export interface ClassifySuggestion {
   readonly id: string;
@@ -151,6 +153,12 @@ function isTarget(value: unknown): value is ClassifyTarget {
   const kind: unknown = Reflect.get(value, "kind");
   if (kind === "existing") {
     return stringAt(value, "folderId") !== undefined && stringAt(value, "folderPath") !== undefined;
+  }
+  if (kind === "delete-paper") {
+    return true;
+  }
+  if (kind === "delete-folder") {
+    return stringAt(value, "folderId") !== undefined && stringAt(value, "folderPath") !== undefined && typeof Reflect.get(value, "subfolders") === "number";
   }
   const parentId: unknown = Reflect.get(value, "parentId");
   const parentPath: unknown = Reflect.get(value, "parentPath");
