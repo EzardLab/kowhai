@@ -3,4 +3,5 @@ export type JobStart = { readonly ok: true; readonly taskId: string } | { readon
 export const agentJobChannels = {
   findPapers: "jobs:find-papers",
   extractClaims: "jobs:extract-claims",
+  summarize: "jobs:summarize",
 } as const;

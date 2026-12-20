@@ -1,5 +1,5 @@
 export type TabShortcut = "next-tab" | "previous-tab" | "close-tab";
-export type ReaderShortcut = "reading-mode" | TabShortcut;
+export type ReaderShortcut = "reading-mode" | "search" | TabShortcut;
 
 export interface ShortcutKey {
   readonly code: string;
@@ -19,6 +19,9 @@ export function readerShortcut(key: ShortcutKey, platform: string): ReaderShortc
   if (command && !key.shiftKey && !key.altKey && key.code === "KeyW") {
     return "close-tab";
   }
+  if (command && !key.shiftKey && !key.altKey && key.code === "KeyK") {
+    return "search";
+  }
   if (key.ctrlKey && !key.metaKey && !key.altKey && key.code === "Tab") {
     return key.shiftKey ? "previous-tab" : "next-tab";
   }
@@ -26,7 +29,7 @@ export function readerShortcut(key: ShortcutKey, platform: string): ReaderShortc
 }
 
 export function isTabShortcut(shortcut: ReaderShortcut): shortcut is TabShortcut {
-  return shortcut !== "reading-mode";
+  return shortcut === "next-tab" || shortcut === "previous-tab" || shortcut === "close-tab";
 }
 
 export function closeTabShortcutLabel(platform: string): string {
@@ -35,4 +38,8 @@ export function closeTabShortcutLabel(platform: string): string {
 
 export function readingModeShortcutLabel(platform: string): string {
   return isMac(platform) ? "⌘⇧F" : "Ctrl+Shift+F";
+}
+
+export function searchShortcutLabel(platform: string): string {
+  return isMac(platform) ? "⌘K" : "Ctrl+K";
 }

@@ -27,6 +27,7 @@ import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
 import { readPdfPageCount, readPdfPages } from "./pdf-page-reader";
+import { serveSearch } from "./search-calls";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
@@ -34,6 +35,7 @@ import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-pap
 import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
 import { relatedPapersCall } from "./related-papers-calls";
 import { tasksCall } from "./tasks-calls";
+import { SummaryService, serveSummaries, summarizeJobCall } from "./summary-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -185,6 +187,7 @@ function serveSync(host: LibraryHost): void {
 interface AgentJobs {
   readonly findPapers: FindPapersService;
   readonly claims: ClaimsService;
+  readonly summaries: SummaryService;
 }
 
 interface OpenLibrary {
@@ -198,14 +201,16 @@ interface OpenLibrary {
 function agentJobs(host: LibraryHost): AgentJobs {
   const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
   const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
+  const summaries = new SummaryService(host, { readPages: readPdfPages, env: process.env });
   app.on("will-quit", () => {
     findPapers.cancel();
     claims.cancel();
+    summaries.cancel();
   });
-  return { findPapers, claims };
+  return { findPapers, claims, summaries };
 }
 
-async function startAgentSocket(host: LibraryHost, { findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
+async function startAgentSocket(host: LibraryHost, { findPapers, claims, summaries }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -217,7 +222,8 @@ async function startAgentSocket(host: LibraryHost, { findPapers, claims }: Agent
         libraryAgentCall(host, folderChangesCall),
         libraryAgentCall(host, findPapersJobCall(findPapers)),
         libraryAgentCall(host, extractClaimsJobCall(claims)),
-        libraryAgentCall(host, tasksCall([findPapers, claims])),
+        libraryAgentCall(host, summarizeJobCall(summaries)),
+        libraryAgentCall(host, tasksCall([findPapers, claims, summaries])),
       ]),
     });
   } catch (error) {
@@ -250,13 +256,15 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveFindPapers(ipcMain, host, jobs.findPapers);
   serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(ipcMain, host, jobs.claims);
-  serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims]));
+  serveSummaries(ipcMain, host, jobs.summaries);
+  serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims, jobs.summaries]));
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
   serveReader(ipcMain, host);
+  serveSearch(ipcMain, host, readPdfPages);
   serveCitations(ipcMain, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
