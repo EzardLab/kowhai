@@ -100,6 +100,7 @@ export function libraryPapers(data: CoreLibraryData): readonly LibraryPaper[] {
       personCount: annotations.get(paper.id) ?? 0,
       agentCount: liveClaims.get(paper.id) ?? 0,
       pendingCount: pending.get(paper.id) ?? 0,
+      ...(paper.reading === undefined || paper.reading === "unread" ? {} : { reading: paper.reading }),
     };
   });
 }

@@ -46,6 +46,7 @@ import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { readingStatusFeature } from "./features/reading-status.mjs";
 import { searchEverythingFeature } from "./features/search-everything.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
@@ -587,6 +588,7 @@ const features = {
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
+  "reading-status": readingStatusFeature,
   "search-everything": searchEverythingFeature,
   "drop-pdfs": dropPdfsFeature,
   "design-gallery": async ({ window, evidence }) => {

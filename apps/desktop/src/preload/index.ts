@@ -29,6 +29,7 @@ import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } f
 import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
 import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
+import { isReadingStatusOutcome, readingStatusChannel, type ReadingStatusAction, type ReadingStatusOutcome } from "../shared/reading-status-api";
 import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type PaperDetailsChange, type PaperDetailsOutcome, type PaperDetailsView } from "../shared/paper-details-api";
 import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
@@ -161,6 +162,13 @@ const bridge: KowhaiBridge = {
       const value: unknown = await ipcRenderer.invoke(collectionChannel, action);
       if (!isCollectionOutcome(value)) {
         throw new Error("Main returned an unexpected folder outcome");
+      }
+      return value;
+    },
+    changeReadingStatus: async (action: ReadingStatusAction): Promise<ReadingStatusOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(readingStatusChannel, action);
+      if (!isReadingStatusOutcome(value)) {
+        throw new Error("Main returned an unexpected reading status outcome");
       }
       return value;
     },
