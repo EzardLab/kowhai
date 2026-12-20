@@ -64,15 +64,14 @@ interface World {
   readonly person: Library;
   readonly agent: Library;
   readonly remote: Library;
+  readonly reference: Library;
   readonly ids: { readonly person: string; readonly agent: string; readonly remote: string };
   readonly annotations: string[];
-  readonly others: Uint8Array[];
   readonly manager: Y.UndoManager;
 }
 
 function world(): World {
   const doc = new Y.Doc();
-  const others: Uint8Array[] = [];
   const seed = openLibrary(doc, deps("seed"));
   const ids = {
     person: value(addMember(seed, { name: "Ezard", color: "#F2B705" })).id,
@@ -90,7 +89,8 @@ function world(): World {
       });
     }
   }
-  others.push(Y.encodeStateAsUpdate(doc));
+  const reference = withOrigin(openLibrary(new Y.Doc(), deps("agent")), agentOrigin);
+  Y.applyUpdate(reference.doc, Y.encodeStateAsUpdate(doc));
   const remote = openLibrary(new Y.Doc(), { ...deps("remote"), origin: null });
   Y.applyUpdate(remote.doc, Y.encodeStateAsUpdate(doc));
   const person = openLibrary(doc, { ...deps("person"), origin: personOrigin });
@@ -99,12 +99,7 @@ function world(): World {
     ...listPapers(person).flatMap((paper) => paperNote(person, paper.id) ?? []),
   ];
   const manager = new Y.UndoManager(scope, { trackedOrigins: new Set([personOrigin]), captureTimeout: 0 });
-  doc.on("update", (update: Uint8Array, origin: unknown) => {
-    if (origin !== personOrigin && origin !== manager) {
-      others.push(update);
-    }
-  });
-  return { person, agent: withOrigin(openLibrary(doc, deps("agent")), agentOrigin), remote, ids, annotations: [], others, manager };
+  return { person, agent: withOrigin(openLibrary(doc, deps("agent")), agentOrigin), remote, reference, ids, annotations: [], manager };
 }
 
 function papersOf(library: Library, by: string): string[] {
@@ -122,11 +117,13 @@ function annotate(library: Library, by: string, paperId: string | undefined, tex
 }
 
 function sendRemote(state: World): void {
-  Y.applyUpdate(state.person.doc, Y.encodeStateAsUpdate(state.remote.doc, Y.encodeStateVector(state.person.doc)), syncOrigin);
+  for (const to of [state.person.doc, state.reference.doc]) {
+    Y.applyUpdate(to, Y.encodeStateAsUpdate(state.remote.doc, Y.encodeStateVector(to)), syncOrigin);
+  }
 }
 
 function run(state: World, op: Op): void {
-  const { person, agent, remote, ids } = state;
+  const { person, agent, remote, reference, ids } = state;
   const ownPapers = papersOf(person, ids.person);
   const paper = pick(ownPapers, op.pick);
   const annotation = pick(state.annotations, op.pick);
@@ -194,10 +191,14 @@ function run(state: World, op: Op): void {
       return;
     }
     case "agent-paper":
-      addPaper(agent, ids.agent, { csl: { type: "article", title: op.text } });
+      for (const library of [agent, reference]) {
+        addPaper(library, ids.agent, { csl: { type: "article", title: op.text } });
+      }
       return;
     case "agent-annotate":
-      annotate(agent, ids.agent, pick(papersOf(agent, ids.agent), op.pick), op.text);
+      for (const library of [agent, reference]) {
+        annotate(library, ids.agent, pick(papersOf(library, ids.agent), op.pick), op.text);
+      }
       return;
     case "sync-paper":
       addPaper(remote, ids.remote, { csl: { type: "article", title: op.text } });
@@ -213,16 +214,8 @@ function run(state: World, op: Op): void {
 function snapshot(doc: Y.Doc, notes: readonly string[]): unknown {
   return {
     maps: Object.fromEntries(collections.map((name) => [name, doc.getMap(name).toJSON()])),
-    notes: notes.map((id) => doc.getXmlFragment(`note:${id}`).toString()),
+    notes: notes.map((id) => doc.getXmlFragment(`note:${id}`).toJSON()),
   };
-}
-
-function withoutPerson(state: World): Y.Doc {
-  const doc = new Y.Doc();
-  for (const update of state.others) {
-    Y.applyUpdate(doc, update);
-  }
-  return doc;
 }
 
 describe("undo of a person's own writes", () => {
@@ -239,7 +232,7 @@ describe("undo of a person's own writes", () => {
         while (state.manager.canUndo()) {
           state.manager.undo();
         }
-        expect(snapshot(state.person.doc, seedPapers)).toEqual(snapshot(withoutPerson(state), seedPapers));
+        expect(snapshot(state.person.doc, seedPapers)).toEqual(snapshot(state.reference.doc, seedPapers));
         for (let step = 0; step < steps; step++) {
           state.manager.redo();
         }
