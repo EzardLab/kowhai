@@ -2,7 +2,7 @@ export type CollectionAction =
   | { readonly kind: "create"; readonly name: string; readonly parentId?: string }
   | { readonly kind: "rename"; readonly id: string; readonly name: string }
   | { readonly kind: "remove"; readonly id: string }
-  | { readonly kind: "add"; readonly id: string; readonly paperIds: readonly string[] }
+  | { readonly kind: "add"; readonly id: string; readonly paperIds: readonly string[]; readonly batch?: string }
   | { readonly kind: "take-out"; readonly id: string; readonly paperIds: readonly string[] };
 
 export type CollectionOutcome = { readonly ok: true; readonly id: string } | { readonly ok: false; readonly message: string };
@@ -42,7 +42,13 @@ export function parseCollectionAction(value: unknown): CollectionAction | undefi
       return text(id) && name(label) ? { kind, id, name: label } : undefined;
     case "remove":
       return text(id) ? { kind, id } : undefined;
-    case "add":
+    case "add": {
+      const batch: unknown = Reflect.get(value, "batch");
+      if (!text(id) || !ids(paperIds) || (batch !== undefined && !(typeof batch === "string" && batch.length > 0 && text(batch)))) {
+        return undefined;
+      }
+      return batch === undefined ? { kind, id, paperIds: [...paperIds] } : { kind, id, paperIds: [...paperIds], batch };
+    }
     case "take-out":
       return text(id) && ids(paperIds) ? { kind, id, paperIds: [...paperIds] } : undefined;
     default:

@@ -28,6 +28,7 @@ export interface ImportPdfInput {
   readonly fileName: string;
   readonly bytes: Uint8Array;
   readonly orFileName?: boolean;
+  readonly batch?: string;
 }
 
 export interface AttachPdfInput {
@@ -111,13 +112,18 @@ export function parsePdfInput(value: unknown): ImportPdfInput | undefined {
   const fileName: unknown = Reflect.get(value, "fileName");
   const bytes: unknown = Reflect.get(value, "bytes");
   const orFileName: unknown = Reflect.get(value, "orFileName");
+  const batch: unknown = Reflect.get(value, "batch");
   if (typeof fileName !== "string" || !(bytes instanceof Uint8Array)) {
     return undefined;
   }
-  if (orFileName === undefined) {
-    return { fileName, bytes };
+  if ((orFileName !== undefined && typeof orFileName !== "boolean") || (batch !== undefined && !isBatch(batch))) {
+    return undefined;
   }
-  return typeof orFileName === "boolean" ? { fileName, bytes, orFileName } : undefined;
+  return { fileName, bytes, ...(orFileName === undefined ? {} : { orFileName }), ...(batch === undefined ? {} : { batch }) };
+}
+
+export function isBatch(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 200;
 }
 
 export function parseAttachPdfInput(value: unknown): AttachPdfInput | undefined {

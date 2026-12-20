@@ -1,4 +1,12 @@
-import { closeTabShortcutLabel, readingModeShortcutLabel, searchShortcutLabel, type ReaderShortcut, type ShortcutKey } from "@kowhai/reader-bridge";
+import {
+  closeTabShortcutLabel,
+  readingModeShortcutLabel,
+  redoShortcutLabels,
+  searchShortcutLabel,
+  undoShortcutLabels,
+  type ReaderShortcut,
+  type ShortcutKey,
+} from "@kowhai/reader-bridge";
 import type { LibraryKey } from "../library/library-keys";
 import type { KeyPress, ReviewKey } from "../review/review-keys";
 
@@ -43,6 +51,7 @@ const press = (code: string, held: Partial<Pick<ShortcutKey, "ctrlKey" | "metaKe
 });
 
 const tabSources = [renderer("hooks/use-tab-keys.ts"), readerBridge("boundaries/reader-view.ts")];
+const undoSources = [renderer("hooks/use-undo.ts"), readerBridge("boundaries/reader-view.ts")];
 
 export const readerShortcutRows: Readonly<Record<ReaderShortcut, ReaderShortcutRow>> = {
   "next-tab": {
@@ -72,6 +81,20 @@ export const readerShortcutRows: Readonly<Record<ReaderShortcut, ReaderShortcutR
     keys: { mac: [readingModeShortcutLabel("darwin")], other: [readingModeShortcutLabel("win32")] },
     presses: { mac: press("KeyF", { metaKey: true, shiftKey: true }), other: press("KeyF", { ctrlKey: true, shiftKey: true }) },
     sources: [renderer("hooks/use-reading-mode.ts"), readerBridge("boundaries/reader-view.ts")],
+  },
+  undo: {
+    id: "undo",
+    what: "復原上一步（在輸入欄位裡則復原打的字）",
+    keys: { mac: undoShortcutLabels("darwin"), other: undoShortcutLabels("win32") },
+    presses: { mac: press("KeyZ", { metaKey: true }), other: press("KeyZ", { ctrlKey: true }) },
+    sources: undoSources,
+  },
+  redo: {
+    id: "redo",
+    what: "重做剛才復原的那一步",
+    keys: { mac: redoShortcutLabels("darwin"), other: redoShortcutLabels("win32") },
+    presses: { mac: press("KeyZ", { metaKey: true, shiftKey: true }), other: press("KeyZ", { ctrlKey: true, shiftKey: true }) },
+    sources: undoSources,
   },
   search: {
     id: "search",
@@ -117,15 +140,17 @@ export const shortcutSections: readonly ShortcutSection[] = [
     title: "整個 App",
     rows: [
       shortcutSheetRow,
+      readerShortcutRows.undo,
+      readerShortcutRows.redo,
       readerShortcutRows.search,
       readerShortcutRows["next-tab"],
       readerShortcutRows["previous-tab"],
       readerShortcutRows["close-tab"],
       {
         id: "dismiss",
-        what: "關閉選單、提示或這份說明",
+        what: "關閉選單、提示、通知或這份說明",
         keys: same("Esc"),
-        sources: [renderer("hooks/use-dismiss.ts"), renderer("ui/IconButton.tsx")],
+        sources: [renderer("hooks/use-dismiss.ts"), renderer("ui/IconButton.tsx"), renderer("shell/Toaster.tsx")],
       },
     ],
   },

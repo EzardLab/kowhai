@@ -8,6 +8,7 @@ describe("parseCollectionAction", () => {
     expect(parseCollectionAction({ kind: "rename", id: "c1", name: "熱傳" })).toEqual({ kind: "rename", id: "c1", name: "熱傳" });
     expect(parseCollectionAction({ kind: "remove", id: "c1" })).toEqual({ kind: "remove", id: "c1" });
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1", "p2"] })).toEqual({ kind: "add", id: "c1", paperIds: ["p1", "p2"] });
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: "drop-1" })).toEqual({ kind: "add", id: "c1", paperIds: ["p1"], batch: "drop-1" });
     expect(parseCollectionAction({ kind: "take-out", id: "c1", paperIds: ["p1"] })).toEqual({ kind: "take-out", id: "c1", paperIds: ["p1"] });
   });
 
@@ -17,6 +18,8 @@ describe("parseCollectionAction", () => {
     expect(parseCollectionAction({ kind: "create", name: "x", parentId: 3 })).toBeUndefined();
     expect(parseCollectionAction({ kind: "rename", id: "c1" })).toBeUndefined();
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: [] })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: "" })).toBeUndefined();
+    expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: ["p1"], batch: 7 })).toBeUndefined();
     expect(parseCollectionAction({ kind: "add", id: "c1", paperIds: [1] })).toBeUndefined();
     expect(parseCollectionAction({ kind: "move", id: "c1" })).toBeUndefined();
   });

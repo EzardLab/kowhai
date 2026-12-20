@@ -4,7 +4,7 @@ import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-t
 import { readerViewControls, setSidebarOpen, watchReaderKeys, watchViewContextMenus, whenInitialized } from "./boundaries/reader-view";
 import { styleReader } from "./boundaries/reader-style";
 import { readerCss } from "./reader-css";
-import { readerShortcut, type ReaderShortcut } from "./shortcuts";
+import { isHistoryShortcut, isTypingTarget, readerShortcut, type ReaderShortcut } from "./shortcuts";
 import { zoteroReaderWindow, type ReaderLocation } from "./boundaries/reader-window";
 import { storedToReader, type AnnotationChange, type StoredAnnotation } from "./convert";
 import { annotationsNeedingRelocation } from "./relocate";
@@ -151,7 +151,7 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
   if (shortcuts !== undefined) {
     watchReaderKeys(frame, (event) => {
       const shortcut = readerShortcut(event, shortcuts.platform);
-      if (shortcut !== undefined) {
+      if (shortcut !== undefined && !(isHistoryShortcut(shortcut) && isTypingTarget(event.target))) {
         event.preventDefault();
         event.stopPropagation();
         shortcuts.onShortcut(shortcut);

@@ -14,6 +14,7 @@ import type { AgentTerminalBridge } from "./agent-terminal";
 import { isReadingStatus, type ReadingStatus, type ReadingStatusAction, type ReadingStatusOutcome } from "./reading-status-api";
 import type { SearchBridge } from "./search";
 import type { CitationsBridge } from "./citations";
+import type { UndoBridge } from "./undo";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -160,6 +161,7 @@ export interface KowhaiBridge {
   readonly reader: ReaderBridge;
   readonly search: SearchBridge;
   readonly citations: CitationsBridge;
+  readonly undo: UndoBridge;
 }
 
 export const ipcChannels = {

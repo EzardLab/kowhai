@@ -1,0 +1,417 @@
+import {
+  addAnnotation,
+  addMember,
+  addPaper,
+  createPaperCollection,
+  getClaim,
+  listAnnotations,
+  listPaperCollections,
+  listPapers,
+  openLibrary,
+  proposeClaims,
+  startJob,
+  updateAnnotation,
+  verifyClaim,
+  withOrigin,
+  isPendingClaim,
+  removeAnnotation,
+  type Library,
+  type Member,
+  type Result,
+} from "@kowhai/core";
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import type { UndoState } from "../shared/undo";
+import { UndoHistory, importLabel, type PersonWrite } from "./undo-history";
+
+const syncOrigin = Symbol("sync");
+const quote = { exact: "Attention is all you need", prefix: "", suffix: "" };
+
+function value<T>(result: Result<T>): T {
+  if (!result.ok) {
+    throw new Error(`${result.error}: ${result.message}`);
+  }
+  return result.value;
+}
+
+function library(doc: Y.Doc, prefix: string): Library {
+  let tick = 0;
+  let id = 0;
+  return openLibrary(doc, { now: () => new Date(Date.UTC(2026, 11, 20, 0, 0, tick++)).toISOString(), newId: () => `${prefix}-${String(++id)}` });
+}
+
+interface Clock {
+  now: number;
+  readonly timers: { at: number; run: () => void; stopped: boolean }[];
+  advance: (ms: number) => void;
+}
+
+function clock(): Clock {
+  const state: Clock = {
+    now: 1_000_000,
+    timers: [],
+    advance: (ms) => {
+      state.now += ms;
+      for (const timer of state.timers) {
+        if (!timer.stopped && timer.at <= state.now) {
+          timer.stopped = true;
+          timer.run();
+        }
+      }
+    },
+  };
+  return state;
+}
+
+interface World {
+  readonly doc: Y.Doc;
+  readonly agent: Library;
+  readonly remote: Library;
+  readonly me: Member;
+  readonly paperId: string;
+  readonly history: UndoHistory;
+  readonly time: Clock;
+  readonly removed: string[];
+  readonly states: UndoState[];
+  readonly as: (origin: PersonWrite) => Library;
+  readonly fromRemote: () => void;
+  readonly toRemote: () => void;
+}
+
+function world(): World {
+  const doc = new Y.Doc();
+  const agent = library(doc, "agent");
+  const me = value(addMember(agent, { name: "Ezard", color: "#F2B705" }));
+  const paperId = value(addPaper(agent, me.id, { csl: { type: "article", title: "Seed" } })).id;
+  const remote = library(new Y.Doc(), "remote");
+  Y.applyUpdate(remote.doc, Y.encodeStateAsUpdate(doc));
+  const time = clock();
+  const removed: string[] = [];
+  const history = new UndoHistory(doc, {
+    now: () => time.now,
+    later: (ms, run) => {
+      const timer = { at: time.now + ms, run, stopped: false };
+      time.timers.push(timer);
+      return () => {
+        timer.stopped = true;
+      };
+    },
+    fileInUse: (sha256) => listPapers(agent).some((paper) => paper.sha256 === sha256),
+    removeFile: (sha256) => {
+      removed.push(sha256);
+      return Promise.resolve();
+    },
+  });
+  const states: UndoState[] = [];
+  history.onChange((state) => states.push(state));
+  return {
+    doc,
+    agent,
+    remote,
+    me,
+    paperId,
+    history,
+    time,
+    removed,
+    states,
+    as: (origin) => withOrigin(agent, origin),
+    fromRemote: () => {
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote.doc, Y.encodeStateVector(doc)), syncOrigin);
+    },
+    toRemote: () => {
+      Y.applyUpdate(remote.doc, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(remote.doc)), syncOrigin);
+    },
+  };
+}
+
+function annotate(target: Library, me: Member, paperId: string): string {
+  return value(addAnnotation(target, me.id, { paperId, kind: "highlight", page: 1, rects: [[0, 0, 1, 1]], quote, color: "#F2B705" })).id;
+}
+
+function titles(target: Library): string[] {
+  return listPapers(target)
+    .map((paper) => paper.csl.title)
+    .sort();
+}
+
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe("one action is one step, with its label", () => {
+  it("takes back everything one call wrote, as one step", async () => {
+    const { history, me, paperId, agent, as } = world();
+    await history.record({ kind: "edit", label: "新增註記" }, (origin) => {
+      const id = annotate(as(origin), me, paperId);
+      value(updateAnnotation(as(origin), id, { comment: "Key result" }));
+    });
+    expect(history.state).toMatchObject({ undo: "新增註記", redo: null, news: { kind: "done", label: "新增註記" } });
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id)).toEqual([]);
+    expect(history.state).toMatchObject({ undo: null, redo: "新增註記", news: { kind: "undone", label: "新增註記" } });
+  });
+
+  it("undoes newest first and redoes what was undone", async () => {
+    const { history, me, paperId, agent, as } = world();
+    const id = await history.record({ kind: "edit", label: "新增註記" }, (origin) => annotate(as(origin), me, paperId));
+    await history.record({ kind: "edit", label: "刪除註記" }, (origin) => value(removeAnnotation(as(origin), id)));
+    expect(history.state.undo).toBe("刪除註記");
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id).map((each) => each.id)).toEqual([id]);
+    expect(history.state).toMatchObject({ undo: "新增註記", redo: "刪除註記", news: { kind: "undone", label: "刪除註記" } });
+    expect(history.state.news?.parts).toContain("annotations");
+    history.redo();
+    expect(listAnnotations(agent, paperId, me.id)).toEqual([]);
+    expect(history.state).toMatchObject({ undo: "刪除註記", redo: null, news: { kind: "redone", label: "刪除註記" } });
+  });
+
+  it("joins edits that share a group while nothing else happened, and starts a new step after something else", async () => {
+    const { history, me, paperId, agent, as } = world();
+    const id = await history.record({ kind: "edit", label: "新增註記" }, (origin) => annotate(as(origin), me, paperId));
+    const edit = (comment: string) =>
+      history.record({ kind: "edit", label: "修改註記", group: `annotation:${id}`, join: `annotation:${id}` }, (origin) => value(updateAnnotation(as(origin), id, { comment })));
+    await edit("a");
+    await edit("ab");
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id)[0]?.comment).toBe("");
+    history.redo();
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    await edit("abc");
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id)[0]?.comment).toBe("ab");
+    expect(history.state.undo).toBe("新增資料夾");
+  });
+
+  it("tells nothing and keeps no step when the call wrote nothing", async () => {
+    const { history } = world();
+    await history.record({ kind: "edit", label: "新增資料夾" }, () => undefined);
+    expect(history.state).toEqual({ undo: null, redo: null, news: null });
+  });
+});
+
+describe("only the person's own writes", () => {
+  it("never records agent or sync writes, and an undo leaves them in place", async () => {
+    const { history, me, paperId, agent, remote, as, fromRemote } = world();
+    await history.record({ kind: "edit", label: "新增註記" }, (origin) => annotate(as(origin), me, paperId));
+    value(addPaper(agent, me.id, { csl: { type: "article", title: "By an agent" } }));
+    value(addPaper(remote, me.id, { csl: { type: "article", title: "From another device" } }));
+    fromRemote();
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id)).toEqual([]);
+    expect(titles(agent)).toEqual(["By an agent", "From another device", "Seed"]);
+    expect(history.state.undo).toBeNull();
+    history.undo();
+    expect(titles(agent)).toEqual(["By an agent", "From another device", "Seed"]);
+  });
+
+  it("keeps another device's later edit of the same field and takes back the rest", async () => {
+    const { history, me, paperId, agent, remote, as, fromRemote, toRemote } = world();
+    const id = annotate(agent, me, paperId);
+    await history.record({ kind: "edit", label: "修改註記" }, (origin) => value(updateAnnotation(as(origin), id, { comment: "mine", color: "#1F3B2D" })));
+    toRemote();
+    value(updateAnnotation(remote, id, { comment: "theirs" }));
+    fromRemote();
+    history.undo();
+    expect(listAnnotations(agent, paperId, me.id)[0]).toMatchObject({ comment: "theirs", color: "#F2B705" });
+  });
+});
+
+describe("undoing a review", () => {
+  function pendingClaim(target: Library, me: Member, paperId: string) {
+    const job = value(startJob(target, me.id, { kind: "extract-claims", paperIds: [paperId] }));
+    const [claim] = value(proposeClaims(target, { jobId: job.id, paperId, claims: [{ text: "Agent wording", page: 0, quote }] }));
+    if (claim === undefined) {
+      throw new Error("No claim proposed");
+    }
+    return { claim, jobId: job.id };
+  }
+
+  it("puts a confirmed claim back to waiting, and a redo confirms it again with the edit", async () => {
+    const { history, me, paperId, agent, as } = world();
+    const { claim } = pendingClaim(agent, me, paperId);
+    await history.record({ kind: "edit", label: "確認論點" }, (origin) => value(verifyClaim(as(origin), claim, me, { text: "My wording" })));
+    expect(getClaim(agent, claim.id)).toMatchObject({ state: "verified", text: "My wording" });
+    history.undo();
+    const back = getClaim(agent, claim.id);
+    expect(back).toMatchObject({ state: "pending", text: "Agent wording" });
+    expect(back !== undefined && isPendingClaim(back)).toBe(true);
+    history.redo();
+    expect(getClaim(agent, claim.id)).toMatchObject({ state: "verified", text: "My wording", originalText: "Agent wording" });
+  });
+
+  it("leaves claims an agent proposed after the review where they are", async () => {
+    const { history, me, paperId, agent, as } = world();
+    const { claim, jobId } = pendingClaim(agent, me, paperId);
+    await history.record({ kind: "edit", label: "確認論點" }, (origin) => value(verifyClaim(as(origin), claim, me)));
+    const [later] = value(proposeClaims(agent, { jobId, paperId, claims: [{ text: "A later claim", page: 0, quote }] }));
+    history.undo();
+    expect(getClaim(agent, claim.id)?.state).toBe("pending");
+    expect(later === undefined ? undefined : getClaim(agent, later.id)?.state).toBe("pending");
+  });
+
+  it("does not make waiting a claim another device's member reviewed after this one", async () => {
+    const { history, me, paperId, agent, remote, as, fromRemote, toRemote } = world();
+    const { claim } = pendingClaim(agent, me, paperId);
+    await history.record({ kind: "edit", label: "確認論點" }, (origin) => value(verifyClaim(as(origin), claim, me)));
+    toRemote();
+    const stored = remote.doc.getMap("claims").get(claim.id);
+    if (stored instanceof Y.Map) {
+      remote.doc.transact(() => {
+        stored.set("review", { state: "rejected", rejectedBy: me.id, rejectedAt: "2026-12-20T01:00:00.000Z", reason: "Not in the paper" });
+      });
+    }
+    fromRemote();
+    history.undo();
+    expect(getClaim(agent, claim.id)?.state).toBe("rejected");
+  });
+});
+
+describe("imports", () => {
+  it("can be undone for ten seconds after they finish, then are no longer offered", async () => {
+    const { history, me, agent, as, time, states } = world();
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } }));
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" } }));
+        return 2;
+      },
+      (added) => added,
+    );
+    expect(history.state.undo).toBe("匯入 2 篇論文");
+    time.advance(9_999);
+    expect(history.state.undo).toBe("匯入 2 篇論文");
+    time.advance(1);
+    expect(states.at(-1)?.undo).toBe("新增資料夾");
+    expect(history.state.undo).toBe("新增資料夾");
+    history.undo();
+    expect(titles(agent)).toEqual(["One", "Seed", "Two"]);
+    expect(listPaperCollections(agent)).toEqual([]);
+  });
+
+  it("drops an undone import from redo once its ten seconds pass", async () => {
+    const { history, me, agent, as, time } = world();
+    await history.record({ kind: "import" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } })), () => 1);
+    time.advance(5_000);
+    history.undo();
+    expect(titles(agent)).toEqual(["Seed"]);
+    expect(history.state.redo).toBe("匯入 1 篇論文");
+    time.advance(5_000);
+    expect(history.state.redo).toBeNull();
+  });
+
+  it("makes a batch one step whose ten seconds start when its last file finishes", async () => {
+    const { history, me, agent, as, time } = world();
+    const one = (title: string) =>
+      history.record({ kind: "import", batch: "drop-1" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title } })), () => 1);
+    await one("One");
+    time.advance(8_000);
+    await one("Two");
+    await history.record({ kind: "edit", label: "把論文放進資料夾", join: "drop-1" }, (origin) => value(createPaperCollection(as(origin), me.id, "Dropped")));
+    time.advance(8_000);
+    expect(history.state.undo).toBe("匯入 2 篇論文");
+    history.undo();
+    expect(titles(agent)).toEqual(["Seed"]);
+    expect(listPaperCollections(agent)).toEqual([]);
+    expect(history.state.undo).toBeNull();
+  });
+
+  it("is not undone while it is still running, and its later writes stay in its own step", async () => {
+    const { history, me, agent, as } = world();
+    const gate = deferred();
+    const importing = history.record(
+      { kind: "import" },
+      async (origin) => {
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } }));
+        await gate.promise;
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" } }));
+        return 2;
+      },
+      (added) => added,
+    );
+    expect(history.undo().undo).toBeNull();
+    expect(titles(agent)).toEqual(["One", "Seed"]);
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    gate.resolve();
+    await importing;
+    expect(history.state.undo).toBe("新增資料夾");
+    history.undo();
+    expect(titles(agent)).toEqual(["One", "Seed", "Two"]);
+    expect(history.state.undo).toBe("匯入 2 篇論文");
+    history.undo();
+    expect(titles(agent)).toEqual(["Seed"]);
+  });
+
+  it("removes the PDF files an undone import saved once it can no longer be redone, unless a paper still uses them", async () => {
+    const { history, me, agent, as, time, removed } = world();
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        origin.savedNewFile("aaa");
+        origin.savedNewFile("bbb");
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" }, sha256: "bbb" }));
+        return 2;
+      },
+      (added) => added,
+    );
+    history.undo();
+    value(addPaper(agent, me.id, { csl: { type: "article", title: "Synced copy" }, sha256: "bbb" }));
+    await history.filesRemoved();
+    expect(removed).toEqual([]);
+    time.advance(10_000);
+    await history.filesRemoved();
+    expect(removed).toEqual(["aaa"]);
+  });
+
+  it("keeps the PDF files of an import that was not undone", async () => {
+    const { history, me, as, time, removed } = world();
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        origin.savedNewFile("aaa");
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
+      },
+      () => 1,
+    );
+    time.advance(10_000);
+    await history.close();
+    expect(removed).toEqual([]);
+  });
+
+  it("removes the files of an undone import when the app closes inside the ten seconds", async () => {
+    const { history, me, as, removed } = world();
+    await history.record(
+      { kind: "import" },
+      (origin) => {
+        origin.savedNewFile("aaa");
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
+      },
+      () => 1,
+    );
+    history.undo();
+    await history.close();
+    expect(removed).toEqual(["aaa"]);
+  });
+
+  it("names an import by the papers it added", () => {
+    expect(importLabel(12)).toBe("匯入 12 篇論文");
+    expect(importLabel(0)).toBe("匯入 PDF");
+  });
+});
+
+describe("clearing", () => {
+  it("forgets every step after a restore", async () => {
+    const { history, me, as, states } = world();
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    history.undo();
+    history.clear();
+    expect(history.state).toMatchObject({ undo: null, redo: null });
+    expect(states.at(-1)).toMatchObject({ undo: null, redo: null });
+  });
+});

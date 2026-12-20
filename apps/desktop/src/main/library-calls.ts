@@ -1,8 +1,13 @@
 import { ipcChannels, type LibraryChange } from "../shared/bridge";
 import type { LibraryHost } from "./library-host";
 
+export interface PersonWrites {
+  readonly write: <Output>(channel: string, input: unknown, host: LibraryHost, run: (acting: LibraryHost) => Output | Promise<Output>) => Output | Promise<Output>;
+}
+
 export interface IpcHandle {
   readonly handle: (channel: string, listener: (event: unknown, input: unknown) => unknown) => void;
+  readonly person?: PersonWrites;
 }
 
 export interface LibraryCall<Input, Output> {
@@ -17,7 +22,7 @@ export function serveLibraryCall<Input, Output>(ipc: IpcHandle, host: LibraryHos
     if (input === undefined) {
       throw new TypeError(`Unexpected input for ${call.channel}`);
     }
-    return call.run(host, input);
+    return ipc.person === undefined ? call.run(host, input) : ipc.person.write(call.channel, input, host, (acting) => call.run(acting, input));
   });
 }
 

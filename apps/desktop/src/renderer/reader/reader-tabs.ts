@@ -58,6 +58,10 @@ export function openTab(state: ReaderTabs, opened: OpenedPaper): ReaderTabs {
   return { ...selected, tabs: unloadLeastUsed(selected.tabs) };
 }
 
+export function unloadAllBut(state: ReaderTabs, paperId: string | null): ReaderTabs {
+  return { ...state, tabs: state.tabs.map((tab) => (tab.paperId === paperId || tab.pdf === null ? tab : { ...tab, pdf: null })) };
+}
+
 export function closeTab(state: ReaderTabs, paperId: string): ReaderTabs {
   const index = state.tabs.findIndex((tab) => tab.paperId === paperId);
   if (index === -1) {

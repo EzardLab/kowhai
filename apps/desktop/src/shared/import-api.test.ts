@@ -53,6 +53,14 @@ describe("parsePdfInput", () => {
     expect(parsePdfInput({ fileName: "paper.pdf", bytes, orFileName: "yes" })).toBeUndefined();
   });
 
+  it("keeps the batch a dropped PDF belongs to, so one drop is one undo step", () => {
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, orFileName: true, batch: "drop-1" })).toEqual({ fileName: "paper.pdf", bytes, orFileName: true, batch: "drop-1" });
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, batch: "" })).toBeUndefined();
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, batch: 3 })).toBeUndefined();
+    expect(parsePdfInput({ fileName: "paper.pdf", bytes, batch: "x".repeat(201) })).toBeUndefined();
+  });
+
   it("refuses anything else", () => {
     expect(parsePdfInput("paper.pdf")).toBeUndefined();
     expect(parsePdfInput({ fileName: "paper.pdf", bytes: [37, 80] })).toBeUndefined();

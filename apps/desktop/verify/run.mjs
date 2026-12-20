@@ -52,6 +52,7 @@ import { searchEverythingFeature } from "./features/search-everything.mjs";
 import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
 import { comparisonsFeature } from "./features/comparisons.mjs";
+import { undoFeature } from "./features/undo.mjs";
 import { wideWindow } from "./wide-window.mjs";
 import { parseShard, shardOf } from "./shard.mjs";
 
@@ -595,6 +596,7 @@ const features = {
   "reading-status": readingStatusFeature,
   "search-everything": searchEverythingFeature,
   "drop-pdfs": dropPdfsFeature,
+  undo: undoFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";

@@ -34,18 +34,18 @@ export function PdfDrop({ enabled, collections }: PdfDropProps) {
     setLines((current) => current.map((each) => (each.id === line.id ? line : each)));
   };
 
-  const addOne = async (file: File, line: DropLine, folder: DropFolder | null): Promise<void> => {
+  const addOne = async (file: File, line: DropLine, folder: DropFolder | null, batch: string): Promise<void> => {
     update({ ...line, state: "adding", detail: "讀取 PDF、查 DOI 中…" });
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const report = await window.kowhai.importer.pdf({ fileName: file.name, bytes, orFileName: true });
+      const report = await window.kowhai.importer.pdf({ fileName: file.name, bytes, orFileName: true, batch });
       const done = reportLine(line, report);
       const paperIds = report.paperIds ?? [];
       if (folder === null || done.state === "failed" || paperIds.length === 0) {
         update(done);
         return;
       }
-      update(filedLine(done, folder.name, await window.kowhai.library.changeCollection({ kind: "add", id: folder.id, paperIds })));
+      update(filedLine(done, folder.name, await window.kowhai.library.changeCollection({ kind: "add", id: folder.id, paperIds, batch })));
     } catch (error) {
       update(failedLine(line, error));
     }
@@ -60,9 +60,10 @@ export function PdfDrop({ enabled, collections }: PdfDropProps) {
     const folder = folderOf(place);
     const fresh = pdfs.map((file) => ({ file, line: waitingLine(crypto.randomUUID(), file.name) }));
     setLines((current) => [...(current.every(isDone) ? [] : current), ...fresh.map((each) => each.line)]);
+    const batch = crypto.randomUUID();
     void (async () => {
       for (const { file, line } of fresh) {
-        await addOne(file, line, folder);
+        await addOne(file, line, folder, batch);
       }
     })();
   };

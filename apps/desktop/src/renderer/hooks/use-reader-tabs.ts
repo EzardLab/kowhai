@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { jumpFits, readerJumps, type ReaderJump } from "../reader/reader-jump";
 import { readerOpens, storedPaperNotice } from "../reader/reader-open";
 import { sha256Hex } from "../reader/reader-store";
-import { activeTab, closeTab, formatTabs, openTab, parseTabs, selectTab, tabsKey, type ReaderTab, type ReaderTabs } from "../reader/reader-tabs";
+import { activeTab, closeTab, formatTabs, openTab, parseTabs, selectTab, tabsKey, unloadAllBut, type ReaderTab, type ReaderTabs } from "../reader/reader-tabs";
 import { usePaperRequests } from "./use-paper-requests";
 import { useReaderJump } from "./use-reader-jump";
 
@@ -23,6 +23,7 @@ export interface ReaderTabsControl {
   readonly select: (paperId: string) => void;
   readonly close: (paperId: string, onScreen: boolean) => void;
   readonly dismiss: () => void;
+  readonly reload: () => void;
 }
 
 function savedTabs(): ReaderTabs {
@@ -148,5 +149,12 @@ export function useReaderTabs({ onShowReader, onNotOpened, onActivePaper }: Read
       }
     },
     dismiss,
+    reload: () => {
+      const shown = activeTab(latestTabs.current);
+      keepTabs(unloadAllBut(latestTabs.current, shown?.paperId ?? null));
+      if (shown?.pdf !== null && shown?.pdf !== undefined) {
+        openStored(shown.paperId);
+      }
+    },
   };
 }

@@ -36,7 +36,7 @@ describe("the shortcut sheet", () => {
 
   it("lists every reader shortcut with the keys the reader bridge actually reacts to", () => {
     const entries = Object.entries(readerShortcutRows);
-    expect(entries.map(([id]) => id).sort()).toEqual(["close-tab", "next-tab", "previous-tab", "reading-mode", "search"]);
+    expect(entries.map(([id]) => id).sort()).toEqual(["close-tab", "next-tab", "previous-tab", "reading-mode", "redo", "search", "undo"]);
     for (const [id, row] of entries) {
       expect(allRows).toContain(row);
       expect(readerShortcut(row.presses.mac, "darwin")).toBe(id);
@@ -50,6 +50,8 @@ describe("the shortcut sheet", () => {
     expect(readerShortcutRows["reading-mode"].keys).toEqual({ mac: ["⌘⇧F"], other: [readingModeShortcutLabel("win32")] });
     expect(readerShortcutRows["next-tab"].keys.other).toEqual(["Ctrl+Tab"]);
     expect(readerShortcutRows.search.keys).toEqual({ mac: ["⌘K"], other: [searchShortcutLabel("linux")] });
+    expect(readerShortcutRows.undo.keys).toEqual({ mac: ["⌘Z"], other: ["Ctrl+Z"] });
+    expect(readerShortcutRows.redo.keys).toEqual({ mac: ["⌘⇧Z"], other: ["Ctrl+Shift+Z", "Ctrl+Y"] });
   });
 
   it("lists every review key with a press the review screen reacts to", () => {
