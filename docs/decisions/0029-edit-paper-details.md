@@ -19,6 +19,12 @@ Each changed detail is stored on the paper's Yjs map as its own field, `detail:<
 
 A detail that already has the asked value is not written, and an edit that changes nothing writes nothing. Bad input, an unknown member or an unknown paper is refused and writes nothing.
 
+## Going back to the imported value
+
+Added 2026-12-20. `resetPaperDetails(library, paperId, details)` removes the `detail:<name>` fields it is named, so `getPaper` shows the imported `csl` value for them again and `paperDetailEdits` no longer lists them. It is what the details form calls when a member clears a field someone edited. A detail that was never edited is skipped, and when none of the named details were edited nothing is written. An unknown detail is refused and an unknown paper is refused, and both write nothing. A stored edit in a shape this build cannot read is removed too. Who went back and when is not kept: the detail no longer has an edit, and the version history (0014) still has it.
+
+If one device goes back while another edits the same detail, the edit stays on both after sync. The removal only removes the value that device had seen, and the new edit is a value it had not seen. `paper-details-reset.test.ts` tests this together with the cases above.
+
 ## How two devices merge
 
 - **Different details:** both changes stay. Each detail is its own key on the paper's map, the same rule as annotations and reading status (0009). Editing `csl` as one value would have lost one side.

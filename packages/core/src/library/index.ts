@@ -29,6 +29,7 @@ export {
 export { paperDetails } from "./detail-edits";
 export type { DetailEdit, PaperAuthor, PaperDetail } from "./detail-edits";
 export { editPaperDetails, paperDetailEdits } from "./paper-details";
+export { resetPaperDetails } from "./paper-details-reset";
 export type { PaperDetailsEdit } from "./paper-details";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
