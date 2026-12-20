@@ -184,7 +184,7 @@ describe("CompareService", () => {
     expect(seen.map((input) => input.paperId)).toEqual([papers[1], papers[0], papers[2]]);
   });
 
-  it("takes one place in the shared queue for a whole table, and is refused with the queue-full message when the queue is full", () => {
+  it("takes one place in the shared queue for a whole table, and is refused with the queue-full message when the queue is full", async () => {
     const one = setup();
     const two = setup();
     const three = setup();
@@ -198,7 +198,13 @@ describe("CompareService", () => {
       ["compare", "running"],
       ["compare", "queued"],
     ]);
-    expect(service(three.host, answerAll(gates), scheduler).submit({ comparisonId: three.tableId })).toEqual({ ok: false, comparisonId: three.tableId, reason: "not-queued", message: queueFullMessage(1) });
+    const refused = service(three.host, answerAll(gates), scheduler).submit({ comparisonId: three.tableId });
+    if ("ok" in refused) {
+      throw new Error("the scheduler, not the service, refuses a full queue");
+    }
+    expect(refused.id).toBe("");
+    expect(await refused.result).toEqual({ ok: false, comparisonId: three.tableId, reason: "not-queued", message: queueFullMessage(1) });
+    expect(scheduler.active).toHaveLength(2);
     scheduler.stopAll();
     hold.open();
   });
