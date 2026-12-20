@@ -1,8 +1,9 @@
 import { closeTabShortcutLabel, readerShortcut, readingModeShortcutLabel } from "@kowhai/reader-bridge";
 import { describe, expect, it } from "vitest";
+import { libraryKey } from "../library/library-keys";
 import { reviewKey } from "../review/review-keys";
 import { opensShortcutSheet, type SheetKeyPress } from "./shortcut-sheet-key";
-import { keyPlatform, readerShortcutRows, reviewShortcutRows, shortcutSections, shortcutSheetRow, shortcutSources } from "./shortcuts";
+import { keyPlatform, libraryShortcutRows, readerShortcutRows, reviewShortcutRows, shortcutSections, shortcutSheetRow, shortcutSources } from "./shortcuts";
 
 const rendererFiles = import.meta.glob<string>("../**/*.{ts,tsx}", { eager: true, query: "?raw", import: "default" });
 const readerBridgeFiles = import.meta.glob<string>("../../../../../packages/reader-bridge/src/**/*.ts", { eager: true, query: "?raw", import: "default" });
@@ -56,6 +57,18 @@ describe("the shortcut sheet", () => {
     for (const [id, row] of entries) {
       expect(allRows).toContain(row);
       expect(reviewKey(row.press)).toBe(id);
+    }
+  });
+
+  it("lists every library key with presses the library reacts to", () => {
+    const entries = Object.entries(libraryShortcutRows);
+    expect(entries.map(([id]) => id).sort()).toEqual(["details", "escape", "next", "open", "previous", "search"]);
+    for (const [id, row] of entries) {
+      expect(allRows).toContain(row);
+      expect(row.presses.length).toBeGreaterThan(0);
+      for (const press of row.presses) {
+        expect(libraryKey(press)).toBe(id);
+      }
     }
   });
 
