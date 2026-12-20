@@ -18,10 +18,12 @@ import { createPortal } from "react-dom";
 import { agentAsks } from "../agent-panel/ask-prompt";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
+import { useAutoReading } from "../hooks/use-reading-status";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
 import { addQuote } from "../notes/add-quote";
 import { annotationQuoteContent, claimQuoteContent } from "../notes/notes-model";
 import { PaperNote } from "../notes/PaperNote";
+import { searchPalette } from "../search/search-palette";
 import { PanelHandle } from "../shell/PanelHandle";
 import { IconButton, type IconName } from "../ui";
 import { AnnotationList } from "./AnnotationList";
@@ -31,6 +33,7 @@ import type { ShownClaim } from "./reader-claims";
 import type { ReaderFrame } from "./reader-frame";
 import { jumpFits, pageLabel, readerJumps } from "./reader-jump";
 import { ReaderClaims } from "./ReaderClaims";
+import { PaperSummaryCard } from "../summary/PaperSummaryCard";
 import { inReadingOrder, storeFor, toStored } from "./reader-store";
 import type { LoadedPdf } from "./reader-tabs";
 import { viewMemoryIn } from "./view-memory";
@@ -107,6 +110,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
   const [ready, setReady] = useState(false);
   const [noteEditor, setNoteEditor] = useState<Editor | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
+  useAutoReading(paperId, ready, page, reader);
   const openingSidebar = useReadingSidebar(frame.reading, () => {
     const handle = reader.current?.handle;
     return handle === undefined
@@ -164,6 +168,8 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
           onShortcut: (shortcut) => {
             if (isTabShortcut(shortcut)) {
               onTabShortcut(shortcut);
+            } else if (shortcut === "search") {
+              searchPalette.toggle();
             } else {
               onToggleReading();
             }
@@ -304,6 +310,9 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
           <PanelHandle panel="reader-annotations" />
           <PanelTabs view={panelView} onView={onPanelView} />
           <div className="reader-marks" hidden={panelView !== "marks"}>
+            <div className="reader-summary">
+              <PaperSummaryCard paperId={paperId} hasPdf testId={active ? "reader-summary" : "reader-summary-idle"} />
+            </div>
             <div className="panel-head">
               <span className="text-label">標註 · {list.length}</span>
             </div>

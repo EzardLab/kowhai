@@ -1,4 +1,4 @@
-import { getDocument, PasswordException, VerbosityLevel, type PDFDocumentLoadingTask } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, PasswordException, VerbosityLevel, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export interface TextPiece {
   readonly text: string;
@@ -61,76 +61,51 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export type PdfDocumentOptions = NonNullable<Parameters<typeof getDocument>[0]>;
+
+export function pdfDocumentOptions(bytes: Uint8Array): PdfDocumentOptions {
+  return {
+    data: new Uint8Array(bytes),
+    disableFontFace: true,
+    useSystemFonts: false,
+    enableXfa: false,
+    useWorkerFetch: false,
+    useWasm: false,
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    verbosity: VerbosityLevel.ERRORS,
+  };
+}
+
 async function loadWorkerOnThisThread(): Promise<void> {
   if (Reflect.get(globalThis, "pdfjsWorker") === undefined) {
     Reflect.set(globalThis, "pdfjsWorker", await import("pdfjs-dist/legacy/build/pdf.worker.mjs"));
   }
 }
 
-async function openPdf(bytes: Uint8Array): Promise<PDFDocumentLoadingTask> {
-  await loadWorkerOnThisThread();
-  return getDocument({
-    data: new Uint8Array(bytes),
-    disableFontFace: true,
-    useSystemFonts: false,
-    verbosity: VerbosityLevel.ERRORS,
-  });
-}
-
-export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): Promise<PdfPagesResult> {
-  const task = await openPdf(bytes);
-  try {
-    const document = await task.promise;
-    if (document.numPages > limit) {
-      return { ok: false, error: { kind: "too-many-pages", pages: document.numPages, limit } };
-    }
-    const pages: string[] = [];
-    for (let number = 1; number <= document.numPages; number += 1) {
-      const page = await document.getPage(number);
-      const content = await page.getTextContent();
-      const pieces: TextPiece[] = [];
-      for (const item of content.items) {
-        if ("str" in item) {
-          const transform: readonly unknown[] = item.transform;
-          pieces.push({
-            text: item.str,
-            endsLine: item.hasEOL,
-            x: numberAt(transform, 4),
-            y: numberAt(transform, 5),
-            width: item.width,
-            height: item.height,
-          });
-        }
+async function pageTexts(document: PDFDocumentProxy): Promise<string[]> {
+  const pages: string[] = [];
+  for (let number = 1; number <= document.numPages; number += 1) {
+    const page = await document.getPage(number);
+    const content = await page.getTextContent();
+    const pieces: TextPiece[] = [];
+    for (const item of content.items) {
+      if ("str" in item) {
+        const transform: readonly unknown[] = item.transform;
+        pieces.push({
+          text: item.str,
+          endsLine: item.hasEOL,
+          x: numberAt(transform, 4),
+          y: numberAt(transform, 5),
+          width: item.width,
+          height: item.height,
+        });
       }
-      pages.push(joinPieces(pieces));
-      page.cleanup();
     }
-    return { ok: true, pages };
-  } catch (error) {
-    if (error instanceof PasswordException) {
-      return { ok: false, error: { kind: "password" } };
-    }
-    return { ok: false, error: { kind: "unreadable", message: describe(error) } };
-  } finally {
-    await task.destroy();
+    pages.push(joinPieces(pieces));
+    page.cleanup();
   }
-}
-
-export type PdfPageCount = { readonly ok: true; readonly pages: number | undefined } | { readonly ok: false; readonly message: string };
-
-export async function countPdfPages(bytes: Uint8Array): Promise<PdfPageCount> {
-  const task = await openPdf(bytes);
-  try {
-    const document = await task.promise;
-    return { ok: true, pages: document.numPages };
-  } catch (error) {
-    if (error instanceof PasswordException) {
-      return { ok: true, pages: undefined };
-    }
-    return { ok: false, message: describe(error) };
-  } finally {
-    await task.destroy();
-  }
+  return pages;
 }
 
 export interface PdfMetadata {
@@ -138,18 +113,10 @@ export interface PdfMetadata {
   readonly makers: readonly string[];
 }
 
-export type PdfMetadataResult = { readonly ok: true; readonly metadata: PdfMetadata } | { readonly ok: false; readonly error: PdfPagesError };
-
-function filledText(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const text = value.replace(/\p{Cc}+/gu, " ").replace(/\s+/gu, " ").trim();
-  return text === "" ? undefined : text;
-}
+const noMetadata: PdfMetadata = { titles: [], makers: [] };
 
 function filledTexts(values: readonly unknown[]): string[] {
-  return values.map(filledText).filter((text) => text !== undefined);
+  return values.filter((value): value is string => typeof value === "string" && value.trim() !== "");
 }
 
 function xmpField(metadata: unknown, name: string): unknown {
@@ -160,24 +127,66 @@ function xmpField(metadata: unknown, name: string): unknown {
   return typeof get === "function" ? Reflect.apply(get, metadata, [name]) : undefined;
 }
 
-export async function readPdfMetadata(bytes: Uint8Array): Promise<PdfMetadataResult> {
-  const task = await openPdf(bytes);
+async function documentMetadata(document: PDFDocumentProxy): Promise<PdfMetadata> {
   try {
-    const document = await task.promise;
     const { info, metadata } = await document.getMetadata();
     const field = (name: string): unknown => Reflect.get(info, name);
     return {
-      ok: true,
-      metadata: {
-        titles: [...new Set(filledTexts([xmpField(metadata, "dc:title"), field("Title")]))],
-        makers: filledTexts([field("Producer"), field("Creator")]),
-      },
+      titles: [...new Set(filledTexts([xmpField(metadata, "dc:title"), field("Title")]))],
+      makers: filledTexts([field("Producer"), field("Creator")]),
     };
+  } catch {
+    return noMetadata;
+  }
+}
+
+function readFailure(error: unknown): PdfPagesError {
+  return error instanceof PasswordException ? { kind: "password" } : { kind: "unreadable", message: describe(error) };
+}
+
+async function readPdf<T>(bytes: Uint8Array, limit: number, read: (document: PDFDocumentProxy) => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: PdfPagesError }> {
+  await loadWorkerOnThisThread();
+  const task = getDocument(pdfDocumentOptions(bytes));
+  try {
+    const document = await task.promise;
+    if (document.numPages > limit) {
+      return { ok: false, error: { kind: "too-many-pages", pages: document.numPages, limit } };
+    }
+    return { ok: true, value: await read(document) };
+  } catch (error) {
+    return { ok: false, error: readFailure(error) };
+  } finally {
+    await task.destroy();
+  }
+}
+
+export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): Promise<PdfPagesResult> {
+  const result = await readPdf(bytes, limit, pageTexts);
+  return result.ok ? { ok: true, pages: result.value } : result;
+}
+
+export type PdfPagesAndMetadataResult =
+  | { readonly ok: true; readonly pages: string[]; readonly metadata: PdfMetadata }
+  | { readonly ok: false; readonly error: PdfPagesError };
+
+export async function extractPdfPagesAndMetadata(bytes: Uint8Array, limit = maxPdfPages): Promise<PdfPagesAndMetadataResult> {
+  const result = await readPdf(bytes, limit, async (document) => ({ pages: await pageTexts(document), metadata: await documentMetadata(document) }));
+  return result.ok ? { ok: true, ...result.value } : result;
+}
+
+export type PdfPageCount = { readonly ok: true; readonly pages: number | undefined } | { readonly ok: false; readonly message: string };
+
+export async function countPdfPages(bytes: Uint8Array): Promise<PdfPageCount> {
+  await loadWorkerOnThisThread();
+  const task = getDocument(pdfDocumentOptions(bytes));
+  try {
+    const document = await task.promise;
+    return { ok: true, pages: document.numPages };
   } catch (error) {
     if (error instanceof PasswordException) {
-      return { ok: false, error: { kind: "password" } };
+      return { ok: true, pages: undefined };
     }
-    return { ok: false, error: { kind: "unreadable", message: describe(error) } };
+    return { ok: false, message: describe(error) };
   } finally {
     await task.destroy();
   }

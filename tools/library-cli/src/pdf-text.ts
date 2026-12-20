@@ -1,4 +1,4 @@
-import { extractPdfPages } from "@kowhai/agent-runner";
+import { extractPdfPages } from "@kowhai/agent-runner/pdf-pages";
 import type { PdfReader } from "./read-library.ts";
 
 export const readPdfText: PdfReader = async (bytes) => {

@@ -10,6 +10,7 @@ import { useLibraryPapers } from "./hooks/use-library-papers";
 import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
+import { useSetReadingStatus } from "./hooks/use-reading-status";
 import { useRoute } from "./hooks/use-route";
 import { useShortcutSheet } from "./hooks/use-shortcut-sheet";
 import { useTabKeys } from "./hooks/use-tab-keys";
@@ -29,6 +30,7 @@ import { tabBeside } from "./reader/reader-tabs";
 import { ReaderMessages } from "./reader/ReaderMessages";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
+import { SearchPalette } from "./search/SearchPalette";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
 import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
@@ -52,6 +54,7 @@ export function App() {
   const claims = useExtractClaims();
   const waiting = useWaitingCount();
   const noted = usePapersWithNotes();
+  const readingStatus = useSetReadingStatus();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
   const askWaiting = useAgentAskWaiting();
@@ -221,11 +224,13 @@ export function App() {
               go("import");
             },
             noted,
+            reading: readingStatus,
             onShowReader: () => {
               go("reader");
             },
             onAttachPdf: async (paperId: string, file: File) =>
               window.kowhai.importer.attachPdf({ paperId, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
+            details: window.kowhai.library,
           })}
     />
   );
@@ -284,6 +289,11 @@ export function App() {
         <div ref={setToolSlot} className="reader-bar" hidden={!onReader} />
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
+      <SearchPalette
+        onShowReader={() => {
+          go("reader");
+        }}
+      />
       <PdfDrop enabled={onLibrary && !sampleLibrary} collections={collections} />
       <div className="app-body">
         <AppRail

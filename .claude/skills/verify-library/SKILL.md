@@ -26,12 +26,14 @@ The harness starts its own Electron process with a fresh `--user-data-dir` in th
 
 - All mapped features: `pnpm verify`
 - One feature: `pnpm verify --feature open-app` (repeat `--feature` for several)
+- One share of the features: `pnpm verify --shard=1/2` runs the first half in registration order, `--shard=2/2` the rest. It works with `--feature` too, splitting the named features. CI runs verify this way (decision 0033).
+- Which features a run would drive, without building or launching: `pnpm verify --list` (with `--shard` or `--feature` as needed).
 - Each feature is a function in the `features` object in `apps/desktop/verify/run.mjs`. Find elements by `data-testid` from `docs/feature-map.md`, never by position or text that a translation could change.
 - A new feature adds its driver there, its row in `docs/feature-map.md` and its file in `features/`, in the same pull request.
 
 ## Evidence
 
-Each run writes to `verify-artifacts/<UTC time>/` at the repo root (git-ignored), or to `--out <dir>`:
+Each run writes to `verify-artifacts/<UTC time>/` at the repo root (git-ignored), a shard to `verify-artifacts/<UTC time>-shard-<n>-of-<total>/`, or either to `--out <dir>`:
 
 - `report.md` and `report.json`: PASS or FAIL per check, with the actual value when a check fails.
 - One screenshot per feature after its action, and `<feature>-failure.png` when a driver throws.
@@ -46,8 +48,8 @@ The harness closes the app it started (killing only its own pid if close fails) 
 
 ## Helpers
 
-- `apps/desktop/verify/run.mjs`: the harness. Flags: `--feature <name>` (repeatable), `--out <dir>`, `--doctor`.
-- CI runs `pnpm verify` on Linux, and on macOS and Windows too for a release tag or a manual run (decision 0019), and uploads `verify-artifacts/` as `verify-<os>`.
+- `apps/desktop/verify/run.mjs`: the harness. Flags: `--feature <name>` (repeatable), `--shard <n>/<total>`, `--list`, `--out <dir>`, `--doctor`.
+- CI runs `pnpm verify` in two shards on Linux, and on macOS and Windows too for a release tag or a manual run (decision 0019), and uploads each shard's `verify-artifacts/` as `verify-<os>-<shard>` (decision 0033).
 
 ## Keeping it honest
 

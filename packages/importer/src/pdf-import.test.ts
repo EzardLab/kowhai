@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createMetadataLookup, type LookupResult, type MetadataLookup } from "./lookup";
-import { identifyPdf, maxLookups, pdfIdentifiers, pdfSha256, type PageTextReader } from "./pdf-import";
+import { charactersSearched, identifyPdf, maxLookups, pdfIdentifiers, pdfSha256, type PageTextReader } from "./pdf-import";
 import { doiOrgRecording, replayHttp } from "./testing";
 
 const recordings = ["nature14539", "arxiv-1706.03762", "arxiv-hep-th-9711200", "missing", "landing-page", "server-error"].map(doiOrgRecording);
@@ -52,6 +52,22 @@ describe("pdfIdentifiers", () => {
 
   it("does not join a DOI with the next sentence after a full stop", () => {
     expect(pdfIdentifiers(["doi:10.1038/nature14539.\nReceived 2014"])).toEqual([{ kind: "doi", doi: "10.1038/nature14539" }]);
+  });
+
+  it.each([
+    ["a DOI prefix repeated with no line break", "10.1234/".repeat(250_000)],
+    ["one DOI followed by two million dots", `10.1234/${".".repeat(2_000_000)}x`],
+    ["DOIs that almost break at a line end", `10.1234/${"-".repeat(290)} \t`.repeat(7000)],
+  ])("searches a hostile 2 MB page quickly: %s", (_name, page) => {
+    const started = performance.now();
+    pdfIdentifiers([page, page]);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it(`searches only the first ${String(charactersSearched)} characters of a page`, () => {
+    const far = `${" ".repeat(charactersSearched)}doi:10.1038/nature14539`;
+    expect(pdfIdentifiers([far])).toEqual([]);
+    expect(pdfIdentifiers([`Nature. doi:10.1038/nature14539 ${" ".repeat(charactersSearched)}`])).toEqual([{ kind: "doi", doi: "10.1038/nature14539" }]);
   });
 
   it("lists an arXiv DOI and the same arXiv stamp once", () => {

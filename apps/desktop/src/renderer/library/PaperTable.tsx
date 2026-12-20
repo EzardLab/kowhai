@@ -4,6 +4,8 @@ import { Icon, ReaderMark } from "../ui";
 import type { ColumnKey } from "./column-widths";
 import { PaperTableFrame } from "./PaperTableFrame";
 import type { LibraryPaper, PaperSort } from "./papers";
+import { ReadingMark } from "./ReadingStatus";
+import { readingOf } from "./reading-status";
 
 function showWholeItem(item: HTMLElement | null): void {
   window.requestAnimationFrame(() => {
@@ -19,7 +21,6 @@ export interface PaperTableProps {
   readonly detail: ReactNode;
   readonly onSort: (key: ColumnKey) => void;
   readonly onSelect: (paper: LibraryPaper) => void;
-  readonly onOpen: (paper: LibraryPaper) => void;
 }
 
 interface PaperLineProps {
@@ -28,10 +29,9 @@ interface PaperLineProps {
   readonly selected: boolean;
   readonly expanded: boolean;
   readonly onSelect: () => void;
-  readonly onOpen: () => void;
 }
 
-function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: PaperLineProps) {
+function PaperLine({ paper, hasNote, selected, expanded, onSelect }: PaperLineProps) {
   return (
     <button
       type="button"
@@ -46,7 +46,6 @@ function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: Pap
         onSelect();
         showWholeItem(event.currentTarget.parentElement);
       }}
-      onDoubleClick={onOpen}
     >
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
@@ -58,6 +57,7 @@ function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: Pap
       <span className="library-cell library-cell-meta library-cell-year">{paper.year ?? ""}</span>
       <span className="library-cell library-cell-meta library-cell-venue">{paper.venue ?? ""}</span>
       <span className="library-cell library-cell-marks">
+        <ReadingMark status={readingOf(paper)} />
         {hasNote ? (
           <span className="library-note" role="img" aria-label="有筆記" title="有筆記" data-testid="library-row-note">
             <Icon name="note" size={14} />
@@ -70,7 +70,7 @@ function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: Pap
   );
 }
 
-export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect, onOpen }: PaperTableProps) {
+export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect }: PaperTableProps) {
   return (
     <PaperTableFrame sort={sort} onSort={onSort}>
       <div className="library-rows" data-testid="library-rows">
@@ -83,9 +83,6 @@ export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, on
               expanded={paper.id === selectedId && detail !== null}
               onSelect={() => {
                 onSelect(paper);
-              }}
-              onOpen={() => {
-                onOpen(paper);
               }}
             />
             {paper.id === selectedId ? detail : null}

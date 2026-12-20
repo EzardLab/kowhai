@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { ImportedPaper } from "./csl";
 import { addImportedPapers } from "./library-import";
-import { addImportedPdf, addPdfWithGuessedTitle, attachFileToPaper, fileAttachRefusal, paperWithFile } from "./pdf-library";
+import type { PdfTitleHints } from "./pdf-metadata-title";
+import { addImportedPdf, attachFileToPaper, fileAttachRefusal, importedFileRefusal, importedPdfRefusal, paperWithFile, pdfPaperWithGuessedTitle } from "./pdf-library";
 
 function library(): { readonly library: Library; readonly memberId: string } {
   let tick = 0;
@@ -153,15 +154,46 @@ describe("fileAttachRefusal", () => {
   });
 });
 
-describe("addPdfWithGuessedTitle", () => {
+describe("importedPdfRefusal", () => {
+  it("says nothing when the PDF can be added, and why when it cannot, without changing the library", () => {
+    const { library: lib, memberId } = library();
+    expect(importedPdfRefusal(lib, memberId, deepLearning, fileA.sha256)).toBeUndefined();
+    addImportedPdf(lib, memberId, deepLearning, fileA);
+    expect(importedPdfRefusal(lib, memberId, attention, fileA.sha256)).toMatchObject({ kind: "already-in-library", paper: { doi: "10.1038/nature14539" } });
+    expect(importedPdfRefusal(lib, memberId, deepLearning, fileB.sha256)).toMatchObject({ kind: "has-other-file" });
+    expect(importedPdfRefusal(lib, "nobody", attention, fileB.sha256)).toMatchObject({ kind: "failed" });
+    expect(listPapers(lib)).toHaveLength(1);
+  });
+});
+
+describe("importedFileRefusal", () => {
+  it("finds the paper the way attachImportedFile does and changes nothing", () => {
+    const { library: lib, memberId } = library();
+    addImportedPapers(lib, memberId, [attention]);
+    expect(importedFileRefusal(lib, attention, fileB.sha256)).toBeUndefined();
+    expect(importedFileRefusal(lib, deepLearning, fileB.sha256)).toEqual({ kind: "not-in-library" });
+    addImportedPdf(lib, memberId, deepLearning, fileA);
+    expect(importedFileRefusal(lib, attention, fileA.sha256)).toMatchObject({ kind: "file-on-other-paper" });
+    expect(importedFileRefusal(lib, deepLearning, fileB.sha256)).toMatchObject({ kind: "has-other-file" });
+    expect(importedFileRefusal(lib, deepLearning, fileA.sha256)).toMatchObject({ kind: "already-attached" });
+    expect(paperWithFile(lib, fileB.sha256)).toBeUndefined();
+  });
+});
+
+describe("pdfPaperWithGuessedTitle", () => {
+  function addGuessed(lib: Library, memberId: string, fileName: string, hints: PdfTitleHints, file: { readonly sha256: string; readonly pageCount: number }) {
+    const titled = pdfPaperWithGuessedTitle(lib, memberId, fileName, hints, file.sha256);
+    return { titleFrom: titled.titleFrom, outcome: addImportedPdf(lib, memberId, titled.paper, file) };
+  }
+
   const noHints = { titles: [], makers: [] };
   const fileC = { sha256: "c".repeat(64), pageCount: 4 };
 
   it("adds two PDFs that carry the same template title as separate papers", () => {
     const { library: lib, memberId } = library();
     const template = { titles: ["Paper Title (use style: paper title)"], makers: ["Microsoft® Word for Microsoft 365"] };
-    const first = addPdfWithGuessedTitle(lib, memberId, "gas_dispersion.pdf", template, fileA);
-    const second = addPdfWithGuessedTitle(lib, memberId, "wind_loads.pdf", template, fileB);
+    const first = addGuessed(lib, memberId, "gas_dispersion.pdf", template, fileA);
+    const second = addGuessed(lib, memberId, "wind_loads.pdf", template, fileB);
     expect(first).toMatchObject({ titleFrom: "file-name", outcome: { kind: "added", paper: { csl: { title: "gas dispersion" } } } });
     expect(second).toMatchObject({ titleFrom: "file-name", outcome: { kind: "added", paper: { csl: { title: "wind loads" } } } });
     expect(listPapers(lib)).toHaveLength(2);
@@ -170,8 +202,8 @@ describe("addPdfWithGuessedTitle", () => {
   it("names a PDF after its file when its stored title matches a paper that has another file", () => {
     const { library: lib, memberId } = library();
     const shared = { titles: ["Quarterly progress notes"], makers: [] };
-    const first = addPdfWithGuessedTitle(lib, memberId, "notes_march.pdf", shared, fileA);
-    const second = addPdfWithGuessedTitle(lib, memberId, "notes_june.pdf", shared, fileB);
+    const first = addGuessed(lib, memberId, "notes_march.pdf", shared, fileA);
+    const second = addGuessed(lib, memberId, "notes_june.pdf", shared, fileB);
     expect(first).toMatchObject({ titleFrom: "pdf-metadata", outcome: { kind: "added", paper: { csl: { title: "Quarterly progress notes" } } } });
     expect(second).toMatchObject({ titleFrom: "file-name", outcome: { kind: "added", paper: { csl: { title: "notes june" } } } });
     expect(listPapers(lib).map((paper) => paper.sha256).sort()).toEqual([fileA.sha256, fileB.sha256]);
@@ -180,14 +212,14 @@ describe("addPdfWithGuessedTitle", () => {
   it("still attaches a PDF to a paper without a file that has its stored title", () => {
     const { library: lib, memberId } = library();
     addImportedPapers(lib, memberId, [{ csl: { type: "article", title: "Quarterly progress notes" } }]);
-    const outcome = addPdfWithGuessedTitle(lib, memberId, "notes_march.pdf", { titles: ["Quarterly progress notes"], makers: [] }, fileA);
+    const outcome = addGuessed(lib, memberId, "notes_march.pdf", { titles: ["Quarterly progress notes"], makers: [] }, fileA);
     expect(outcome).toMatchObject({ titleFrom: "pdf-metadata", outcome: { kind: "attached", paper: { sha256: fileA.sha256 } } });
     expect(listPapers(lib)).toHaveLength(1);
   });
 
   it("names a PDF after its file when it has no usable stored title", () => {
     const { library: lib, memberId } = library();
-    expect(addPdfWithGuessedTitle(lib, memberId, "Learning_to_rank.pdf", noHints, fileC)).toMatchObject({
+    expect(addGuessed(lib, memberId, "Learning_to_rank.pdf", noHints, fileC)).toMatchObject({
       titleFrom: "file-name",
       outcome: { kind: "added", paper: { csl: { title: "Learning to rank" } } },
     });
@@ -195,8 +227,8 @@ describe("addPdfWithGuessedTitle", () => {
 
   it("reports the same file as already in the library", () => {
     const { library: lib, memberId } = library();
-    addPdfWithGuessedTitle(lib, memberId, "a.pdf", noHints, fileA);
-    expect(addPdfWithGuessedTitle(lib, memberId, "b.pdf", noHints, fileA)).toMatchObject({ outcome: { kind: "already-in-library" } });
+    addGuessed(lib, memberId, "a.pdf", noHints, fileA);
+    expect(addGuessed(lib, memberId, "b.pdf", noHints, fileA)).toMatchObject({ outcome: { kind: "already-in-library" } });
     expect(listPapers(lib)).toHaveLength(1);
   });
 });

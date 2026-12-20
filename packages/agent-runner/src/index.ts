@@ -5,8 +5,6 @@ export type { CheckedClaim, ExtractClaimsError, ExtractClaimsOptions, ExtractCla
 export { jobSummary, quoteContextLength, runClaimsJob, toProposedClaim } from "./claims-job";
 export type { ClaimsJobError, ClaimsJobInput, ClaimsJobResult, ProposedWithCheck } from "./claims-job";
 export { splitPdfText } from "./page-text";
-export { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, maxPdfPages, PdfPagesFailure, readPdfMetadata } from "./pdf-pages";
-export type { PdfMetadata, PdfMetadataResult, PdfPageCount, PdfPagesError, PdfPagesResult, TextPiece } from "./pdf-pages";
 export { checkQuote, minQuoteLength, normalizeForQuote } from "./quote-check";
 export type { QuoteCheck } from "./quote-check";
 export { claudeArgs, runClaude } from "./run-claude";
@@ -30,3 +28,9 @@ export { classifyPapers, classifyPrompt, classifyTools, maxAbstractLength } from
 export type { ClassifyError, ClassifyFolder, ClassifyOptions, ClassifyPaper, ClassifyRequest, ClassifyResult } from "./classify";
 export { classifyPaperFor, classifySummary, defaultBatchSize, folderPaths, maxBatchSize, runClassifyJob, unfiledPaperIds } from "./classify-job";
 export type { ClassifyJobError, ClassifyJobInput, ClassifyJobResult, ClassifyOutcome, ClassifyReport, ClassifySkipReason } from "./classify-job";
+export { parseSummaryOutput, summaryJsonSchema, summarySentences } from "./boundaries/summary-output";
+export type { RawSentence, SummaryParse } from "./boundaries/summary-output";
+export { checkSentences, isSupported, summaryPrompt, summaryText, supportedSentences, writeSummary } from "./summary";
+export type { CheckedSentence, WriteSummaryError, WriteSummaryOptions, WriteSummaryResult } from "./summary";
+export { runSummaryJob, summaryJobLine } from "./summary-job";
+export type { SummaryJobError, SummaryJobInput, SummaryJobResult } from "./summary-job";

@@ -5,16 +5,17 @@ import { oneLine } from "./read-library.ts";
 
 export type JobCommand =
   | { readonly kind: "find-papers"; readonly topic: string }
-  | { readonly kind: "extract-claims"; readonly paper: string }
+  | { readonly kind: "extract-claims" | "summarize"; readonly paper: string }
   | { readonly kind: "tasks" };
 
 export type JobArgs = { readonly ok: true; readonly command: JobCommand } | { readonly ok: false; readonly message: string };
 
-const names: readonly string[] = ["find-papers", "extract-claims", "tasks"];
+const names: readonly string[] = ["find-papers", "extract-claims", "summarize", "tasks"];
 const maxTopic = 500;
 const shownTasks = 15;
 
 const stateNames: ReadonlyMap<string, string> = new Map([
+  ["queued", "waiting for a free slot"],
   ["succeeded", "finished"],
   ["cancelled", "stopped"],
   ["unfinished", "never finished (Kowhai closed, or another computer runs it)"],
@@ -29,6 +30,7 @@ export function jobUsage(program: string): string {
     "Start a job that Kowhai runs for a few minutes. It shows under 任務, and what it finds waits for the person:",
     `       ${program} find-papers "<topic>"      search the web for papers on a topic`,
     `       ${program} extract-claims <paper>     list the main claims of a paper that has a PDF`,
+    `       ${program} summarize <paper>          write a three-sentence summary of a paper that has a PDF`,
     `       ${program} tasks                      the latest jobs and how they ended`,
   ].join("\n");
 }
@@ -42,9 +44,9 @@ export function parseJobArgs(args: readonly string[]): JobArgs {
   if (kind === "tasks") {
     return rest.length === 0 ? { ok: true, command: { kind } } : { ok: false, message: "tasks takes nothing after it." };
   }
-  if (kind === "extract-claims") {
+  if (kind === "extract-claims" || kind === "summarize") {
     const [paper = "", ...others] = rest;
-    return paper === "" || others.length > 0 ? { ok: false, message: "extract-claims needs one paper." } : { ok: true, command: { kind, paper } };
+    return paper === "" || others.length > 0 ? { ok: false, message: `${kind} needs one paper.` } : { ok: true, command: { kind, paper } };
   }
   const topic = rest.join(" ").replace(/\s+/gu, " ").trim();
   return kind === "find-papers" && topic !== "" && topic.length <= maxTopic
@@ -86,9 +88,14 @@ async function startJob(channel: string, input: string, call: CallApp): Promise<
   if (reply === undefined) {
     return { ok: false, text: "Kowhai sent an answer this command does not understand." };
   }
-  return reply.ok
-    ? { ok: true, text: "Started, not finished. It takes a few minutes and shows in Kowhai under 任務.\nWhat it finds waits for the person to accept." }
-    : { ok: false, text: `Not started. ${oneLine(reply.message)}` };
+  if (!reply.ok) {
+    return { ok: false, text: `Not started. ${oneLine(reply.message)}` };
+  }
+  const started =
+    reply.place === undefined
+      ? "Started, not finished. It takes a few minutes"
+      : `Queued, number ${String(reply.place)} in line: Kowhai runs a few AI jobs at a time and starts this one when a running job ends. It then takes a few minutes`;
+  return { ok: true, text: `${started} and shows in Kowhai under 任務.\nWhat it finds waits for the person to accept.` };
 }
 
 export async function runJobCommand(command: JobCommand, call: CallApp): Promise<CommandResult> {
@@ -107,5 +114,5 @@ export async function runJobCommand(command: JobCommand, call: CallApp): Promise
     return { ok: false, text: "Kowhai sent a paper list this command does not understand." };
   }
   const paper = findPaperId(library, command.paper);
-  return paper.ok ? startJob("jobs:extract-claims", paper.value, call) : { ok: false, text: paper.message };
+  return paper.ok ? startJob(`jobs:${command.kind}`, paper.value, call) : { ok: false, text: paper.message };
 }

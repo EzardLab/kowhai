@@ -9,13 +9,6 @@ export const claims: ClaimsBridge = {
     }
     return value;
   },
-  cancel: async () => {
-    const value: unknown = await ipcRenderer.invoke(claimsChannels.cancel, null);
-    if (typeof value !== "boolean") {
-      throw new Error(`Main returned an unexpected answer for ${claimsChannels.cancel}`);
-    }
-    return value;
-  },
   running: async () => {
     const value: unknown = await ipcRenderer.invoke(claimsChannels.running, null);
     if (!isRunningPaper(value)) {

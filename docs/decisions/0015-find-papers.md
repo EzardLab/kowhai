@@ -37,6 +37,8 @@ The job ends with a summary such as `7 found, 3 proposed, 2 already known, 2 cou
 
 ## The screen (added later the same day)
 
+(One search at a time is replaced by the shared AI job queue in [0038](0038-ai-job-queue.md).)
+
 找論文 under 工作 starts a search and lists the found papers for review. Electron main runs one search at a time in a `FindPapersService` (`apps/desktop/src/main/find-papers-calls.ts`) with the importer's `createMetadataLookup(fetchHttp())`, a 15-minute limit and an `AbortController` behind "停止"; quitting the app stops a running search. Confirming and rejecting go through core as the library owner. For tests, `KOWHAI_LOOKUP_RECORDINGS` points main at a JSON file of recorded doi.org answers (`apps/desktop/e2e/fixtures/find-papers-lookup.json`, hand-written for the `10.5555` test DOIs) so the e2e test and the verify driver never reach the network.
 
 A rejected candidate keeps the agent's `reason` and gives the person's reason as `rejectionReason` (see [0009](0009-library-model.md)). The 找論文 card of a rejected paper shows both: the agent's reason under the title and "退回原因：…" below it.
@@ -49,4 +51,4 @@ A rejected candidate keeps the agent's `reason` and gives the person's reason as
 - `paperIds`: the source paper. No core change was needed: a job already has `paperIds`, so a candidate's job tells which paper it came from, and the 找到的論文 card says "與「<title>」相關".
 - `promptFor`: a prompt that fences the paper's title, authors, year, DOI or arXiv id, and up to 4000 characters of its abstract (CSL `abstract`) or the first page of its stored PDF, and asks for earlier work, later work and close competitors, never the paper itself. Runs of `-` are cut to one so text from the paper cannot close the fence.
 
-It shares `FindPapersService`, so only one search runs at a time and 停止 stops either kind. The job still matches found papers by DOI and arXiv id and reports those already in the library as `in-library`; the details list them as 已在書庫. A waiting candidate is also marked 已在書庫 when the importer's `paperFinder` matches it to a library paper, which adds a title-and-year match for papers stored without an identifier. No new external service: the web search is Claude Code's and the lookup is the same doi.org one.
+It shares `FindPapersService`, so only one search runs at a time and 停止 stops either kind (replaced by [0038](0038-ai-job-queue.md): searches queue, and each has its own 停止). The job still matches found papers by DOI and arXiv id and reports those already in the library as `in-library`; the details list them as 已在書庫. A waiting candidate is also marked 已在書庫 when the importer's `paperFinder` matches it to a library paper, which adds a title-and-year match for papers stored without an identifier. No new external service: the web search is Claude Code's and the lookup is the same doi.org one.

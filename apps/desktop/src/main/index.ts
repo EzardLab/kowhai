@@ -3,6 +3,7 @@ import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
+import { tasksChangedChannel } from "../shared/tasks";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
@@ -16,6 +17,10 @@ import { GoogleAccount } from "./google-account";
 import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
+import { readingStatusCall } from "./reading-status-calls";
+import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
+import { serveComparisons } from "./comparison-calls";
+import { electronComparisonExport } from "./comparisons-ipc";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
@@ -23,19 +28,33 @@ import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCa
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
-import { readPdfPageCount, readPdfPages, readPdfTitleHints } from "./pdf-page-reader";
+import { pdfImportReader, pdfPageReader } from "./pdf-page-reader";
+import { PdfParseClient } from "./pdf-parse-client";
+import { spawnPdfWorker } from "./pdf-worker-spawn";
+import { serveSearch } from "./search-calls";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
 import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
 import { relatedPapersCall } from "./related-papers-calls";
-import { tasksCall } from "./tasks-calls";
+import { JobScheduler, stopJobsForQuit } from "./job-scheduler";
+import { tasksCall, tasksStopAllCall, tasksStopCall } from "./tasks-calls";
+import { SummaryService, serveSummaries, summarizeJobCall } from "./summary-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
+import { serveCitations } from "./citation-calls";
+import { electronCitationDeps } from "./citations-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
+
+const pdfParser = new PdfParseClient(spawnPdfWorker);
+const { readPages: readPdfPages, readPageCount: readPdfPageCount } = pdfPageReader(pdfParser);
+const pdfImports = pdfImportReader(pdfParser);
+app.on("will-quit", () => {
+  pdfParser.close();
+});
 
 function loadAppIcon(): Electron.NativeImage {
   return nativeImage.createFromPath(appIconPath(app.getAppPath()));
@@ -178,8 +197,10 @@ function serveSync(host: LibraryHost): void {
 }
 
 interface AgentJobs {
+  readonly scheduler: JobScheduler;
   readonly findPapers: FindPapersService;
   readonly claims: ClaimsService;
+  readonly summaries: SummaryService;
 }
 
 interface OpenLibrary {
@@ -191,16 +212,17 @@ interface OpenLibrary {
 }
 
 function agentJobs(host: LibraryHost): AgentJobs {
-  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
-  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
-  app.on("will-quit", () => {
-    findPapers.cancel();
-    claims.cancel();
+  const scheduler = new JobScheduler();
+  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env }, scheduler);
+  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env }, scheduler);
+  const summaries = new SummaryService(host, { readPages: readPdfPages, env: process.env }, scheduler);
+  scheduler.onChange(() => {
+    sendToWindows(tasksChangedChannel, null);
   });
-  return { findPapers, claims };
+  return { scheduler, findPapers, claims, summaries };
 }
 
-async function startAgentSocket(host: LibraryHost, { findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
+async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims, summaries }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -212,7 +234,8 @@ async function startAgentSocket(host: LibraryHost, { findPapers, claims }: Agent
         libraryAgentCall(host, folderChangesCall),
         libraryAgentCall(host, findPapersJobCall(findPapers)),
         libraryAgentCall(host, extractClaimsJobCall(claims)),
-        libraryAgentCall(host, tasksCall([findPapers, claims])),
+        libraryAgentCall(host, summarizeJobCall(summaries)),
+        libraryAgentCall(host, tasksCall(scheduler)),
       ]),
     });
   } catch (error) {
@@ -237,18 +260,27 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveSync(host);
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveLibraryCall(ipcMain, host, collectionCall);
+  serveLibraryCall(ipcMain, host, readingStatusCall);
+  serveLibraryCall(ipcMain, host, paperDetailsCall);
+  serveLibraryCall(ipcMain, host, editPaperDetailsCall);
   serveReview(ipcMain, host);
+  serveComparisons(ipcMain, host, electronComparisonExport);
   serveClassify(ipcMain, host);
   serveFindPapers(ipcMain, host, jobs.findPapers);
   serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(ipcMain, host, jobs.claims);
-  serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims]));
+  serveSummaries(ipcMain, host, jobs.summaries);
+  serveLibraryCall(ipcMain, host, tasksCall(jobs.scheduler));
+  serveLibraryCall(ipcMain, host, tasksStopCall(jobs.scheduler));
+  serveLibraryCall(ipcMain, host, tasksStopAllCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
-  serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, readPdfTitleHints, metadataLookup));
+  serveLibraryCall(ipcMain, host, importPdfCall(pdfImports.readPages, pdfImports.readTitleHints, metadataLookup));
   serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
   serveReader(ipcMain, host);
+  serveSearch(ipcMain, host, readPdfPages);
+  serveCitations(ipcMain, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
@@ -262,6 +294,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
     event.preventDefault();
     void runQuitSteps(
       [
+        { name: "AI jobs", run: () => stopJobsForQuit(jobs.scheduler) },
         { name: "agent socket", run: () => agents?.close() ?? Promise.resolve() },
         { name: "library", run: () => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }) },
         { name: "library lock", run: () => lock.release() },

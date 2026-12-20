@@ -8,7 +8,7 @@ export interface PageRange {
 export type ReadCommand =
   | { readonly kind: "papers"; readonly words: readonly string[]; readonly folder?: string; readonly limit: number }
   | { readonly kind: "folders" }
-  | { readonly kind: "paper" | "annotations" | "note" | "claims"; readonly paper: string }
+  | { readonly kind: "paper" | "annotations" | "note" | "claims" | "summary"; readonly paper: string }
   | { readonly kind: "text"; readonly paper: string; readonly pages?: PageRange; readonly find?: string };
 
 export type ReadArgs = { readonly ok: true; readonly command: ReadCommand } | { readonly ok: false; readonly message: string };
@@ -24,6 +24,7 @@ export function readUsage(program: string): string {
     `       ${program} annotations <paper>                                the person's highlights and comments`,
     `       ${program} note <paper>                                       the person's note, as Markdown`,
     `       ${program} claims <paper>                                     claims agents proposed, and which a person confirmed`,
+    `       ${program} summary <paper>                                    the paper's AI summary, and whether a person confirmed it`,
     "",
     "<paper> is an id from `papers`, the start of one, a DOI or an arXiv id. These commands only read.",
   ].join("\n");
@@ -82,6 +83,7 @@ export function parseReadArgs(args: readonly string[]): ReadArgs {
     case "annotations":
     case "note":
     case "claims":
+    case "summary":
     case "text": {
       const [paper, ...extra] = rest;
       if (paper === undefined || extra.length > 0) {

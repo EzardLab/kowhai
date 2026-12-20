@@ -15,6 +15,7 @@ import {
   listMembers,
   listPaperCandidates,
   listPapers,
+  listVisibleAnnotations,
   paperNote,
   proposeClaims,
   proposePapers,
@@ -134,6 +135,21 @@ describe("annotations", () => {
     value(addAnnotation(library, ezard.id, { paperId, kind: "note", page: 0, rects: [], color: "#F2B705", visibility: "private" }));
     expect(listAnnotations(library, paperId, ezard.id)).toHaveLength(1);
     expect(listAnnotations(library, paperId, other.id)).toHaveLength(0);
+  });
+
+  it("lists every annotation a member can see across the library in one call", () => {
+    const { library, ezard, paperId } = seeded();
+    const other = value(addMember(library, { name: "Other", color: "#000000" }));
+    const second = value(addPaper(library, ezard.id, { csl: { type: "article", title: "Second" } }));
+    const base = { kind: "highlight" as const, rects: [], color: "#F2B705" };
+    const later = value(addAnnotation(library, ezard.id, { ...base, paperId: second.id, page: 0 }));
+    const mine = value(addAnnotation(library, ezard.id, { ...base, paperId, page: 2, visibility: "private" }));
+    const theirs = value(addAnnotation(library, other.id, { ...base, paperId, page: 1, visibility: "private" }));
+    const shared = value(addAnnotation(library, other.id, { ...base, paperId, page: 3 }));
+    expect(listVisibleAnnotations(library, ezard.id)).toEqual([mine, shared, later]);
+    expect(listVisibleAnnotations(library, other.id)).toEqual([theirs, shared, later]);
+    value(removePaper(library, paperId));
+    expect(listVisibleAnnotations(library, ezard.id)).toEqual([later]);
   });
 
   it("keeps text box, image and ink annotations with their shapes", () => {

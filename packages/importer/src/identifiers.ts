@@ -89,7 +89,7 @@ export function parseIdentifier(input: string): Identifier | undefined {
   return arxiv === undefined ? undefined : { kind: "arxiv", ...arxiv };
 }
 
-const doiInText = /\b10\.\d{4,9}\/[^\s"<>]+/g;
+const doiInText = /\b10\.\d{4,9}\/[^\s"<>]{1,300}/g;
 const arxivInText = /(?:arxiv:\s*|arxiv\.org\/(?:abs|pdf)\/)(\d{4}\.\d{4,5}(?:v\d+)?|[a-zA-Z-]+(?:\.[A-Za-z]{2})?\/\d{7}(?:v\d+)?)/gi;
 
 interface FoundAt {

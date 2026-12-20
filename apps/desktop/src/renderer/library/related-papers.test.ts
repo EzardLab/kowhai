@@ -3,16 +3,13 @@ import type { FindPapersReport } from "../../shared/find-papers";
 import { createRelatedStore, inLibraryRows, relatedButton, relatedLine } from "./related-papers";
 
 describe("relatedButton", () => {
-  it("is ready when no search runs", () => {
-    expect(relatedButton({ paperId: "p1", runningHere: null })).toEqual({ kind: "ready" });
+  it("is ready while no search runs for this paper, even when other jobs run", () => {
+    expect(relatedButton(null)).toEqual({ kind: "ready" });
   });
 
-  it("shows the running search on its own paper", () => {
-    expect(relatedButton({ paperId: "p1", runningHere: "p1" })).toEqual({ kind: "running-here" });
-  });
-
-  it("waits for the search on another paper to finish", () => {
-    expect(relatedButton({ paperId: "p1", runningHere: "p2" })).toEqual({ kind: "disabled", why: "AI 正在找另一篇論文的相關論文，請等它完成。" });
+  it("shows this paper's own search running or queued", () => {
+    expect(relatedButton({ kind: "running", id: "j" })).toEqual({ kind: "running-here", id: "j" });
+    expect(relatedButton({ kind: "queued", id: "q", place: 1 })).toEqual({ kind: "queued-here", id: "q", place: 1 });
   });
 });
 
@@ -52,17 +49,15 @@ describe("inLibraryRows", () => {
 });
 
 describe("createRelatedStore", () => {
-  it("keeps the running paper and the last report of each paper across remounts", () => {
+  it("keeps the last report of each paper across remounts", () => {
     const store = createRelatedStore();
     let calls = 0;
     const stop = store.subscribe(() => {
       calls += 1;
     });
     store.begin("p1");
-    expect(store.get()).toMatchObject({ running: "p1" });
     expect(store.get().reports.get("p1")).toBeUndefined();
     store.finish("p1", report);
-    expect(store.get().running).toBeNull();
     expect(store.get().reports.get("p1")).toBe(report);
     store.fail("p2", "boom");
     expect(store.get().errors.get("p2")).toBe("boom");
