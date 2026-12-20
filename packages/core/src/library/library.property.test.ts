@@ -5,13 +5,17 @@ import {
   addAnnotation,
   addMember,
   addPaper,
+  addComparisonQuestion,
   addToPaperCollection,
+  createComparison,
   createPaperCollection,
   editPaperDetails,
   finishJob,
   getReadingStatus,
   listAnnotations,
   listClaims,
+  listComparisonCells,
+  listComparisons,
   listJobs,
   listMembers,
   listPaperCandidates,
@@ -21,10 +25,12 @@ import {
   listVisibleAnnotations,
   paperNote,
   proposeClaims,
+  proposeComparisonCells,
   proposePapers,
   proposeSummary,
   readingStatuses,
   rejectClaim,
+  rejectComparisonCell,
   rejectPaperCandidate,
   rejectSummary,
   removeAnnotation,
@@ -39,6 +45,7 @@ import {
   startReading,
   updateAnnotation,
   verifyClaim,
+  verifyComparisonCell,
   verifyPaperCandidate,
   verifySummary,
 } from "./index";
@@ -58,6 +65,11 @@ const opKinds = [
   "claims",
   "verify-claim",
   "reject-claim",
+  "comparison",
+  "question",
+  "cells",
+  "verify-cell",
+  "reject-cell",
   "summary",
   "verify-summary",
   "reject-summary",
@@ -122,6 +134,10 @@ function run(libraries: readonly Library[], op: Op): void {
   const annotation = paper === undefined || member === undefined ? undefined : pick(listAnnotations(library, paper.id, member.id), op.pick);
   const job = pick(listJobs(library), op.pick);
   const pendingClaim = pick(listClaims(library).filter((claim) => claim.state === "pending"), op.pick);
+  const comparison = pick(listComparisons(library), op.other);
+  const question = comparison === undefined ? undefined : pick(comparison.questions, op.pick);
+  const row = comparison === undefined ? undefined : pick(comparison.paperIds, op.page);
+  const pendingCell = pick(listComparisonCells(library).filter((cell) => cell.state === "pending"), op.pick);
   const pendingSummary = pick(listSummaries(library).filter((summary) => summary.state === "pending"), op.pick);
   const pendingCandidate = pick(listPaperCandidates(library).filter((candidate) => candidate.state === "pending"), op.pick);
   const paperCollection = pick(listPaperCollections(library), op.other);
@@ -196,6 +212,31 @@ function run(libraries: readonly Library[], op: Op): void {
     case "reject-claim":
       if (pendingClaim?.state === "pending" && member !== undefined) {
         rejectClaim(library, pendingClaim, member, op.text);
+      }
+      return;
+    case "comparison":
+      if (member !== undefined) {
+        createComparison(library, member.id, { name: op.text, paperIds: paper === undefined ? [] : [paper.id], questions: [op.text] });
+      }
+      return;
+    case "question":
+      if (member !== undefined && comparison !== undefined) {
+        addComparisonQuestion(library, member.id, comparison.id, op.text);
+      }
+      return;
+    case "cells":
+      if (job !== undefined && comparison !== undefined && question !== undefined && row !== undefined) {
+        proposeComparisonCells(library, { jobId: job.id, comparisonId: comparison.id, cells: [{ paperId: row, questionId: question.id, text: op.text, page: op.page, quote }] });
+      }
+      return;
+    case "verify-cell":
+      if (pendingCell?.state === "pending" && member !== undefined) {
+        verifyComparisonCell(library, pendingCell, member, op.pick % 2 === 0 ? { text: op.text } : undefined);
+      }
+      return;
+    case "reject-cell":
+      if (pendingCell?.state === "pending" && member !== undefined) {
+        rejectComparisonCell(library, pendingCell, member, op.text);
       }
       return;
     case "summary":
@@ -302,6 +343,8 @@ function snapshot(library: Library): unknown {
     annotations: papers.map((paper) => members.map((member) => listAnnotations(library, paper.id, member.id))),
     jobs: listJobs(library),
     claims: listClaims(library),
+    comparisons: listComparisons(library),
+    cells: listComparisonCells(library),
     summaries: listSummaries(library),
     candidates: listPaperCandidates(library),
     collections: listPaperCollections(library),
@@ -416,6 +459,21 @@ describe("library merge", () => {
     );
   }, 30_000);
 
+  it("an agent's comparison cell only becomes verified through a member's review", () => {
+    fc.assert(
+      fc.property(fc.array(opArbitrary.filter((op) => op.kind !== "verify-cell"), { minLength: 10, maxLength: 120, size: "max" }), (ops) => {
+        const libraries = [replica(0), replica(1), replica(2)];
+        for (const op of ops) {
+          run(libraries, op);
+        }
+        for (const library of libraries) {
+          expect(listComparisonCells(library, { state: "verified" })).toEqual([]);
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+
   it("restoring a saved version brings back every list, and devices still agree after they sync", () => {
     fc.assert(
       fc.property(
@@ -438,7 +496,7 @@ describe("library merge", () => {
           const restored = restoreLibrary(device, version);
           expect(restored.ok).toBe(true);
           expect(snapshot(device)).toEqual(saved);
-          for (const name of ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "paperSummaries"]) {
+          for (const name of ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "paperSummaries", "comparisons", "comparisonCells"]) {
             expect(device.doc.getMap(name).toJSON()).toEqual(version.doc.getMap(name).toJSON());
           }
           const again = restoreLibrary(device, version);

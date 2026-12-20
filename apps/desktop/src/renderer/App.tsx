@@ -30,6 +30,7 @@ import { tabBeside } from "./reader/reader-tabs";
 import { ReaderMessages } from "./reader/ReaderMessages";
 import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
+import { SearchPalette } from "./search/SearchPalette";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
 import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
@@ -288,6 +289,11 @@ export function App() {
         <div ref={setToolSlot} className="reader-bar" hidden={!onReader} />
       </header>
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
+      <SearchPalette
+        onShowReader={() => {
+          go("reader");
+        }}
+      />
       <PdfDrop enabled={onLibrary && !sampleLibrary} collections={collections} />
       <div className="app-body">
         <AppRail

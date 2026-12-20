@@ -10,6 +10,7 @@ import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
 import type { AgentTerminalBridge } from "./agent-terminal";
 import { isReadingStatus, type ReadingStatus, type ReadingStatusAction, type ReadingStatusOutcome } from "./reading-status-api";
+import type { SearchBridge } from "./search";
 import type { CitationsBridge } from "./citations";
 
 export type AgentSelfTestResult =
@@ -153,6 +154,7 @@ export interface KowhaiBridge {
   readonly tasks: TasksBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
+  readonly search: SearchBridge;
   readonly citations: CitationsBridge;
 }
 

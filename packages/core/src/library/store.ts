@@ -23,7 +23,7 @@ export function withOrigin(library: Library, origin: unknown): Library {
   return Object.freeze({ ...library, origin });
 }
 
-export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions", "removalSuggestions", "paperSummaries"] as const;
+export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions", "removalSuggestions", "paperSummaries", "comparisons", "comparisonCells"] as const;
 export type Collection = (typeof collections)[number];
 
 export function collection(library: Library, name: Collection): Y.Map<unknown> {
