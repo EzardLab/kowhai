@@ -165,6 +165,53 @@ test("double-clicking a paper in the library opens it in a new tab", async () =>
   }
 });
 
+test("double-clicking a paper opens it even when its first click moves the line", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-double-click-moves-"));
+  const app = await electron.launch({ args: [".", `--user-data-dir=${userDataDir}`] });
+  try {
+    const window = await app.firstWindow();
+    await wideWindow(app, window);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 600));
+    await expect.poll(() => window.evaluate<number>("innerHeight")).toBe(600);
+    const tabs = window.getByTestId("reader-tab");
+    const row = (name: RegExp) => window.getByTestId("library-rows").getByRole("button", { name });
+    await openFile(window, "eight-page-paper.pdf");
+    await openFile(window, "sample-paper.pdf");
+    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
+    await expect(tabs).toHaveCount(1);
+
+    await window.getByTestId("nav-library").click();
+    await row(/eight-page-paper/u).click();
+    await expect(window.getByTestId("paper-detail")).toBeVisible();
+    const scrolledDown = await window.evaluate<number>(`(() => {
+      const list = document.querySelector(".library-list");
+      list.scrollTop = list.scrollHeight;
+      return list.scrollTop;
+    })()`);
+    expect(scrolledDown).toBeGreaterThan(40);
+    await row(/eight-page-paper/u).dblclick();
+    await expect(tabs).toHaveText(["sample-paper.pdf", "eight-page-paper.pdf"]);
+    await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+
+    await tabOf(window, "eight-page-paper.pdf").getByTestId("reader-tab-close").click();
+    await expect(tabs).toHaveCount(1);
+    await window.getByTestId("nav-library").click();
+    await row(/sample-paper/u).click();
+    await expect(row(/sample-paper/u)).toHaveAttribute("aria-expanded", "true");
+    await row(/eight-page-paper/u).dblclick();
+    await expect(tabs).toHaveText(["sample-paper.pdf", "eight-page-paper.pdf"]);
+    await expect(window.getByTestId("open-pdf-name")).toHaveText("eight-page-paper.pdf");
+    await window.getByTestId("nav-library").click();
+    await expect(row(/eight-page-paper/u)).toHaveAttribute("aria-expanded", "true");
+    await expect(row(/sample-paper/u)).toHaveAttribute("aria-expanded", "false");
+    await expect(window.getByTestId("reader-error")).toHaveCount(0);
+  } finally {
+    await app.close();
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
 test("Ctrl+Tab goes round the tabs and Ctrl+W closes one, also from inside the PDF", async () => {
   test.setTimeout(120_000);
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-e2e-tab-keys-"));
