@@ -56,8 +56,9 @@ test("a conversation starts a search that shows in 任務 and waits for the pers
   await window.getByTestId("nav-tasks").click();
   await openTalk(window);
   await say(window, "run kowhai-library find-papers loop twins");
-  await expect(talk(window)).toContainText("Started, not finished");
   const item = window.getByTestId("task-item");
+  await expect(item.getByTestId("task-subject")).toHaveText("loop twins", { timeout: 15_000 });
+  await expect(talk(window)).toContainText("Started, not finished");
   await expect(item).toHaveAttribute("data-state", "succeeded", { timeout: 15_000 });
   await expect(item.getByTestId("task-subject")).toHaveText("loop twins");
   await expect(item.getByTestId("task-result")).toHaveText("AI 提出 3 篇論文，3 個等你確認。");

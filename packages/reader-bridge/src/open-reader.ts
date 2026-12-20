@@ -1,7 +1,7 @@
 import { parseAnnotationIds, parseReaderAnnotations, type ReaderAnnotation } from "./annotation";
 import { anchorQuote, type PageLayout } from "./anchor";
 import { readPageCount, readPageLayout, readPageText } from "./boundaries/page-text";
-import { readerViewControls, setSidebarOpen, watchReaderKeys, watchViewContextMenus, whenInitialized } from "./boundaries/reader-view";
+import { readerViewControls, setSidebarOpen, settleViewerLocation, watchReaderKeys, watchViewContextMenus, whenInitialized } from "./boundaries/reader-view";
 import { styleReader } from "./boundaries/reader-style";
 import { readerCss } from "./reader-css";
 import { isHistoryShortcut, isTypingTarget, readerShortcut, type ReaderShortcut } from "./shortcuts";
@@ -169,6 +169,9 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     navigate: (location) => {
       whenShown(frame)
         .then(() => reader.navigate(location))
+        .then(() => {
+          settleViewerLocation(reader);
+        })
         .catch(request.onError);
     },
     pageText: (page) => {
@@ -185,6 +188,7 @@ export function openReader(frame: HTMLIFrameElement, request: OpenReaderRequest)
     show: (readerId) => {
       reader.navigate({ annotationID: readerId });
       reader.setSelectedAnnotations([readerId]);
+      settleViewerLocation(reader);
     },
     setSpreadMode: (mode) => {
       try {

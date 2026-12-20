@@ -108,6 +108,22 @@ function linesUp(rects, box) {
   return Math.abs(x1 - box.x) < 1 && Math.abs(x2 - (box.x + box.width)) < 2 && y1 < box.baseline && y2 > box.baseline + box.height / 2;
 }
 
+async function lineOnScreen(window, text) {
+  const line = window
+    .frameLocator('[data-testid="reader-frame"]')
+    .frameLocator('iframe[src*="viewer.html"]')
+    .locator('.page[data-page-number="6"] .textLayer span', { hasText: text })
+    .first();
+  if ((await line.count()) === 0) {
+    return false;
+  }
+  return line.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const view = element.ownerDocument.defaultView;
+    return view !== null && box.bottom > 0 && box.top < view.innerHeight && box.right > 0 && box.left < view.innerWidth;
+  });
+}
+
 export async function relocateAnnotationFeature({ evidence }) {
   const userDataDir = await mkdtemp(join(tmpdir(), "kowhai-verify-relocate-"));
   const sha256 = createHash("sha256").update(await readFile(paperFile)).digest("hex");
@@ -130,6 +146,7 @@ export async function relocateAnnotationFeature({ evidence }) {
     await moving.getByTestId("annotation-relocate").click();
     const moved = await waitFor(async () => (await moving.getAttribute("data-page")) === "6" && (await moving.getAttribute("data-relocate")) === "no");
     const selected = await waitFor(async () => (await selectedMarkText(current.window)).includes(lineOnPageSix));
+    const onScreen = await waitFor(() => lineOnScreen(current.window, lineOnPageSix), 30_000);
     const place = await storedRects(current.window, sha256);
     const box = await lineBox(current.window, 5, lineOnPageSix);
     shots.push(await evidence.screenshot(current.window, "relocate-moved.png"));
@@ -152,6 +169,7 @@ export async function relocateAnnotationFeature({ evidence }) {
       checks: [
         { name: "both stored highlights are marked 需重新定位 when the paper opens", pass: bothMarked },
         { name: "重新定位 moves the first one to 第 6 頁 and selects it in zotero/reader", pass: moved && selected, actual: { moved, selected } },
+        { name: "the PDF shows the moved line on page 6", pass: onScreen },
         { name: "its new rectangle covers the words on page 6", pass: place?.page === 5 && linesUp(place.rects, box), actual: { place, box } },
         {
           name: "words that are on no page say so and offer no 重新定位",

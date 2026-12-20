@@ -75,7 +75,9 @@ test("finds a highlight that lost its place by its words and keeps the new place
     await expect(moving).toHaveAttribute("data-relocate", "no");
     await expect(moving.getByTestId("annotation-relocate")).toHaveCount(0);
     await expect.poll(() => selectedZoteroText(opened.window)).toContain(lineOnPageSix);
-    await expect(viewerOf(opened.window).viewer.locator(".textLayer span", { hasText: lineOnPageSix }).first()).toBeInViewport();
+    const pageSix = viewerOf(opened.window).viewer.locator('.page[data-page-number="6"]');
+    await expect(pageSix.locator(".textLayer span").first()).toBeVisible({ timeout: 30_000 });
+    await expect(pageSix.locator(".textLayer span", { hasText: lineOnPageSix }).first()).toBeInViewport();
     await opened.window.screenshot({ path: test.info().outputPath("relocate-moved.png") });
 
     await missing.getByTestId("annotation-relocate").click();
