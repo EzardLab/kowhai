@@ -83,6 +83,7 @@ test("Enter opens the selected paper in its tab", async () => {
     await window.getByTestId("home-tab").getByRole("tab").click();
     const eightPage = window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u });
     await expect(eightPage).toBeVisible();
+    console.log("focused before keys:", await window.evaluate("document.activeElement?.outerHTML.slice(0, 160) ?? 'none'"));
     for (let step = 0; step < 2 && (await eightPage.getAttribute("data-selected")) !== "true"; step += 1) {
       await window.keyboard.press("j");
     }

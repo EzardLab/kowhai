@@ -64,7 +64,7 @@ export async function libraryKeyboardFeature({ evidence }) {
     shots.push(await evidence.screenshot(window, "library-keyboard-details.png"));
 
     await window.keyboard.press("/");
-    const searchFocused = await window.getByTestId("library-search").evaluate((input) => input === document.activeElement);
+    const searchFocused = await window.getByTestId("library-search").evaluate((input) => input === input.ownerDocument.activeElement);
     await window.keyboard.type("jk");
     const typed = await window.getByTestId("library-search").inputValue();
     shots.push(await evidence.screenshot(window, "library-keyboard-search.png"));

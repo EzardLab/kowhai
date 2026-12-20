@@ -7,6 +7,9 @@ export function useLibraryKeys(active: boolean, onKey: (key: LibraryKey) => void
     if (!active) {
       return undefined;
     }
+    if (document.activeElement instanceof HTMLIFrameElement) {
+      document.activeElement.blur();
+    }
     const listen = (event: KeyboardEvent): void => {
       if (event.defaultPrevented) {
         return;
