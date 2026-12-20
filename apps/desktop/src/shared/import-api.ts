@@ -10,8 +10,10 @@ export interface ImportReport {
   readonly folders?: readonly string[];
   readonly pdfs?: ImportedPdfCount;
   readonly paperIds?: readonly string[];
-  readonly fromFileName?: boolean;
+  readonly titleGuessedFrom?: GuessedTitleSource;
 }
+
+export type GuessedTitleSource = "pdf-metadata" | "file-name";
 
 export interface ImportedPdfCount {
   readonly added: number;
@@ -67,6 +69,8 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 const isPdfCount = (value: unknown): value is ImportedPdfCount =>
   typeof value === "object" && value !== null && isCount(Reflect.get(value, "added")) && isCount(Reflect.get(value, "missing"));
 
+const isGuessedTitleSource = (value: unknown): value is GuessedTitleSource => value === "pdf-metadata" || value === "file-name";
+
 export function isImportReport(value: unknown): value is ImportReport {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -75,12 +79,12 @@ export function isImportReport(value: unknown): value is ImportReport {
   const folders: unknown = Reflect.get(value, "folders");
   const pdfs: unknown = Reflect.get(value, "pdfs");
   const paperIds: unknown = Reflect.get(value, "paperIds");
-  const fromFileName: unknown = Reflect.get(value, "fromFileName");
+  const titleGuessedFrom: unknown = Reflect.get(value, "titleGuessedFrom");
   return (
     (folders === undefined || isStringList(folders)) &&
     (pdfs === undefined || isPdfCount(pdfs)) &&
     (paperIds === undefined || isStringList(paperIds)) &&
-    (fromFileName === undefined || typeof fromFileName === "boolean") &&
+    (titleGuessedFrom === undefined || isGuessedTitleSource(titleGuessedFrom)) &&
     isStringList(Reflect.get(value, "added")) &&
     isStringList(Reflect.get(value, "repeated")) &&
     Array.isArray(problems) &&

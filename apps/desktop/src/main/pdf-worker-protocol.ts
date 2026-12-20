@@ -1,4 +1,9 @@
-export type PdfTask = "pages" | "count";
+export type PdfTask = "pages" | "count" | "metadata";
+
+export interface PdfTitleMetadata {
+  readonly titles: readonly string[];
+  readonly makers: readonly string[];
+}
 
 export interface PdfWorkerRequest {
   readonly id: number;
@@ -23,6 +28,7 @@ export type PdfParseError =
 export type PdfWorkerAnswer =
   | { readonly task: "pages"; readonly ok: true; readonly pages: readonly string[] }
   | { readonly task: "count"; readonly ok: true; readonly pages: number | undefined }
+  | { readonly task: "metadata"; readonly ok: true; readonly pages: readonly string[]; readonly metadata: PdfTitleMetadata }
   | { readonly ok: false; readonly error: PdfWorkerError };
 
 export interface PdfWorkerReply {
@@ -35,6 +41,8 @@ export const maxPageCharacters = 1_000_000;
 export const maxTextCharacters = 50_000_000;
 export const maxMessageCharacters = 1000;
 export const maxReplyPages = 2000;
+export const maxMetadataTexts = 4;
+export const maxMetadataCharacters = 1000;
 
 const headerWindow = 1024;
 const header = [0x25, 0x50, 0x44, 0x46];
@@ -68,6 +76,11 @@ export function tooMuchText(pages: readonly string[]): PdfWorkerError | undefine
     characters += page.length;
   }
   return characters > maxTextCharacters ? { kind: "too-much-text", characters, limit: maxTextCharacters } : undefined;
+}
+
+export function boundedMetadata(metadata: PdfTitleMetadata): PdfTitleMetadata {
+  const bound = (texts: readonly string[]): string[] => texts.slice(0, maxMetadataTexts).map((text) => text.slice(0, maxMetadataCharacters));
+  return { titles: bound(metadata.titles), makers: bound(metadata.makers) };
 }
 
 export function shortMessage(message: string): string {

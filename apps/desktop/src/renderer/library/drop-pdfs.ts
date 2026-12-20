@@ -1,5 +1,5 @@
 import type { CollectionOutcome } from "../../shared/collections-api";
-import type { ImportReport } from "../../shared/import-api";
+import type { GuessedTitleSource, ImportReport } from "../../shared/import-api";
 
 export interface DroppedFile {
   readonly name: string;
@@ -41,11 +41,21 @@ export function isDone(line: DropLine): boolean {
   return line.state !== "waiting" && line.state !== "adding";
 }
 
+function guessNote(source: GuessedTitleSource | undefined): string {
+  switch (source) {
+    case undefined:
+      return "";
+    case "pdf-metadata":
+      return "。前幾頁找不到 DOI 或 arXiv 編號，先用 PDF 檔內記的標題";
+    case "file-name":
+      return "。前幾頁找不到 DOI 或 arXiv 編號，先用檔名當標題";
+  }
+}
+
 export function reportLine(line: DropLine, report: ImportReport): DropLine {
   const added = report.added[0];
   if (added !== undefined) {
-    const detail = report.fromFileName === true ? `已加入「${added}」。前幾頁找不到 DOI 或 arXiv 編號，先用檔名當標題` : `已加入「${added}」`;
-    return { ...line, state: "added", detail };
+    return { ...line, state: "added", detail: `已加入「${added}」${guessNote(report.titleGuessedFrom)}` };
   }
   const repeated = report.repeated[0];
   if (repeated !== undefined) {

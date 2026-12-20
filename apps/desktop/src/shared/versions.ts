@@ -29,6 +29,7 @@ export interface VersionsBridge {
   readonly save: (label: string) => Promise<VersionSummary>;
   readonly restore: (id: string) => Promise<RestoreOutcome>;
   readonly exportFolder: () => Promise<ExportOutcome>;
+  readonly onChanged: (listener: () => void) => () => void;
 }
 
 export const versionChannels = {
@@ -36,6 +37,7 @@ export const versionChannels = {
   save: "versions:save",
   restore: "versions:restore",
   exportFolder: "versions:export-folder",
+  changed: "versions:changed",
 } as const;
 
 const reasons: readonly unknown[] = ["manual", "auto", "before-restore"];
