@@ -8,6 +8,7 @@ import type { ClaimsBridge } from "./claims";
 import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
 import type { AgentTerminalBridge } from "./agent-terminal";
+import type { CitationsBridge } from "./citations";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -146,6 +147,7 @@ export interface KowhaiBridge {
   readonly tasks: TasksBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
+  readonly citations: CitationsBridge;
 }
 
 export const ipcChannels = {

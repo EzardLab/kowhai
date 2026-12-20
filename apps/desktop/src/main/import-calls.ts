@@ -6,10 +6,13 @@ import {
   attachFileToPaper,
   attachImportedFile,
   fileAttachRefusal,
+  importedFileRefusal,
+  importedPdfRefusal,
   fileImportedCollections,
   findIdentifiers,
   identifyPdf,
   pagesSearched,
+  paperFromFileName,
   parseZoteroExport,
   type ExportResult,
   type FileAttachOutcome,
@@ -110,14 +113,17 @@ async function attachExportFiles(
       missing.push({ where: paperLabel(paper), message: `匯出資料夾裡找不到它的 PDF（${attachment.paths.join("、")}）` });
       continue;
     }
-    const outcome = attachImportedFile(host.library, paper, { sha256: sha256Of(bytes) });
+    const sha256 = sha256Of(bytes);
+    const refused = importedFileRefusal(host.library, paper, sha256);
+    if (refused === undefined || refused.kind === "already-attached") {
+      await host.savePaperFile(bytes);
+    }
+    const outcome = refused ?? attachImportedFile(host.library, paper, { sha256 });
     switch (outcome.kind) {
       case "attached":
-        await host.savePaperFile(bytes);
         added += 1;
         break;
       case "already-attached":
-        await host.savePaperFile(bytes);
         break;
       case "has-other-file":
         problems.push({ where: paperLabel(outcome.paper), message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" });
@@ -202,20 +208,31 @@ export async function importPdf(
     if (found.reason === "unreadable") {
       return problem(input.fileName, `無法讀取這個 PDF：${found.message.replace(unreadablePrefix, "")}`);
     }
-    if (found.reason === "no-identifier") {
-      return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+    if (input.orFileName !== true) {
+      if (found.reason === "no-identifier") {
+        return problem(input.fileName, `前 ${String(pagesSearched)} 頁找不到 DOI 或 arXiv 編號，請在下方貼上它的 DOI`);
+      }
+      return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
     }
-    return problem(input.fileName, `查不到它的資料（${found.message}），請在下方貼上它的 DOI`);
   }
-  const outcome = addImportedPdf(host.library, host.owner().id, found.paper, found.file);
+  const paper = found.ok ? found.paper : paperFromFileName(input.fileName);
+  const by = host.owner().id;
+  const refused = importedPdfRefusal(host.library, by, paper, found.file.sha256);
+  if (refused === undefined || refused.kind === "already-in-library") {
+    await host.savePaperFile(input.bytes);
+  }
+  const outcome = refused ?? addImportedPdf(host.library, by, paper, found.file);
   switch (outcome.kind) {
     case "added":
     case "attached":
-      await host.savePaperFile(input.bytes);
-      return { ...nothing, added: [paperLabel(outcome.paper)] };
+      return {
+        ...nothing,
+        added: [paperLabel(outcome.paper)],
+        paperIds: [outcome.paper.id],
+        ...(found.ok || outcome.kind === "attached" ? {} : { fromFileName: true }),
+      };
     case "already-in-library":
-      await host.savePaperFile(input.bytes);
-      return { ...nothing, repeated: [paperLabel(outcome.paper)] };
+      return { ...nothing, repeated: [paperLabel(outcome.paper)], paperIds: [outcome.paper.id] };
     case "has-other-file":
       return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");
     case "failed":

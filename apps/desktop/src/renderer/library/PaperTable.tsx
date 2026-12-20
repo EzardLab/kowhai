@@ -19,7 +19,6 @@ export interface PaperTableProps {
   readonly detail: ReactNode;
   readonly onSort: (key: ColumnKey) => void;
   readonly onSelect: (paper: LibraryPaper) => void;
-  readonly onOpen: (paper: LibraryPaper) => void;
 }
 
 interface PaperLineProps {
@@ -28,10 +27,9 @@ interface PaperLineProps {
   readonly selected: boolean;
   readonly expanded: boolean;
   readonly onSelect: () => void;
-  readonly onOpen: () => void;
 }
 
-function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: PaperLineProps) {
+function PaperLine({ paper, hasNote, selected, expanded, onSelect }: PaperLineProps) {
   return (
     <button
       type="button"
@@ -46,7 +44,6 @@ function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: Pap
         onSelect();
         showWholeItem(event.currentTarget.parentElement);
       }}
-      onDoubleClick={onOpen}
     >
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
@@ -70,7 +67,7 @@ function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: Pap
   );
 }
 
-export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect, onOpen }: PaperTableProps) {
+export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect }: PaperTableProps) {
   return (
     <PaperTableFrame sort={sort} onSort={onSort}>
       <div className="library-rows" data-testid="library-rows">
@@ -83,9 +80,6 @@ export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, on
               expanded={paper.id === selectedId && detail !== null}
               onSelect={() => {
                 onSelect(paper);
-              }}
-              onOpen={() => {
-                onOpen(paper);
               }}
             />
             {paper.id === selectedId ? detail : null}

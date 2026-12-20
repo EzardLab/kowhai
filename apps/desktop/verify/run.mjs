@@ -12,6 +12,7 @@ import { notesFeature } from "./features/notes.mjs";
 import { quoteJumpFeature } from "./features/quote-jump.mjs";
 import { claimQuoteFeature } from "./features/claim-quote.mjs";
 import { confirmMatchingClaimsFeature } from "./features/confirm-matching-claims.mjs";
+import { copyCitationsFeature } from "./features/copy-citations.mjs";
 import { readerClaimsFeature } from "./features/reader-claims.mjs";
 import { relocateAnnotationFeature } from "./features/relocate-annotation.mjs";
 import { readerViewFeature } from "./features/reader-view.mjs";
@@ -44,6 +45,7 @@ import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { dropPdfsFeature } from "./features/drop-pdfs.mjs";
 import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
@@ -563,6 +565,7 @@ const features = {
   "claim-quote": claimQuoteFeature,
   "reader-claims": readerClaimsFeature,
   "confirm-matching-claims": confirmMatchingClaimsFeature,
+  "copy-citations": copyCitationsFeature,
   "relocate-annotation": relocateAnnotationFeature,
   "reader-view": readerViewFeature,
   "agent-panel": agentPanelFeature,
@@ -581,6 +584,7 @@ const features = {
   "reader-layout": readerLayoutFeature,
   "reader-reading-mode": readerReadingModeFeature,
   "folder-organizing": folderOrganizingFeature,
+  "drop-pdfs": dropPdfsFeature,
   "design-gallery": async ({ window, evidence }) => {
     await window.evaluate(() => {
       window.location.hash = "#design";
