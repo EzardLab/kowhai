@@ -4,4 +4,5 @@ export const agentJobChannels = {
   findPapers: "jobs:find-papers",
   extractClaims: "jobs:extract-claims",
   summarize: "jobs:summarize",
+  compareFill: "jobs:compare-fill",
 } as const;

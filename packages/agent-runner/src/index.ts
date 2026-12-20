@@ -34,3 +34,9 @@ export { checkSentences, isSupported, summaryPrompt, summaryText, supportedSente
 export type { CheckedSentence, WriteSummaryError, WriteSummaryOptions, WriteSummaryResult } from "./summary";
 export { runSummaryJob, summaryJobLine } from "./summary-job";
 export type { SummaryJobError, SummaryJobInput, SummaryJobResult } from "./summary-job";
+export { compareJsonSchema, maxCompareQuestions, parseCompareOutput } from "./boundaries/compare-output";
+export type { CompareParse, RawAnswer } from "./boundaries/compare-output";
+export { answerQuestions, checkAnswers, comparePrompt, supportedAnswers } from "./compare";
+export type { AnswerQuestionsError, AnswerQuestionsOptions, AnswerQuestionsResult, CheckedAnswer, CompareQuestion } from "./compare";
+export { compareJobLine, runCompareJob, toProposedCell } from "./compare-job";
+export type { CompareJobError, CompareJobInput, CompareJobResult } from "./compare-job";

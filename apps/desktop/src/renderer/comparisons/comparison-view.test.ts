@@ -12,8 +12,8 @@ const table: ComparisonTable = {
   id: "t1",
   name: "表",
   rows: [
-    { paperId: "p1", title: "One" },
-    { paperId: "p2", title: "Two" },
+    { paperId: "p1", title: "One", hasPdf: true },
+    { paperId: "p2", title: "Two", hasPdf: false },
   ],
   columns: [{ id: "q1", text: "方法" }],
   answers: [cell("a1", "p1", "q1", "verified")],
