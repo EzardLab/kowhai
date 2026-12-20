@@ -29,7 +29,10 @@ export {
 export { paperDetails } from "./detail-edits";
 export type { DetailEdit, PaperAuthor, PaperDetail } from "./detail-edits";
 export { editPaperDetails, paperDetailEdits } from "./paper-details";
+export { resetPaperDetails } from "./paper-details-reset";
 export type { PaperDetailsEdit } from "./paper-details";
+export { currentSummary, getSummary, isPendingSummary, listSummaries, proposeSummary, rejectSummary, verifySummary } from "./paper-summaries";
+export type { SummaryEdit, SummaryFilter, SummaryProposal } from "./paper-summaries";
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { getReadingStatus, setReadingStatus, startReading } from "./reading-status";
@@ -46,6 +49,6 @@ export type { ProposedRemoval, RemovalFilter, RemovalProposal, RemovalSkipReason
 export { restoreLibrary } from "./restore";
 export type { RestoreCounts } from "./restore";
 export { readingStatuses } from "./schemas";
-export { openLibrary } from "./store";
+export { openLibrary, withOrigin } from "./store";
 export type { Library, LibraryDeps } from "./store";
 export type * from "./types";

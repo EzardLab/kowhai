@@ -1,0 +1,115 @@
+.pdf-drop-overlay {
+  position: fixed;
+  inset: var(--space-2);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--brand);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-selected) 55%, transparent);
+  pointer-events: none;
+}
+
+.pdf-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 420px;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--brand);
+  text-align: center;
+}
+
+.pdf-drop-title {
+  margin: 0;
+  color: var(--ink);
+}
+
+.pdf-drop-hint {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.pdf-drop-report {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(420px, calc(100vw - 2 * var(--space-5)));
+  max-height: 50vh;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+}
+
+.pdf-drop-report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pdf-drop-progress,
+.pdf-drop-skipped {
+  margin: 0;
+}
+
+.pdf-drop-skipped {
+  color: var(--ink-muted);
+}
+
+.pdf-drop-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pdf-drop-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--line);
+}
+
+.pdf-drop-item[data-state="adding"] {
+  border-left-color: var(--brand);
+}
+
+.pdf-drop-item[data-state="added"] {
+  border-left-color: var(--success-ink);
+}
+
+.pdf-drop-item[data-state="failed"] {
+  border-left-color: var(--danger-ink);
+}
+
+.pdf-drop-item[data-state="failed"] .pdf-drop-detail {
+  color: var(--danger-ink);
+}
+
+.pdf-drop-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-drop-detail {
+  color: var(--ink-muted);
+}
