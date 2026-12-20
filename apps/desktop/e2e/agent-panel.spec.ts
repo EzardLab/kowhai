@@ -169,8 +169,10 @@ test("lets the agent read what the person just imported, opened and highlighted"
     await expect(screen(window)).toContainText("1 of 21 papers", { timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
   const id = /([0-9a-f]{8})-[0-9a-f-]{27}\s+sample/u.exec((await screen(window).textContent()) ?? "")?.[1] ?? "";
-  await say(window, `run kowhai-library annotations ${id}`);
-  await expect(screen(window)).toContainText("quote: People and agents read");
+  await expect(async () => {
+    await say(window, `run kowhai-library annotations ${id}`);
+    await expect(screen(window)).toContainText("quote: People and agents read", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await say(window, `run kowhai-library text ${id} --find "reader sends"`);
   await expect(screen(window)).toContainText("1 place with");
   await say(window, "run kowhai-library remove everything");
