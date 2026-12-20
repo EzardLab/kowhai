@@ -34,7 +34,7 @@ async function run(args: readonly string[], reply: unknown = { ok: true, propose
 
 describe("parseChangeArgs", () => {
   it("knows its own commands only", () => {
-    expect(["new-folder", "copy", "move", "delete-paper", "delete-folder", "waiting"].every(isChangeCommand)).toBe(true);
+    expect(["new-folder", "copy", "move", "waiting"].every(isChangeCommand)).toBe(true);
     expect(["papers", "remove", "constructor", undefined].some(isChangeCommand)).toBe(false);
   });
 
@@ -48,9 +48,6 @@ describe("parseChangeArgs", () => {
       ["copy", "p", "--from", "A", "--to", "B", "--reason", "r"],
       ["move", "p", "--to", "B", "--reason", "r"],
       ["move", "p", "--from", "A", "--to", "B", "--reason", "r".repeat(501)],
-      ["delete-paper", "--reason", "r"],
-      ["delete-paper", "p"],
-      ["delete-folder", "A", "--to", "B", "--reason", "r"],
       ["waiting", "now"],
     ];
     for (const args of refused) {
@@ -95,19 +92,6 @@ describe("changeFolders", () => {
     expect([...folder.sent, ...paper.sent]).toEqual([]);
   });
 
-  it("asks to delete papers and folders, and sends nothing when one of them is unclear", async () => {
-    const papers = await run(["delete-paper", "10.5555/salt", "aaaa-2", "--reason", "Duplicates"]);
-    expect(papers.sent).toEqual([
-      { name: "folders:propose", input: { changes: [{ kind: "delete-paper", paperId: "aaaa-1111", reason: "Duplicates" }, { kind: "delete-paper", paperId: "aaaa-2222", reason: "Duplicates" }] } },
-    ]);
-    expect(papers.result.text).toContain("Nothing has changed yet");
-    const folder = await run(["delete-folder", "Reactors / Methods", "--reason", "Empty"]);
-    expect(folder.sent).toEqual([{ name: "folders:propose", input: { changes: [{ kind: "delete-folder", folderId: "f2", reason: "Empty" }] } }]);
-    const unclear = await run(["delete-folder", "Reactors", "methods", "--reason", "Empty"]);
-    expect(unclear.result.text).toContain("Several folders");
-    expect(unclear.sent).toEqual([]);
-  });
-
   it("says which papers were left out", async () => {
     const { result } = await run(["copy", "aaaa-1111", "aaaa-2222", "--to", "Reactors", "--reason", "r"], {
       ok: true,
@@ -125,13 +109,9 @@ describe("changeFolders", () => {
     const pending = [
       { id: "s1", target: { kind: "new", name: "Salts" }, reason: "r", jobId: "j" },
       { id: "s2", paperId: "aaaa-1111", paperTitle: "Molten salt", fromFolderPath: "Reactors", target: { kind: "existing", folderId: "f3", folderPath: "熱流" }, reason: "r", jobId: "j" },
-      { id: "s3", paperId: "aaaa-2222", paperTitle: "Tokamak edge", target: { kind: "delete-paper" }, reason: "r", jobId: "j" },
-      { id: "s4", target: { kind: "delete-folder", folderId: "f4", folderPath: "熱流 / Methods", subfolders: 0 }, reason: "r", jobId: "j" },
     ];
     const { result } = await run(["waiting"], pending);
     expect(result.text).toContain("(empty folder)");
     expect(result.text).toContain("Reactors -> 熱流");
-    expect(result.text).toContain("delete from the library");
-    expect(result.text).toContain("delete 熱流 / Methods");
   });
 });

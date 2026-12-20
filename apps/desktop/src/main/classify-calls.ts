@@ -3,23 +3,16 @@ import {
   finishJob,
   getCollectionSuggestion,
   getPaper,
-  getRemovalSuggestion,
   isPendingCollectionSuggestion,
-  isPendingRemovalSuggestion,
   listCollectionSuggestions,
   listPaperCollections,
-  listRemovalSuggestions,
   proposeCollectionSuggestions,
   rejectCollectionSuggestion,
-  rejectRemovalSuggestion,
   startJob,
   verifyCollectionSuggestion,
-  verifyRemovalSuggestion,
   type AnyCollectionSuggestion,
-  type AnyRemovalSuggestion,
   type Library,
   type Member,
-  type PaperCollection,
   type ProposedSuggestion,
 } from "@kowhai/core";
 import {
@@ -65,37 +58,9 @@ function targetOf(suggestion: AnyCollectionSuggestion, paths: ReadonlyMap<string
   };
 }
 
-function countInside(folders: readonly PaperCollection[], folderId: string): number {
-  const inside = new Set([folderId]);
-  for (const parentId of inside) {
-    for (const folder of folders) {
-      if (folder.parentId === parentId) {
-        inside.add(folder.id);
-      }
-    }
-  }
-  return inside.size - 1;
-}
-
-function pendingRemoval(library: Library, { id, jobId, reason, target }: AnyRemovalSuggestion, folders: readonly PaperCollection[], paths: ReadonlyMap<string, string>): ClassifySuggestion {
-  if (target.kind === "paper") {
-    const gone = getPaper(library, target.paperId) === undefined;
-    return { id, jobId, reason, paperId: target.paperId, paperTitle: gone ? "已不在書庫的論文" : paperTitle(library, target.paperId), target: { kind: "delete-paper" } };
-  }
-  const { collectionId } = target;
-  return {
-    id,
-    jobId,
-    reason,
-    target: { kind: "delete-folder", folderId: collectionId, folderPath: paths.get(collectionId) ?? "已不存在的資料夾", subfolders: countInside(folders, collectionId) },
-  };
-}
-
 export function pendingSuggestions(host: ClassifyHost): readonly ClassifySuggestion[] {
-  const folders = listPaperCollections(host.library);
-  const paths = folderPaths(folders);
-  const removals = listRemovalSuggestions(host.library, { state: "pending" }).map((removal) => pendingRemoval(host.library, removal, folders, paths));
-  const filings = listCollectionSuggestions(host.library, { state: "pending" }).map((suggestion) => {
+  const paths = folderPaths(listPaperCollections(host.library));
+  return listCollectionSuggestions(host.library, { state: "pending" }).map((suggestion) => {
     const { paperId, fromCollectionId } = suggestion;
     const fromFolderPath = fromCollectionId === undefined ? undefined : paths.get(fromCollectionId);
     return {
@@ -107,7 +72,6 @@ export function pendingSuggestions(host: ClassifyHost): readonly ClassifySuggest
       jobId: suggestion.jobId,
     };
   });
-  return [...filings, ...removals];
 }
 
 type Mapped = { readonly ok: true; readonly proposal: ProposedSuggestion } | { readonly ok: false; readonly reason: ClassifySkip };
@@ -169,7 +133,6 @@ export function proposeClassification(host: ClassifyHost, input: ClassifyPropose
   };
 }
 
-const noReason = "沒有填原因";
 const handled = "這個資料夾變更已經處理過，或已不存在。";
 
 function pendingById(library: Library, suggestionId: string) {
@@ -177,17 +140,7 @@ function pendingById(library: Library, suggestionId: string) {
   return found !== undefined && isPendingCollectionSuggestion(found) ? found : undefined;
 }
 
-function pendingRemovalById(library: Library, suggestionId: string) {
-  const found = getRemovalSuggestion(library, suggestionId);
-  return found !== undefined && isPendingRemovalSuggestion(found) ? found : undefined;
-}
-
 export function acceptSuggestion(host: ClassifyHost, suggestionId: string): ClassifyOutcome {
-  const removal = pendingRemovalById(host.library, suggestionId);
-  if (removal !== undefined) {
-    const removed = verifyRemovalSuggestion(host.library, removal, host.owner());
-    return removed.ok ? { ok: true } : { ok: false, message: removed.message };
-  }
   const suggestion = pendingById(host.library, suggestionId);
   if (suggestion === undefined) {
     return { ok: false, message: handled };
@@ -197,17 +150,11 @@ export function acceptSuggestion(host: ClassifyHost, suggestionId: string): Clas
 }
 
 export function rejectSuggestion(host: ClassifyHost, input: ClassifyRejectInput): ClassifyOutcome {
-  const reason = input.reason.trim() === "" ? noReason : input.reason;
-  const removal = pendingRemovalById(host.library, input.suggestionId);
-  if (removal !== undefined) {
-    const kept = rejectRemovalSuggestion(host.library, removal, host.owner(), reason);
-    return kept.ok ? { ok: true } : { ok: false, message: kept.message };
-  }
   const suggestion = pendingById(host.library, input.suggestionId);
   if (suggestion === undefined) {
     return { ok: false, message: handled };
   }
-  const result = rejectCollectionSuggestion(host.library, suggestion, host.owner(), reason);
+  const result = rejectCollectionSuggestion(host.library, suggestion, host.owner(), input.reason);
   return result.ok ? { ok: true } : { ok: false, message: result.message };
 }
 

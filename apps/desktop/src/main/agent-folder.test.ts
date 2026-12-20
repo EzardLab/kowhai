@@ -29,7 +29,6 @@ it("rewrites its own guide but keeps the person's instructions", () => {
   expect(readFileSync(join(workFolder, "CLAUDE.md"), "utf8")).toContain("Answer in Chinese.");
   expect(readFileSync(join(workFolder, "KOWHAI.md"), "utf8")).toContain(`${libraryCommand} papers`);
   expect(readFileSync(join(workFolder, "KOWHAI.md"), "utf8")).toContain(`${libraryCommand} move`);
-  expect(readFileSync(join(workFolder, "KOWHAI.md"), "utf8")).toContain(`${libraryCommand} delete-folder`);
   expect(readFileSync(join(workFolder, "KOWHAI.md"), "utf8")).toContain(`${libraryCommand} find-papers`);
 });
 

@@ -253,14 +253,6 @@ function suggestionRows(
   suggestions: readonly CliSuggestion[],
 ): Record<string, unknown>[] {
   return suggestions.map((item) => {
-    if (item.deletes !== undefined) {
-      return {
-        id: item.id,
-        paper: item.deletes === "paper" ? (item.paperTitle ?? "(untitled)") : "(folder)",
-        folder: item.deletes === "paper" ? "delete from the library" : `delete ${item.folder}`,
-        reason: item.reason,
-      };
-    }
     const folder = item.newFolder ? `${item.folder} (new)` : item.folder;
     return {
       id: item.id,

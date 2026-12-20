@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TaskKind, TaskRecord } from "../../shared/tasks";
 
-const partsShown: readonly string[] = ["jobs", "claims", "paperCandidates", "collectionSuggestions", "removalSuggestions", "papers"];
+const partsShown: readonly string[] = ["jobs", "claims", "paperCandidates", "collectionSuggestions", "papers"];
 
 export interface TasksState {
   readonly tasks: readonly TaskRecord[] | null;

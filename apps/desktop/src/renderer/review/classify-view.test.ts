@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClassifySuggestion } from "../../shared/classify";
-import { deletionNote, groupSuggestions, paperCount, suggestionTitle } from "./classify-view";
+import { groupSuggestions, paperCount } from "./classify-view";
 
 const suggestion = (id: string, target: ClassifySuggestion["target"], paperTitle = `Paper ${id}`): ClassifySuggestion => ({ id, paperId: `p-${id}`, paperTitle, target, reason: `reason ${id}`, jobId: "j1" });
 
@@ -27,18 +27,6 @@ describe("folder suggestion groups", () => {
     const target = { kind: "new", name: "Plasma" } as const;
     const groups = groupSuggestions([{ id: "0", target, reason: "r", jobId: "j1" }, suggestion("1", target)]);
     expect(groups.map((group) => [group.items.length, paperCount(group.items)])).toEqual([[2, 1]]);
-  });
-
-  it("puts deletions last in groups of their own and says what goes with them", () => {
-    const folder = (id: string, subfolders: number): ClassifySuggestion => ({ id, target: { kind: "delete-folder", folderId: id, folderPath: `Old / ${id}`, subfolders }, reason: "r", jobId: "j1" });
-    const groups = groupSuggestions([suggestion("1", { kind: "delete-paper" }), folder("a", 0), folder("b", 2), suggestion("2", { kind: "new", name: "Safety" })]);
-    expect(groups.map((group) => group.deletes)).toEqual([false, true, true]);
-    const titles = new Map(groups.map((group) => [group.label, group.items.map(suggestionTitle)]));
-    expect(titles.get("刪除論文")).toEqual(["Paper 1"]);
-    expect(titles.get("刪除資料夾")).toEqual(["Old / a", "Old / b"]);
-    expect(deletionNote(folder("b", 2))).toContain("2 個子資料夾");
-    expect(deletionNote(folder("a", 0))).not.toContain("子資料夾");
-    expect(deletionNote(suggestion("2", { kind: "new", name: "Safety" }))).toBeUndefined();
   });
 
   it("gives no groups for no suggestions", () => {

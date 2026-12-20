@@ -5,12 +5,7 @@ export type FolderPlace = { readonly folderId: string } | { readonly newFolder: 
 export type FolderChange =
   | { readonly kind: "create"; readonly newFolder: ProposedFolder; readonly reason: string }
   | { readonly kind: "copy"; readonly paperId: string; readonly to: FolderPlace; readonly reason: string }
-  | { readonly kind: "move"; readonly paperId: string; readonly fromFolderId: string; readonly to: FolderPlace; readonly reason: string }
-  | FolderDeletion;
-
-export type FolderDeletion =
-  | { readonly kind: "delete-paper"; readonly paperId: string; readonly reason: string }
-  | { readonly kind: "delete-folder"; readonly folderId: string; readonly reason: string };
+  | { readonly kind: "move"; readonly paperId: string; readonly fromFolderId: string; readonly to: FolderPlace; readonly reason: string };
 
 export type FolderChangeSkip = Exclude<ClassifySkip, "new-folder-not-allowed" | "no-folder">;
 
@@ -46,14 +41,7 @@ function readChange(value: unknown): FolderChange | undefined {
     const newFolder = readFolder(Reflect.get(value, "newFolder"));
     return newFolder === undefined ? undefined : { kind, newFolder, reason };
   }
-  if (kind === "delete-folder") {
-    const folderId = stringAt(value, "folderId");
-    return filled(folderId) ? { kind, folderId, reason } : undefined;
-  }
   const paperId = stringAt(value, "paperId");
-  if (kind === "delete-paper") {
-    return filled(paperId) ? { kind, paperId, reason } : undefined;
-  }
   const to = readPlace(Reflect.get(value, "to"));
   if (!filled(paperId) || to === undefined) {
     return undefined;
