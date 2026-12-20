@@ -25,6 +25,8 @@ export interface PaperCandidateView {
   readonly reason: string;
   readonly state: CandidateState;
   readonly rejectReason?: string;
+  readonly source?: string;
+  readonly inLibrary?: boolean;
 }
 
 export type CandidateOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
@@ -36,6 +38,7 @@ export interface FindPapersBridge {
   readonly candidates: () => Promise<readonly PaperCandidateView[]>;
   readonly confirm: (candidateId: string) => Promise<CandidateOutcome>;
   readonly reject: (candidateId: string, reason: string) => Promise<CandidateOutcome>;
+  readonly related: (paperId: string) => Promise<FindPapersReport>;
 }
 
 export const findPapersChannels = {
@@ -118,7 +121,8 @@ function isCandidate(value: unknown): value is PaperCandidateView {
     isRecord(value) &&
     ["id", "title", "authors", "reason"].every((key) => stringAt(value, key) !== undefined) &&
     states.includes(Reflect.get(value, "state")) &&
-    ["year", "venue", "doi", "arxivId", "rejectReason"].every((key) => optionalString(value, key))
+    ["year", "venue", "doi", "arxivId", "rejectReason", "source"].every((key) => optionalString(value, key)) &&
+    ["undefined", "boolean"].includes(typeof Reflect.get(value, "inLibrary"))
   );
 }
 

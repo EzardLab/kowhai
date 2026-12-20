@@ -169,8 +169,10 @@ test("lets the agent read what the person just imported, opened and highlighted"
     await expect(screen(window)).toContainText("1 of 21 papers", { timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
   const id = /([0-9a-f]{8})-[0-9a-f-]{27}\s+sample/u.exec((await screen(window).textContent()) ?? "")?.[1] ?? "";
-  await say(window, `run kowhai-library annotations ${id}`);
-  await expect(screen(window)).toContainText("quote: People and agents read");
+  await expect(async () => {
+    await say(window, `run kowhai-library annotations ${id}`);
+    await expect(screen(window)).toContainText("quote: People and agents read", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await say(window, `run kowhai-library text ${id} --find "reader sends"`);
   await expect(screen(window)).toContainText("1 place with");
   await say(window, "run kowhai-library remove everything");
@@ -178,7 +180,7 @@ test("lets the agent read what the person just imported, opened and highlighted"
   await app.close();
 });
 
-test("the agent asks for a folder, a copy and a move, and each happens only when the person accepts it", async () => {
+test("the agent asks for a folder, a copy, a move and deletions, and each happens only when the person accepts it", async () => {
   const { app, window } = await launch({ ...fakeAgents(), KOWHAI_SAMPLE_LIBRARY: "1" });
   await wideWindow(app, window);
   const snapshot = () => window.evaluate(() => globalThis.kowhai.library.listPapers());
@@ -217,5 +219,28 @@ test("the agent asks for a folder, a copy and a move, and each happens only when
   await accept();
   expect(await inFolder("Reactors")).toEqual([]);
   expect(await inFolder("Twins")).toEqual([paper]);
+
+  const deletion = window.getByTestId("classify-deletion");
+  await ask('delete-folder Twins --reason "Not needed"');
+  await expect(suggestion).toContainText("Twins");
+  await expect(deletion).toHaveText("裡面的論文會留在書庫。");
+  expect(await inFolder("Twins")).toEqual([paper]);
+  await accept();
+  expect(await inFolder("Twins")).toBeUndefined();
+
+  const inLibrary = async () => (await snapshot()).papers.some((each) => each.id === paper);
+  await ask(`delete-paper ${paper} --reason "Duplicate"`);
+  await expect(suggestion).toContainText("Digital twins");
+  await expect(deletion).toContainText("會從書庫刪除");
+  expect(await inLibrary()).toBe(true);
+  await window.getByTestId("classify-reject").click();
+  await window.getByTestId("classify-reject-save").click();
+  await expect(suggestion).toHaveCount(0);
+  expect(await inLibrary()).toBe(true);
+
+  await ask(`delete-paper ${paper} --reason "Still a duplicate"`);
+  await expect(suggestion).toContainText("Still a duplicate");
+  await accept();
+  expect(await inLibrary()).toBe(false);
   await app.close();
 });

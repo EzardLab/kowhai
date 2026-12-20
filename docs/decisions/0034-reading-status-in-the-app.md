@@ -1,4 +1,4 @@
-# 0028 Reading status in the app
+# 0034 Reading status in the app
 
 Date: 2026-12-20
 

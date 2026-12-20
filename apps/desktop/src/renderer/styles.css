@@ -598,8 +598,17 @@ body {
 
 .library-line {
   box-sizing: border-box;
+  --library-pdf-default: 3.5rem;
+  --library-author-default: 9rem;
+  --library-year-default: 3rem;
+  --library-venue-default: 10rem;
+  --library-pdf-track: minmax(40px, var(--library-pdf, var(--library-pdf-default)));
+  --library-author-track: minmax(40px, var(--library-author, var(--library-author-default)));
+  --library-year-track: minmax(40px, var(--library-year, var(--library-year-default)));
+  --library-venue-track: minmax(40px, var(--library-venue, var(--library-venue-default)));
+  --library-marks-track: 4.5rem;
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 9rem)) minmax(40px, var(--library-year, 3rem)) minmax(40px, var(--library-venue, 10rem)) 4.5rem;
+  grid-template-columns: minmax(120px, 1fr) var(--library-pdf-track) var(--library-author-track) var(--library-year-track) var(--library-venue-track) var(--library-marks-track);
   gap: var(--space-3);
   align-items: center;
   width: 100%;
@@ -774,13 +783,42 @@ body {
   width: 1ch;
 }
 
+.library-table[data-hidden~="pdf"] .library-line {
+  --library-pdf-track: ;
+}
+
+.library-table[data-hidden~="author"] .library-line {
+  --library-author-track: ;
+}
+
+.library-table[data-hidden~="year"] .library-line {
+  --library-year-track: ;
+}
+
+.library-table[data-hidden~="venue"] .library-line {
+  --library-venue-track: ;
+}
+
+.library-table[data-hidden~="pdf"] :is(.library-cell-pdf, .library-head-cell-pdf),
+.library-table[data-hidden~="author"] :is(.library-cell-author, .library-head-cell-author),
+.library-table[data-hidden~="year"] :is(.library-cell-year, .library-head-cell-year),
+.library-table[data-hidden~="venue"] :is(.library-cell-venue, .library-head-cell-venue) {
+  display: none;
+}
+
+.library-head-marks {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .library-order {
   color: var(--ink-faint);
 }
 
 @container (max-width: 640px) {
   .library-line {
-    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3.5rem)) minmax(40px, var(--library-author, 8rem)) minmax(40px, var(--library-year, 3rem)) 4.5rem;
+    --library-author-default: 8rem;
+    --library-venue-track: ;
   }
 
   .library-cell-venue,
@@ -791,7 +829,10 @@ body {
 
 @container (max-width: 480px) {
   .library-line {
-    grid-template-columns: minmax(120px, 1fr) minmax(40px, var(--library-pdf, 3rem)) minmax(40px, var(--library-author, 6rem)) minmax(40px, var(--library-year, 2.5rem));
+    --library-pdf-default: 3rem;
+    --library-author-default: 6rem;
+    --library-year-default: 2.5rem;
+    --library-marks-track: ;
     gap: var(--space-2);
   }
 
@@ -885,14 +926,6 @@ body {
 
 .reader-tab:hover {
   background: var(--surface-hover);
-}
-
-.reader-tab-home {
-  flex: none;
-}
-
-.reader-tab-home .reader-tab-name {
-  padding-right: var(--space-3);
 }
 
 .reader-tab[data-active="true"] {
@@ -1244,4 +1277,17 @@ body {
   display: flex;
   flex: none;
   gap: var(--space-1);
+}
+
+.paper-related {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.paper-related-known {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

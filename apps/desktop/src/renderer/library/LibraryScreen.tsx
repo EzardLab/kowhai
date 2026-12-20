@@ -2,13 +2,16 @@ import { useState } from "react";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import type { ReadingStatusWriter } from "../hooks/use-reading-status";
 import { PaperNote } from "../notes/PaperNote";
-import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
+import { AttachPdf, type AttachPdfHandler } from "./AttachPdf";
 import { extractButton, extractionLine } from "./claims-extraction";
+import type { ImportField } from "./first-run";
+import { FirstRun } from "./FirstRun";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
 import { ReadingStatusControl, savedUnreadOnly, saveUnreadOnly, UnreadFilter } from "./ReadingStatus";
 import { noMatchLine, onlyUnread } from "./reading-status";
+import { RelatedPapers } from "./RelatedPapers";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
 
 const sortStorageKey = "kowhai.library.sort";
@@ -43,6 +46,8 @@ export interface LibraryScreenProps {
   readonly noted?: ReadonlySet<string>;
   readonly onShowReader?: () => void;
   readonly reading?: ReadingStatusWriter;
+  readonly onImport?: (field: ImportField) => void;
+  readonly onAttachPdf?: AttachPdfHandler;
 }
 
 const noNotes: ReadonlySet<string> = new Set();
@@ -117,6 +122,7 @@ function PaperDetail({
   onOpenReview,
   onShowReader,
   reading,
+  onAttachPdf,
 }: {
   readonly paper: LibraryPaper;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
@@ -124,6 +130,7 @@ function PaperDetail({
   readonly onOpenReview: ((paperId: string) => void) | undefined;
   readonly onShowReader: (() => void) | undefined;
   readonly reading: ReadingStatusWriter | undefined;
+  readonly onAttachPdf: AttachPdfHandler | undefined;
 }) {
   const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
     .filter((part) => part !== undefined)
@@ -143,6 +150,7 @@ function PaperDetail({
       <p className="paper-detail-source" data-testid="paper-pdf" data-pdf={paper.hasPdf}>
         {paper.hasPdf ? "有 PDF" : "僅書目，沒有 PDF"}
       </p>
+      {onAttachPdf === undefined ? null : <AttachPdf key={paper.id} paperId={paper.id} hasPdf={paper.hasPdf} onAttach={onAttachPdf} />}
       <div className="paper-detail-row">
         <Button
           variant="primary"
@@ -165,6 +173,7 @@ function PaperDetail({
         </>
       )}
       {claims === undefined ? null : <ClaimsSection paper={paper} claims={claims} onOpenReview={onOpenReview} />}
+      <RelatedPapers paperId={paper.id} />
       <p className="text-label">標註</p>
       <div className="paper-detail-row">
         <ReaderMark reader="person" label={`我 ${paper.personCount} 個`} />
@@ -179,7 +188,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, reading }: LibraryScreenProps) {
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, reading, onImport, onAttachPdf }: LibraryScreenProps) {
   const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const [unreadOnly, setUnreadOnly] = useState(savedUnreadOnly);
@@ -241,17 +250,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
           </p>
         ) : papers.length === 0 ? (
           <div className="library-empty">
-            <EmptyState
-              title="書庫還沒有論文"
-              testId="library-empty"
-              actions={
-                <Button variant="primary" onClick={onPickPdf}>
-                  開啟 PDF 來讀
-                </Button>
-              }
-            >
-              之後可以用 DOI、arXiv 編號、PDF 或 Zotero 匯出檔把論文加進來。現在可以先開一個 PDF 來讀和標註。
-            </EmptyState>
+            <FirstRun onPickPdf={onPickPdf} onImport={onImport} />
           </div>
         ) : shown.length === 0 ? (
           <p className="library-no-match" data-testid="library-no-match">
@@ -263,7 +262,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} reading={reading} />}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} reading={reading} onAttachPdf={onAttachPdf} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
@@ -271,6 +270,10 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             }}
             onSelect={(paper) => {
               onView({ ...view, selectedId: paper.id === selectedId ? null : paper.id });
+            }}
+            onOpen={(paper) => {
+              onView({ ...view, selectedId: paper.id });
+              onOpenPaper(paper);
             }}
           />
         )}

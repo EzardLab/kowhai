@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { classes } from "../ui/classes";
 import { DragHandle } from "../ui/DragHandle";
+import { IconButton } from "../ui/IconButton";
 import {
   formatColumnWidths,
   minColumnWidth,
@@ -13,8 +14,11 @@ import {
   type ResizableColumn,
 } from "./column-widths";
 import type { PaperSort } from "./papers";
+import { PopupMenu, type PopupMenuItem } from "./PopupMenu";
+import { formatHiddenColumns, parseHiddenColumns, toggleColumn, type HiddenColumns } from "./shown-columns";
 
 const widthsStorageKey = "kowhai.library.columns";
+const hiddenStorageKey = "kowhai.library.hidden-columns";
 
 const columns: readonly { readonly key: ColumnKey; readonly label: string; readonly border?: ResizableColumn }[] = [
   { key: "title", label: "標題" },
@@ -42,6 +46,37 @@ function saveWidths(widths: ColumnWidths): void {
   } catch {
     return;
   }
+}
+
+function savedHidden(): HiddenColumns {
+  try {
+    return parseHiddenColumns(window.localStorage.getItem(hiddenStorageKey));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveHidden(hidden: HiddenColumns): void {
+  try {
+    window.localStorage.setItem(hiddenStorageKey, formatHiddenColumns(hidden));
+  } catch {
+    return;
+  }
+}
+
+function columnChoices(hidden: HiddenColumns, onToggle: (column: ResizableColumn) => void): readonly PopupMenuItem[] {
+  return columns.map(({ key, label, border }) =>
+    border === undefined
+      ? { id: key, label, checked: true, disabled: true, onSelect: () => undefined }
+      : {
+          id: key,
+          label,
+          checked: !hidden.has(border),
+          onSelect: () => {
+            onToggle(border);
+          },
+        },
+  );
 }
 
 function widthVariables(widths: ColumnWidths): Readonly<Record<`--library-${string}`, string>> {
@@ -105,9 +140,23 @@ export interface PaperTableFrameProps {
 
 export function PaperTableFrame({ sort, onSort, children }: PaperTableFrameProps) {
   const [widths, setWidths] = useState(savedWidths);
+  const [hidden, setHidden] = useState(savedHidden);
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const toggle = (column: ResizableColumn): void => {
+    const next = toggleColumn(hidden, column);
+    setHidden(next);
+    saveHidden(next);
+  };
   return (
-    <div className="library-table" style={widthVariables(widths)}>
-      <div className="library-line library-head" data-testid="library-columns">
+    <div className="library-table" style={widthVariables(widths)} data-hidden={[...hidden].join(" ")}>
+      <div
+        className="library-line library-head"
+        data-testid="library-columns"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY });
+        }}
+      >
         {columns.map((column) => {
           const active = sort.key === column.key;
           const words = column.key === "pdf" ? pdfDirectionWord : directionWord;
@@ -133,8 +182,34 @@ export function PaperTableFrame({ sort, onSort, children }: PaperTableFrameProps
             </div>
           );
         })}
-        <span className="library-cell-marks" aria-hidden="true" />
+        <span className="library-cell-marks library-head-marks">
+          <IconButton
+            icon="viewOptions"
+            label="選擇要顯示的欄位"
+            hint="也可以在欄名上按右鍵"
+            tone="quiet"
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
+            data-testid="library-choose-columns"
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              setMenu({ x: box.right, y: box.bottom });
+            }}
+          />
+        </span>
       </div>
+      {menu === null ? null : (
+        <PopupMenu
+          label="顯示的欄位"
+          x={menu.x}
+          y={menu.y}
+          testId="library-columns-menu"
+          items={columnChoices(hidden, toggle)}
+          onClose={() => {
+            setMenu(null);
+          }}
+        />
+      )}
       {children}
     </div>
   );
