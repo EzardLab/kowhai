@@ -9,6 +9,7 @@ import type {
   memberSchema,
   paperCollectionFieldsSchema,
   paperSchema,
+  readingStatusSchema,
   removalFieldsSchema,
   removalTargetSchema,
   replySchema,
@@ -21,6 +22,7 @@ import type {
 export type Member = z.infer<typeof memberSchema>;
 export type Paper = z.infer<typeof paperSchema>;
 export type PaperCollection = z.infer<typeof paperCollectionFieldsSchema> & { readonly paperIds: readonly string[] };
+export type ReadingStatus = z.infer<typeof readingStatusSchema>;
 export type CslItem = z.infer<typeof cslItemSchema>;
 export type TextQuote = z.infer<typeof textQuoteSchema>;
 export type Annotation = z.infer<typeof annotationSchema>;
