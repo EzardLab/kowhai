@@ -28,6 +28,18 @@ export { readZoteroRdf } from "./zotero-rdf";
 export type { RdfCollection, RdfItem, RdfResult } from "./zotero-rdf";
 export { identifyPdf, maxLookups, pagesSearched, pdfIdentifiers, pdfSha256 } from "./pdf-import";
 export type { PageTextReader, PdfFile, PdfIdentification } from "./pdf-import";
-export { addImportedPdf, attachFileToPaper, attachImportedFile, fileAttachRefusal, importedFileRefusal, importedPdfRefusal, paperWithFile } from "./pdf-library";
+export {
+  addImportedPdf,
+  attachFileToPaper,
+  attachImportedFile,
+  fileAttachRefusal,
+  importedFileRefusal,
+  importedPdfRefusal,
+  paperWithFile,
+  pdfPaperWithGuessedTitle,
+} from "./pdf-library";
 export type { ChosenFile, FileAttachOutcome, ImportedFile, PdfAddOutcome } from "./pdf-library";
-export { paperFromFileName, titleFromFileName, untitledPdf } from "./pdf-file-title";
+export { paperFromFileName, paperFromPdfFile, titleFromFileName, untitledPdf } from "./pdf-file-title";
+export type { PdfTitleSource, TitledPdf } from "./pdf-file-title";
+export { titleFromPdfMetadata } from "./pdf-metadata-title";
+export type { PdfTitleHints, PdfTitleReader } from "./pdf-metadata-title";

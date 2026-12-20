@@ -1,9 +1,10 @@
-import type { PdfParseResult } from "./pdf-parse-client";
-import type { PdfParseError } from "./pdf-worker-protocol";
+import type { PdfPagesAndMetadata, PdfParseResult } from "./pdf-parse-client";
+import type { PdfParseError, PdfTitleMetadata } from "./pdf-worker-protocol";
 
 export interface PdfParser {
   pages(bytes: Uint8Array): Promise<PdfParseResult<readonly string[]>>;
   count(bytes: Uint8Array): Promise<PdfParseResult<number | undefined>>;
+  pagesAndMetadata(bytes: Uint8Array): Promise<PdfParseResult<PdfPagesAndMetadata>>;
 }
 
 export interface PdfPageReader {
@@ -63,6 +64,35 @@ export function pdfPageReader(parser: PdfParser): PdfPageReader {
         throw new PdfReadFailure(result.error);
       }
       return result.value;
+    },
+  };
+}
+
+export interface PdfImportReader {
+  readonly readPages: (bytes: Uint8Array) => Promise<readonly string[]>;
+  readonly readTitleHints: (bytes: Uint8Array) => Promise<PdfTitleMetadata>;
+}
+
+const noHints: PdfTitleMetadata = { titles: [], makers: [] };
+
+export function pdfImportReader(parser: PdfParser): PdfImportReader {
+  const hintsRead = new WeakMap<Uint8Array, PdfTitleMetadata>();
+  return {
+    readPages: async (bytes) => {
+      const result = await parser.pagesAndMetadata(bytes);
+      if (!result.ok) {
+        throw new PdfReadFailure(result.error);
+      }
+      hintsRead.set(bytes, result.value.metadata);
+      return result.value.pages;
+    },
+    readTitleHints: async (bytes) => {
+      const known = hintsRead.get(bytes);
+      if (known !== undefined) {
+        return known;
+      }
+      const result = await parser.pagesAndMetadata(bytes);
+      return result.ok ? result.value.metadata : noHints;
     },
   };
 }

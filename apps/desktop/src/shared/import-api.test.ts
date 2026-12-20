@@ -7,7 +7,8 @@ describe("isImportReport", () => {
     expect(isImportReport({ added: [], repeated: [], problems: [] })).toBe(true);
     expect(isImportReport({ added: [], repeated: [], problems: [], folders: ["Thermal hydraulics（1 篇）"] })).toBe(true);
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: 3, missing: 1 } })).toBe(true);
-    expect(isImportReport({ added: ["sample-paper"], repeated: [], problems: [], paperIds: ["p1"], fromFileName: true })).toBe(true);
+    expect(isImportReport({ added: ["sample-paper"], repeated: [], problems: [], paperIds: ["p1"], titleGuessedFrom: "file-name" })).toBe(true);
+    expect(isImportReport({ added: ["Kowhai sample paper"], repeated: [], problems: [], paperIds: ["p1"], titleGuessedFrom: "pdf-metadata" })).toBe(true);
   });
 
   it("rejects anything else", () => {
@@ -19,7 +20,8 @@ describe("isImportReport", () => {
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: -1, missing: 0 } })).toBe(false);
     expect(isImportReport({ added: [], repeated: [], problems: [], pdfs: { added: 1 } })).toBe(false);
     expect(isImportReport({ added: [], repeated: [], problems: [], paperIds: [7] })).toBe(false);
-    expect(isImportReport({ added: [], repeated: [], problems: [], fromFileName: "yes" })).toBe(false);
+    expect(isImportReport({ added: [], repeated: [], problems: [], titleGuessedFrom: true })).toBe(false);
+    expect(isImportReport({ added: [], repeated: [], problems: [], titleGuessedFrom: "filename" })).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasPdfHeader, maxPageCharacters, maxPdfBytes, maxTextCharacters, screenPdfBytes, tooMuchText } from "./pdf-worker-protocol";
+import { boundedMetadata, hasPdfHeader, maxPageCharacters, maxPdfBytes, maxTextCharacters, screenPdfBytes, tooMuchText } from "./pdf-worker-protocol";
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
@@ -53,5 +53,12 @@ describe("tooMuchText", () => {
   it("caps the text at 1 million characters a page and 50 million in all", () => {
     expect(maxPageCharacters).toBe(1_000_000);
     expect(maxTextCharacters).toBe(50_000_000);
+  });
+});
+
+describe("boundedMetadata", () => {
+  it("keeps at most four texts of each kind, each at most 1000 characters", () => {
+    const many = ["a", "b", "c", "d", "e"];
+    expect(boundedMetadata({ titles: many, makers: ["x".repeat(1500)] })).toEqual({ titles: ["a", "b", "c", "d"], makers: ["x".repeat(1000)] });
   });
 });

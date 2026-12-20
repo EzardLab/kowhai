@@ -28,7 +28,7 @@ import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCa
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { holdQuitUntilStepsEnd } from "./quit-steps";
-import { pdfPageReader } from "./pdf-page-reader";
+import { pdfImportReader, pdfPageReader } from "./pdf-page-reader";
 import { PdfParseClient } from "./pdf-parse-client";
 import { spawnPdfWorker } from "./pdf-worker-spawn";
 import { serveSearch } from "./search-calls";
@@ -54,6 +54,7 @@ import { libraryUndoHistory, personIpc, serveUndo } from "./undo-ipc";
 
 const pdfParser = new PdfParseClient(spawnPdfWorker);
 const { readPages: readPdfPages, readPageCount: readPdfPageCount } = pdfPageReader(pdfParser);
+const pdfImports = pdfImportReader(pdfParser);
 app.on("will-quit", () => {
   pdfParser.close();
 });
@@ -299,7 +300,7 @@ function serveLibrary({ host, history, jobs, account, lock, agents }: OpenLibrar
   serveLibraryCall(person, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(person, host, importIdentifiersCall(metadataLookup));
-  serveLibraryCall(person, host, importPdfCall(readPdfPages, metadataLookup));
+  serveLibraryCall(person, host, importPdfCall(pdfImports.readPages, pdfImports.readTitleHints, metadataLookup));
   serveLibraryCall(person, host, attachPdfCall(readPdfPageCount));
   serveReader(person, host);
   serveSearch(person, host, readPdfPages);

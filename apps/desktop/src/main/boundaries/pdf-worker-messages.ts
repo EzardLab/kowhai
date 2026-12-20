@@ -1,4 +1,16 @@
-import { maxReplyPages, shortMessage, tooMuchText, type PdfTask, type PdfWorkerAnswer, type PdfWorkerError, type PdfWorkerReply, type PdfWorkerRequest } from "../pdf-worker-protocol";
+import {
+  maxMetadataCharacters,
+  maxMetadataTexts,
+  maxReplyPages,
+  shortMessage,
+  tooMuchText,
+  type PdfTask,
+  type PdfTitleMetadata,
+  type PdfWorkerAnswer,
+  type PdfWorkerError,
+  type PdfWorkerReply,
+  type PdfWorkerRequest,
+} from "../pdf-worker-protocol";
 
 type Fields = Record<string, unknown>;
 
@@ -11,7 +23,7 @@ function wholeNumber(value: unknown): value is number {
 }
 
 function isTask(value: unknown): value is PdfTask {
-  return value === "pages" || value === "count";
+  return value === "pages" || value === "count" || value === "metadata";
 }
 
 export function parsePdfWorkerRequest(value: unknown): PdfWorkerRequest | undefined {
@@ -44,6 +56,27 @@ function parseWorkerError(value: unknown): PdfWorkerError | undefined {
   }
 }
 
+function parsePageTexts(pages: unknown): string[] | undefined {
+  if (!Array.isArray(pages) || pages.length > maxReplyPages || !pages.every((page) => typeof page === "string")) {
+    return undefined;
+  }
+  return pages.map(String);
+}
+
+function parseMetadataTexts(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > maxMetadataTexts || !value.every((text) => typeof text === "string" && text.length <= maxMetadataCharacters)) {
+    return undefined;
+  }
+  return value.map(String);
+}
+
+function parseMetadata(value: unknown): PdfTitleMetadata | undefined {
+  const metadata = fields(value);
+  const titles = parseMetadataTexts(metadata?.["titles"]);
+  const makers = parseMetadataTexts(metadata?.["makers"]);
+  return titles === undefined || makers === undefined ? undefined : { titles, makers };
+}
+
 function parseAnswer(value: unknown, task: PdfTask): PdfWorkerAnswer | undefined {
   const answer = fields(value);
   if (answer?.["ok"] === false) {
@@ -54,13 +87,20 @@ function parseAnswer(value: unknown, task: PdfTask): PdfWorkerAnswer | undefined
     return undefined;
   }
   const pages = answer["pages"];
-  if (task === "pages") {
-    if (!Array.isArray(pages) || pages.length > maxReplyPages || !pages.every((page) => typeof page === "string")) {
+  if (task === "pages" || task === "metadata") {
+    const texts = parsePageTexts(pages);
+    if (texts === undefined) {
       return undefined;
     }
-    const texts = pages.map(String);
     const refused = tooMuchText(texts);
-    return refused === undefined ? { task, ok: true, pages: texts } : { ok: false, error: refused };
+    if (refused !== undefined) {
+      return { ok: false, error: refused };
+    }
+    if (task === "pages") {
+      return { task, ok: true, pages: texts };
+    }
+    const metadata = parseMetadata(answer["metadata"]);
+    return metadata === undefined ? undefined : { task, ok: true, pages: texts, metadata };
   }
   return pages === undefined || wholeNumber(pages) ? { task, ok: true, pages } : undefined;
 }

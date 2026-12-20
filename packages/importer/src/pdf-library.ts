@@ -1,7 +1,9 @@
 import { addPaper, getMember, getPaper, listPapers, setPaperFile, type Library, type Paper } from "@kowhai/core";
 import type { ImportedPaper } from "./csl";
 import { matchingPaper } from "./dedupe";
+import { paperFromFileName, paperFromPdfFile, type TitledPdf } from "./pdf-file-title";
 import type { PdfFile } from "./pdf-import";
+import type { PdfTitleHints } from "./pdf-metadata-title";
 
 export type PdfAddOutcome =
   | { readonly kind: "added"; readonly paper: Paper }
@@ -38,6 +40,14 @@ export function addImportedPdf(library: Library, by: string, paper: ImportedPape
   }
   const added = addPaper(library, by, { ...paper, ...file });
   return added.ok ? { kind: "added", paper: added.value } : { kind: "failed", message: added.message };
+}
+
+export function pdfPaperWithGuessedTitle(library: Library, by: string, fileName: string, hints: PdfTitleHints, sha256: string): TitledPdf {
+  const titled = paperFromPdfFile(fileName, hints);
+  if (titled.titleFrom === "pdf-metadata" && importedPdfRefusal(library, by, titled.paper, sha256)?.kind === "has-other-file") {
+    return { paper: paperFromFileName(fileName), titleFrom: "file-name" };
+  }
+  return titled;
 }
 
 export interface ImportedFile {
