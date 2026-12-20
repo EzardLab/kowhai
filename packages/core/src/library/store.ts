@@ -5,19 +5,25 @@ import type { LibraryError, Result } from "./types";
 export interface LibraryDeps {
   readonly now: () => string;
   readonly newId: () => string;
+  readonly origin?: unknown;
 }
 
 export interface Library {
   readonly doc: Y.Doc;
   readonly now: () => string;
   readonly newId: () => string;
+  readonly origin?: unknown;
 }
 
 export function openLibrary(doc: Y.Doc, deps: LibraryDeps): Library {
-  return Object.freeze({ doc, now: deps.now, newId: deps.newId });
+  return Object.freeze({ doc, now: deps.now, newId: deps.newId, origin: deps.origin ?? null });
 }
 
-export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions"] as const;
+export function withOrigin(library: Library, origin: unknown): Library {
+  return Object.freeze({ ...library, origin });
+}
+
+export const collections = ["members", "papers", "annotations", "jobs", "claims", "paperCandidates", "paperCollections", "collectionSuggestions", "removalSuggestions", "paperSummaries"] as const;
 export type Collection = (typeof collections)[number];
 
 export function collection(library: Library, name: Collection): Y.Map<unknown> {
@@ -77,7 +83,7 @@ export function insertEntry(library: Library, name: Collection, id: string, fiel
 }
 
 export function transact(library: Library, apply: () => void): void {
-  library.doc.transact(apply);
+  library.doc.transact(apply, library.origin ?? null);
 }
 
 export function ok<T>(value: T): Result<T> {

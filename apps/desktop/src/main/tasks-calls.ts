@@ -1,4 +1,4 @@
-import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, type Job, type Library } from "@kowhai/core";
+import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, listRemovalSuggestions, type Job, type Library } from "@kowhai/core";
 import { tasksChannel, type TaskRecord, type TaskState } from "../shared/tasks";
 import type { LibraryCall } from "./library-calls";
 
@@ -68,7 +68,7 @@ function subjectOf(library: Library, job: Job): string {
 }
 
 function countOutputs(library: Library): ReadonlyMap<string, OutputCount> {
-  const outputs: readonly Output[] = [...listClaims(library), ...listPaperCandidates(library), ...listCollectionSuggestions(library)];
+  const outputs: readonly Output[] = [...listClaims(library), ...listPaperCandidates(library), ...listCollectionSuggestions(library), ...listRemovalSuggestions(library)];
   const counts = new Map<string, OutputCount>();
   for (const { jobId, state } of outputs) {
     const { proposed, waiting } = counts.get(jobId) ?? { proposed: 0, waiting: 0 };

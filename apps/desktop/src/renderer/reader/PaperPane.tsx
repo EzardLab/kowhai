@@ -15,6 +15,7 @@ import {
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { agentAsks } from "../agent-panel/ask-prompt";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
@@ -137,6 +138,10 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
     return pdf.paper.members.find((member) => member.id === authorId)?.name ?? authorName;
   };
 
+  const askAgent = (page: number, quote: string) => {
+    agentAsks.request({ paperId, title: pdf.paper.title, page, quote });
+  };
+
   const startReader = (event: SyntheticEvent<HTMLIFrameElement>) => {
     const pending = readerJumps.pending();
     const start = jumpFits(pending, paperId) ? pending : undefined;
@@ -166,6 +171,9 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
               onToggleReading();
             }
           },
+        },
+        onAskAboutSelection: (selection) => {
+          askAgent(selection.page, selection.text);
         },
         onReady: () => {
           setReady(true);
@@ -308,7 +316,21 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
                   {unsupported.length} 個標註讀不到位置，無法保存，已從論文上移除。
                 </p>
               )}
-              <AnnotationList annotations={list} needsRelocation={needsRelocation} notFound={notFound} authorNameOf={authorNameOf} onRecolor={recolor} onComment={comment} onShow={show} onQuote={quoteAnnotation} onRelocate={relocate} onRemove={remove} />
+              <AnnotationList
+                annotations={list}
+                needsRelocation={needsRelocation}
+                notFound={notFound}
+                authorNameOf={authorNameOf}
+                onRecolor={recolor}
+                onComment={comment}
+                onShow={show}
+                onQuote={quoteAnnotation}
+                onAsk={(annotation) => {
+                  askAgent(annotation.page, annotation.quote?.exact ?? "");
+                }}
+                onRelocate={relocate}
+                onRemove={remove}
+              />
             </div>
             <ReaderClaims paperId={paperId} reader={reader} ready={ready} onError={report} onQuote={quoteClaim} />
           </div>

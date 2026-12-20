@@ -2,6 +2,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { AgentName } from "../../shared/agent-terminal";
+import { readyToType } from "../agent-panel/ask-prompt";
+import type { TypedText } from "../agent-panel/tabs";
 
 export type TerminalState =
   | { readonly kind: "starting" }
@@ -42,9 +44,13 @@ function isCopyOrPaste(terminal: Terminal, event: KeyboardEvent): boolean {
   return key === "v" || (key === "c" && terminal.hasSelection());
 }
 
-export function useAgentTerminal(agent: AgentName, shown: boolean): AgentTerminalView {
+const typingCheckMs = 100;
+
+export function useAgentTerminal(agent: AgentName, shown: boolean, typed: TypedText | null): AgentTerminalView {
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  const lastOutputAt = useRef<number | null>(null);
+  const typedKey = useRef<number | null>(null);
   const [state, setState] = useState<TerminalState>({ kind: "starting" });
 
   useEffect(() => {
@@ -76,6 +82,7 @@ export function useAgentTerminal(agent: AgentName, shown: boolean): AgentTermina
         return;
       }
       if (event.kind === "data") {
+        lastOutputAt.current = Date.now();
         terminal.write(event.data);
       } else {
         terminal.options.disableStdin = true;
@@ -148,6 +155,27 @@ export function useAgentTerminal(agent: AgentName, shown: boolean): AgentTermina
       terminalRef.current?.focus();
     }
   }, [shown]);
+
+  const running = state.kind === "running";
+  useEffect(() => {
+    if (typed === null || !running || typedKey.current === typed.key) {
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const terminal = terminalRef.current;
+      if (terminal === null || !readyToType({ startedAt, lastOutputAt: lastOutputAt.current, now: Date.now() })) {
+        return;
+      }
+      clearInterval(timer);
+      typedKey.current = typed.key;
+      terminal.paste(typed.text);
+      terminal.focus();
+    }, typingCheckMs);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [typed, running]);
 
   return { hostRef, state };
 }

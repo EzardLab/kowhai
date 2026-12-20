@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type SubmitEvent } from "react";
 import type { ImportReport } from "../../shared/import-api";
 import { Button, TextField } from "../ui";
+import { askedImport } from "./import-focus";
 import { describeImport } from "./import-summary";
 
 function ReportList(props: { readonly testId: string; readonly title: string; readonly lines: readonly string[] }) {
@@ -24,6 +25,7 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [identifiers, setIdentifiers] = useState("");
+  const [asked] = useState(() => askedImport.pending()?.field ?? null);
 
   const run = (work: () => Promise<ImportReport>): void => {
     setBusy(true);
@@ -84,6 +86,8 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
           accept=".json,.bib,.bibtex,.rdf,application/json,application/rdf+xml"
           data-testid="import-file"
           disabled={busy}
+          autoFocus={asked === "zotero"}
+          onFocus={askedImport.drop}
           onChange={onFile}
         />
       </div>
@@ -99,6 +103,8 @@ export function ImportScreen({ onOpenLibrary }: { readonly onOpenLibrary: () => 
           data-testid="import-identifiers"
           value={identifiers}
           disabled={busy}
+          autoFocus={asked === "identifiers"}
+          onFocus={askedImport.drop}
           onChange={(event) => {
             setIdentifiers(event.target.value);
           }}

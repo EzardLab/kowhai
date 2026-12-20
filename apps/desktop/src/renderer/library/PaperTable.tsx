@@ -19,14 +19,25 @@ export interface PaperTableProps {
   readonly detail: ReactNode;
   readonly onSort: (key: ColumnKey) => void;
   readonly onSelect: (paper: LibraryPaper) => void;
+  readonly onOpen: (paper: LibraryPaper) => void;
 }
 
-function PaperLine({ paper, hasNote, selected, onSelect }: { readonly paper: LibraryPaper; readonly hasNote: boolean; readonly selected: boolean; readonly onSelect: () => void }) {
+interface PaperLineProps {
+  readonly paper: LibraryPaper;
+  readonly hasNote: boolean;
+  readonly selected: boolean;
+  readonly expanded: boolean;
+  readonly onSelect: () => void;
+  readonly onOpen: () => void;
+}
+
+function PaperLine({ paper, hasNote, selected, expanded, onSelect, onOpen }: PaperLineProps) {
   return (
     <button
       type="button"
       className={classes("library-line", selected && "library-line-selected")}
-      aria-expanded={selected}
+      aria-expanded={expanded}
+      data-selected={selected}
       title={`${paper.title}\n${paper.authors}`}
       data-testid="library-row"
       data-paper-id={paper.id}
@@ -35,14 +46,15 @@ function PaperLine({ paper, hasNote, selected, onSelect }: { readonly paper: Lib
         onSelect();
         showWholeItem(event.currentTarget.parentElement);
       }}
+      onDoubleClick={onOpen}
     >
       <span className="library-cell library-cell-title" data-testid="library-row-title">
         {paper.title}
       </span>
-      <span className="library-cell library-cell-meta" data-testid="library-row-pdf" data-pdf={paper.hasPdf}>
+      <span className="library-cell library-cell-meta library-cell-pdf" data-testid="library-row-pdf" data-pdf={paper.hasPdf}>
         {paper.hasPdf ? <span className="library-pdf">PDF</span> : "僅書目"}
       </span>
-      <span className="library-cell library-cell-meta">{paper.shortAuthors ?? "作者不明"}</span>
+      <span className="library-cell library-cell-meta library-cell-author">{paper.shortAuthors ?? "作者不明"}</span>
       <span className="library-cell library-cell-meta library-cell-year">{paper.year ?? ""}</span>
       <span className="library-cell library-cell-meta library-cell-venue">{paper.venue ?? ""}</span>
       <span className="library-cell library-cell-marks">
@@ -58,7 +70,7 @@ function PaperLine({ paper, hasNote, selected, onSelect }: { readonly paper: Lib
   );
 }
 
-export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect }: PaperTableProps) {
+export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, onSelect, onOpen }: PaperTableProps) {
   return (
     <PaperTableFrame sort={sort} onSort={onSort}>
       <div className="library-rows" data-testid="library-rows">
@@ -68,8 +80,12 @@ export function PaperTable({ papers, noted, sort, selectedId, detail, onSort, on
               paper={paper}
               hasNote={noted.has(paper.id)}
               selected={paper.id === selectedId}
+              expanded={paper.id === selectedId && detail !== null}
               onSelect={() => {
                 onSelect(paper);
+              }}
+              onOpen={() => {
+                onOpen(paper);
               }}
             />
             {paper.id === selectedId ? detail : null}

@@ -1,8 +1,11 @@
 import { parseArgs } from "node:util";
 
+type DeleteKind = "delete-paper" | "delete-folder";
+
 export type ChangeCommand =
   | { readonly kind: "waiting" }
   | { readonly kind: "new-folder"; readonly name: string; readonly parent?: string; readonly reason: string }
+  | { readonly kind: DeleteKind; readonly names: readonly string[]; readonly reason: string }
   | { readonly kind: "copy"; readonly papers: readonly string[]; readonly to: string; readonly create: boolean; readonly reason: string }
   | { readonly kind: "move"; readonly papers: readonly string[]; readonly from: string; readonly to: string; readonly create: boolean; readonly reason: string };
 
@@ -13,6 +16,8 @@ const optionsOf: ReadonlyMap<string, readonly string[]> = new Map([
   ["new-folder", ["in", "reason"]],
   ["copy", ["to", "create", "reason"]],
   ["move", ["from", "to", "create", "reason"]],
+  ["delete-paper", ["reason"]],
+  ["delete-folder", ["reason"]],
 ]);
 const maxPapers = 500;
 const maxReason = 500;
@@ -23,10 +28,12 @@ export function isChangeCommand(word: string | undefined): boolean {
 
 export function changeUsage(program: string): string {
   return [
-    "Ask for a folder change. Nothing changes until the person accepts it in Kowhai (任務, 資料夾變更):",
+    "Ask for a change. Nothing changes until the person accepts it in Kowhai (任務, 資料夾變更):",
     `       ${program} new-folder <name> [--in <folder>] --reason <why>          make an empty folder`,
     `       ${program} copy <paper...> --to <folder> [--create] --reason <why>   put papers in a folder as well`,
     `       ${program} move <paper...> --from <folder> --to <folder> [--create] --reason <why>`,
+    `       ${program} delete-paper <paper...> --reason <why>                    delete papers from the library, with their notes and highlights`,
+    `       ${program} delete-folder <folder...> --reason <why>                  delete folders and those inside; papers stay in the library`,
     `       ${program} waiting                                                   changes that still wait`,
     "",
     'Here <paper> is an id, the start of one or a DOI. <folder> is a name or a path such as "Reactors / Fusion".',
@@ -36,6 +43,10 @@ export function changeUsage(program: string): string {
 
 function fail(message: string): ChangeArgs {
   return { ok: false, message };
+}
+
+function isDelete(kind: string): kind is DeleteKind {
+  return kind === "delete-paper" || kind === "delete-folder";
 }
 
 function parseOptions(args: readonly string[]) {
@@ -76,6 +87,12 @@ export function parseChangeArgs(args: readonly string[]): ChangeArgs {
       return fail("new-folder needs one name. Put a name with spaces in quotes.");
     }
     return { ok: true, command: { kind, name: name.trim(), reason, ...(values.in === undefined ? {} : { parent: values.in }) } };
+  }
+  if (isDelete(kind)) {
+    const names = rest.map((name) => name.trim());
+    return names.length === 0 || names.length > maxPapers || names.includes("")
+      ? fail(`${kind} needs 1 to ${String(maxPapers)} ${kind === "delete-paper" ? "papers" : "folders"}.`)
+      : { ok: true, command: { kind, names, reason } };
   }
   if (rest.length === 0 || rest.length > maxPapers) {
     return fail(`${kind} needs 1 to ${String(maxPapers)} papers.`);

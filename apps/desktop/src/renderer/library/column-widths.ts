@@ -10,13 +10,16 @@ const maxColumnWidth = 4000;
 
 export const resizableColumns: readonly ResizableColumn[] = ["pdf", "author", "year", "venue"];
 
-const columnBefore: Readonly<Record<ResizableColumn, ColumnKey>> = { pdf: "title", author: "pdf", year: "author", venue: "year" };
+function shownColumnBefore(measured: MeasuredWidths, right: ResizableColumn): ColumnKey {
+  const before = resizableColumns.slice(0, resizableColumns.indexOf(right));
+  return before.findLast((column) => measured[column] > 0) ?? "title";
+}
 
 export function moveBorder(widths: ColumnWidths, measured: MeasuredWidths, right: ResizableColumn, by: number): ColumnWidths {
   if (measured[right] === 0) {
     return widths;
   }
-  const left = columnBefore[right];
+  const left = shownColumnBefore(measured, right);
   const next: Partial<Record<ResizableColumn, number>> = { ...widths };
   for (const column of resizableColumns) {
     if (measured[column] > 0) {

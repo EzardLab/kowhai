@@ -27,7 +27,7 @@ import {
 } from "../shared/versions";
 import { isReviewOutcome, isReviewPapers, reviewChannels, type ReviewOutcome } from "../shared/review";
 import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type ClassifyOutcome } from "../shared/classify";
-import { importChannels, isImportReport, type ImportReport } from "../shared/import-api";
+import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { agentTerminal } from "./agent-terminal";
 import { claims } from "./claims";
@@ -301,6 +301,13 @@ const bridge: KowhaiBridge = {
     exportFile: (input) => invokeImport(importChannels.exportFile, input),
     identifiers: (text) => invokeImport(importChannels.identifiers, text),
     pdf: (input) => invokeImport(importChannels.pdf, input),
+    attachPdf: async (input) => {
+      const value: unknown = await ipcRenderer.invoke(importChannels.attachPdf, input);
+      if (!isAttachPdfResult(value)) {
+        throw new Error("Main returned an unexpected result for the PDF");
+      }
+      return value;
+    },
   },
   reader,
   search,
