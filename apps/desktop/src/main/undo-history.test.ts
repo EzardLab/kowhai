@@ -26,6 +26,8 @@ import { UndoHistory, importLabel, type PersonWrite } from "./undo-history";
 
 const syncOrigin = Symbol("sync");
 const quote = { exact: "Attention is all you need", prefix: "", suffix: "" };
+const fileA = "a".repeat(64);
+const fileB = "b".repeat(64);
 
 function value<T>(result: Result<T>): T {
   if (!result.ok) {
@@ -352,21 +354,21 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile("aaa");
-        origin.savedNewFile("bbb");
-        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
-        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" }, sha256: "bbb" }));
+        origin.savedNewFile(fileA);
+        origin.savedNewFile(fileB);
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "Two" }, sha256: fileB }));
         return 2;
       },
       (added) => added,
     );
     history.undo();
-    value(addPaper(agent, me.id, { csl: { type: "article", title: "Synced copy" }, sha256: "bbb" }));
+    value(addPaper(agent, me.id, { csl: { type: "article", title: "Synced copy" }, sha256: fileB }));
     await history.filesRemoved();
     expect(removed).toEqual([]);
     time.advance(10_000);
     await history.filesRemoved();
-    expect(removed).toEqual(["aaa"]);
+    expect(removed).toEqual([fileA]);
   });
 
   it("keeps the PDF files of an import that was not undone", async () => {
@@ -374,8 +376,8 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile("aaa");
-        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
+        origin.savedNewFile(fileA);
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
       },
       () => 1,
     );
@@ -389,14 +391,14 @@ describe("imports", () => {
     await history.record(
       { kind: "import" },
       (origin) => {
-        origin.savedNewFile("aaa");
-        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: "aaa" }));
+        origin.savedNewFile(fileA);
+        value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" }, sha256: fileA }));
       },
       () => 1,
     );
     history.undo();
     await history.close();
-    expect(removed).toEqual(["aaa"]);
+    expect(removed).toEqual([fileA]);
   });
 
   it("names an import by the papers it added", () => {
