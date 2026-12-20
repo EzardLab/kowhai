@@ -6,6 +6,7 @@ The versions screen (版本 at the bottom of the icon rail): a name box with "�
 
 - `version-label` and `version-save` save a named version; an unchanged library gives back the newest version instead of a copy.
 - `versions-list` holds one `version-item` per version, newest first, with `data-version` (its id) and `data-reason` (`auto`, `manual`, `before-restore`); `version-title` is its name.
+- An automatic version saved while the screen is open (the one at start can land after the screen has loaded) shows up without reopening it: main sends `versions:changed` and the screen lists again.
 - `version-restore` asks first; `version-restore-confirm` restores, `version-restore-cancel` closes the question.
 - `export-folder` opens a folder dialog, or uses `KOWHAI_EXPORT_FOLDER` when set (tests only). It refuses a `kowhai-library` folder that holds files it did not write.
 - `versions-message` says what happened ("已存成新的一版。", "已匯出 … 到 …", "已回到 … 的版本：新增 …、移除 …、更改 … 筆。"); `versions-error` shows a failure; `versions-empty` shows when there are no versions yet.

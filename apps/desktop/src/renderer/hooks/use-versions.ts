@@ -19,18 +19,25 @@ export function useVersions(): Versions {
 
   useEffect(() => {
     let active = true;
-    window.kowhai.versions
-      .list()
-      .then((loaded) => {
-        if (active) {
-          setVersions(loaded);
-        }
-      })
-      .catch((reason: unknown) => {
-        setError(String(reason));
-      });
+    const load = (): void => {
+      window.kowhai.versions
+        .list()
+        .then((loaded) => {
+          if (active) {
+            setVersions(loaded);
+          }
+        })
+        .catch((reason: unknown) => {
+          if (active) {
+            setError(String(reason));
+          }
+        });
+    };
+    load();
+    const stop = window.kowhai.versions.onChanged(load);
     return () => {
       active = false;
+      stop();
     };
   }, []);
 
