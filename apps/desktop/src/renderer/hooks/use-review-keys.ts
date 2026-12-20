@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { reviewKey, type ReviewKey } from "../review/review-keys";
 
 const reachable = ".review-screen, .app-rail";
@@ -6,7 +6,7 @@ const typing = "input, textarea, select, [contenteditable]";
 const pressable = "button, summary, a";
 
 export function useReviewKeys(active: boolean, onKey: (key: ReviewKey) => void): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) {
       return;
     }
