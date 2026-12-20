@@ -14,6 +14,7 @@ export function useDismiss(open: boolean, areaRef: RefObject<HTMLElement | null>
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
         dismiss();
       }
     };

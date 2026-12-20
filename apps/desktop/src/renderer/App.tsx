@@ -15,6 +15,7 @@ import { useRoute } from "./hooks/use-route";
 import { useShortcutSheet } from "./hooks/use-shortcut-sheet";
 import { useTabKeys } from "./hooks/use-tab-keys";
 import { useTasks } from "./hooks/use-tasks";
+import { useUndo } from "./hooks/use-undo";
 import { useWaitingCount } from "./hooks/use-waiting-count";
 import { askedImport } from "./import/import-focus";
 import type { ImportField } from "./library/first-run";
@@ -36,6 +37,7 @@ import { lastPlace } from "./shell/last-place";
 import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { ShortcutSheet } from "./shell/ShortcutSheet";
+import { Toaster } from "./shell/Toaster";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
@@ -107,6 +109,7 @@ export function App() {
       lastPlace.update({ paperId });
     },
   });
+  useUndo(window.kowhai.platform, reader.reload);
   const onReader = route.screen === "reader" && (reader.active !== undefined || reader.opening);
   const screen = route.screen === "reader" && !onReader ? home : route.screen;
   const closePaper = (paperId: string) => {
@@ -376,6 +379,7 @@ export function App() {
           />
         )}
       </div>
+      <Toaster />
       {shortcutsShown ? (
         <ShortcutSheet
           platform={window.kowhai.platform}

@@ -45,7 +45,21 @@ export {
   type ReaderShortcuts,
 } from "./open-reader";
 export type { ClaimMark } from "./claim-marks";
-export { closeTabShortcutLabel, isTabShortcut, readerShortcut, readingModeShortcutLabel, searchShortcutLabel, type ReaderShortcut, type ShortcutKey, type TabShortcut } from "./shortcuts";
+export {
+  closeTabShortcutLabel,
+  isHistoryShortcut,
+  isTabShortcut,
+  isTypingTarget,
+  readerShortcut,
+  readingModeShortcutLabel,
+  redoShortcutLabels,
+  searchShortcutLabel,
+  undoShortcutLabels,
+  type HistoryShortcut,
+  type ReaderShortcut,
+  type ShortcutKey,
+  type TabShortcut,
+} from "./shortcuts";
 export { collapseWhitespace, quoteContextLength, quoteFor, quoteMatches, type TextQuote } from "./quote";
 export { annotationsNeedingRelocation } from "./relocate";
 export { askAboutSelectionLabel, selectionFromRanges, withAskItem, type ReaderSelection } from "./selection";

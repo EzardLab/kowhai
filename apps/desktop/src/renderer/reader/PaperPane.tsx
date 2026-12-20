@@ -1,6 +1,7 @@
 import {
   openAnnotatedReader,
   readingModeShortcutLabel,
+  isHistoryShortcut,
   isTabShortcut,
   spreadAllowed,
   spreadModes,
@@ -25,6 +26,7 @@ import { annotationQuoteContent, claimQuoteContent } from "../notes/notes-model"
 import { PaperNote } from "../notes/PaperNote";
 import { searchPalette } from "../search/search-palette";
 import { PanelHandle } from "../shell/PanelHandle";
+import { runHistory } from "../shell/undo-toast";
 import { IconButton, type IconName } from "../ui";
 import { AnnotationList } from "./AnnotationList";
 import { layoutMemoryIn } from "./layout-memory";
@@ -170,6 +172,8 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
               onTabShortcut(shortcut);
             } else if (shortcut === "search") {
               searchPalette.toggle();
+            } else if (isHistoryShortcut(shortcut)) {
+              runHistory(shortcut);
             } else {
               onToggleReading();
             }

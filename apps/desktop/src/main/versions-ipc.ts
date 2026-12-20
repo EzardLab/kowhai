@@ -26,7 +26,7 @@ function logFailure(what: string): (error: unknown) => void {
   };
 }
 
-export function serveVersions(host: VersionsHost): VersionsService {
+export function serveVersions(host: VersionsHost, onRestored: () => void = () => undefined): VersionsService {
   const service = new VersionsService({
     host,
     dir: join(app.getPath("userData"), "versions"),
@@ -43,11 +43,15 @@ export function serveVersions(host: VersionsHost): VersionsService {
     }
     return service.save(label);
   });
-  ipcMain.handle(versionChannels.restore, (_event, id: unknown) => {
+  ipcMain.handle(versionChannels.restore, async (_event, id: unknown) => {
     if (typeof id !== "string") {
       throw new TypeError("The version id must be a string");
     }
-    return service.restore(id);
+    const outcome = await service.restore(id);
+    if (outcome.ok) {
+      onRestored();
+    }
+    return outcome;
   });
   ipcMain.handle(versionChannels.exportFolder, async (): Promise<ExportOutcome> => {
     const parent = await chooseFolder();

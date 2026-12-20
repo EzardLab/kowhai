@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { closeTabShortcutLabel, isTabShortcut, readerShortcut, readingModeShortcutLabel, searchShortcutLabel } from "./shortcuts";
+import {
+  closeTabShortcutLabel,
+  isHistoryShortcut,
+  isTabShortcut,
+  isTypingTarget,
+  readerShortcut,
+  readingModeShortcutLabel,
+  redoShortcutLabels,
+  searchShortcutLabel,
+  undoShortcutLabels,
+} from "./shortcuts";
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }>) => ({
   code,
@@ -69,5 +79,34 @@ describe("readingModeShortcutLabel", () => {
     expect(readingModeShortcutLabel("darwin")).toBe("⌘⇧F");
     expect(readingModeShortcutLabel("win32")).toBe("Ctrl+Shift+F");
     expect(readingModeShortcutLabel("linux")).toBe("Ctrl+Shift+F");
+  });
+
+  it("undoes with Ctrl+Z and redoes with Ctrl+Shift+Z or Ctrl+Y on Windows and Linux", () => {
+    for (const platform of ["win32", "linux"]) {
+      expect(readerShortcut(key("KeyZ", { ctrlKey: true }), platform)).toBe("undo");
+      expect(readerShortcut(key("KeyZ", { ctrlKey: true, shiftKey: true }), platform)).toBe("redo");
+      expect(readerShortcut(key("KeyY", { ctrlKey: true }), platform)).toBe("redo");
+      expect(readerShortcut(key("KeyZ", { ctrlKey: true, altKey: true }), platform)).toBeUndefined();
+      expect(readerShortcut(key("KeyZ", {}), platform)).toBeUndefined();
+    }
+    expect([undoShortcutLabels("win32"), redoShortcutLabels("linux")]).toEqual([["Ctrl+Z"], ["Ctrl+Shift+Z", "Ctrl+Y"]]);
+  });
+
+  it("undoes with ⌘Z and redoes with ⌘⇧Z on macOS, where Ctrl+Y is not redo", () => {
+    expect(readerShortcut(key("KeyZ", { metaKey: true }), "darwin")).toBe("undo");
+    expect(readerShortcut(key("KeyZ", { metaKey: true, shiftKey: true }), "darwin")).toBe("redo");
+    expect(readerShortcut(key("KeyZ", { ctrlKey: true }), "darwin")).toBeUndefined();
+    expect(readerShortcut(key("KeyY", { ctrlKey: true }), "darwin")).toBeUndefined();
+    expect([undoShortcutLabels("darwin"), redoShortcutLabels("darwin")]).toEqual([["⌘Z"], ["⌘⇧Z"]]);
+    expect(isHistoryShortcut("undo") && isHistoryShortcut("redo")).toBe(true);
+    expect(isHistoryShortcut("search")).toBe(false);
+  });
+
+  it("tells a typing field from the rest of the page, also inside the PDF frame", () => {
+    expect(isTypingTarget({ tagName: "TEXTAREA", isContentEditable: false })).toBe(true);
+    expect(isTypingTarget({ tagName: "input", isContentEditable: false })).toBe(true);
+    expect(isTypingTarget({ tagName: "DIV", isContentEditable: true })).toBe(true);
+    expect(isTypingTarget({ tagName: "DIV", isContentEditable: false })).toBe(false);
+    expect(isTypingTarget(null)).toBe(false);
   });
 });

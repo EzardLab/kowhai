@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { tasksChangedChannel } from "../shared/tasks";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
@@ -49,6 +49,9 @@ import { serveCitations } from "./citation-calls";
 import { electronCitationDeps } from "./citations-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
+import { appMenu } from "./edit-menu";
+import type { UndoHistory } from "./undo-history";
+import { libraryUndoHistory, personIpc, serveUndo } from "./undo-ipc";
 
 const pdfParser = new PdfParseClient(spawnPdfWorker);
 const { readPages: readPdfPages, readPageCount: readPdfPageCount } = pdfPageReader(pdfParser);
@@ -207,6 +210,7 @@ interface AgentJobs {
 
 interface OpenLibrary {
   readonly host: LibraryHost;
+  readonly history: UndoHistory;
   readonly jobs: AgentJobs;
   readonly account: GoogleAccount;
   readonly lock: LibraryLock;
@@ -249,7 +253,27 @@ async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, clai
   }
 }
 
-function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void {
+function serveUndoMenu(history: UndoHistory): void {
+  const actions = {
+    undo: () => {
+      history.undo();
+    },
+    redo: () => {
+      history.redo();
+    },
+  };
+  const showMenu = (): void => {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(history.state, process.platform, actions)));
+  };
+  showMenu();
+  serveUndo(ipcMain, history, (channel, state) => {
+    sendToWindows(channel, state);
+    showMenu();
+  });
+}
+
+function serveLibrary({ host, history, jobs, account, lock, agents }: OpenLibrary): void {
+  const person = personIpc(ipcMain, history);
   ipcMain.handle(ipcChannels.googleStatus, () => account.status);
   ipcMain.handle(ipcChannels.googleSignIn, () => account.signIn());
   ipcMain.handle(ipcChannels.googleSignOut, () => account.signOut());
@@ -263,30 +287,30 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   });
   serveLibraryDoc(host);
   serveSync(host);
-  serveLibraryCall(ipcMain, host, listPapersCall);
-  serveLibraryCall(ipcMain, host, collectionCall);
-  serveLibraryCall(ipcMain, host, readingStatusCall);
-  serveLibraryCall(ipcMain, host, paperDetailsCall);
-  serveLibraryCall(ipcMain, host, editPaperDetailsCall);
-  serveReview(ipcMain, host);
-  serveComparisons(ipcMain, host, electronComparisonExport);
-  serveClassify(ipcMain, host);
-  serveFindPapers(ipcMain, host, jobs.findPapers);
-  serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
-  serveClaims(ipcMain, host, jobs.claims);
-  serveSummaries(ipcMain, host, jobs.summaries);
-  serveCompareFill(ipcMain, host, jobs.compare);
-  serveLibraryCall(ipcMain, host, tasksCall(jobs.scheduler));
-  serveLibraryCall(ipcMain, host, tasksStopCall(jobs.scheduler));
-  serveLibraryCall(ipcMain, host, tasksStopAllCall(jobs.scheduler));
-  serveLibraryCall(ipcMain, host, importExportFileCall);
+  serveLibraryCall(person, host, listPapersCall);
+  serveLibraryCall(person, host, collectionCall);
+  serveLibraryCall(person, host, readingStatusCall);
+  serveLibraryCall(person, host, paperDetailsCall);
+  serveLibraryCall(person, host, editPaperDetailsCall);
+  serveReview(person, host);
+  serveComparisons(person, host, electronComparisonExport);
+  serveClassify(person, host);
+  serveFindPapers(person, host, jobs.findPapers);
+  serveLibraryCall(person, host, relatedPapersCall(jobs.findPapers, readPdfPages));
+  serveClaims(person, host, jobs.claims);
+  serveSummaries(person, host, jobs.summaries);
+  serveCompareFill(person, host, jobs.compare);
+  serveLibraryCall(person, host, tasksCall(jobs.scheduler));
+  serveLibraryCall(person, host, tasksStopCall(jobs.scheduler));
+  serveLibraryCall(person, host, tasksStopAllCall(jobs.scheduler));
+  serveLibraryCall(person, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
-  serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
-  serveLibraryCall(ipcMain, host, importPdfCall(pdfImports.readPages, pdfImports.readTitleHints, metadataLookup));
-  serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
-  serveReader(ipcMain, host);
-  serveSearch(ipcMain, host, readPdfPages);
-  serveCitations(ipcMain, host, electronCitationDeps);
+  serveLibraryCall(person, host, importIdentifiersCall(metadataLookup));
+  serveLibraryCall(person, host, importPdfCall(pdfImports.readPages, pdfImports.readTitleHints, metadataLookup));
+  serveLibraryCall(person, host, attachPdfCall(readPdfPageCount));
+  serveReader(person, host);
+  serveSearch(person, host, readPdfPages);
+  serveCitations(person, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
@@ -297,6 +321,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
       steps: [
         { name: "AI jobs", run: () => stopJobsForQuit(jobs.scheduler) },
         { name: "agent socket", run: () => agents?.close() ?? Promise.resolve() },
+        { name: "undo history", run: () => history.close() },
         { name: "library", run: () => host.close({ sendUnsyncedEditForMs: sendUnsyncedEditOnQuitMs }) },
         { name: "library lock", run: () => lock.release() },
       ],
@@ -384,8 +409,12 @@ app
     const { host, account, lock } = await openLibrary();
     const jobs = agentJobs(host);
     const agents = await startAgentSocket(host, jobs);
-    serveLibrary({ host, jobs, account, lock, agents });
-    serveVersions(host);
+    const history = libraryUndoHistory(host);
+    serveUndoMenu(history);
+    serveLibrary({ host, history, jobs, account, lock, agents });
+    serveVersions(host, () => {
+      history.clear();
+    });
     serveTerminals();
     createWindow();
   })

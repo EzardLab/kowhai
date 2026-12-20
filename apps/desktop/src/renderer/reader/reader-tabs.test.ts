@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeTab, closeTab, formatTabs, loadedLimit, noReaderTabs, openTab, parseTabs, selectTab, tabBeside, type OpenedPaper, type ReaderTabs } from "./reader-tabs";
+import { activeTab, closeTab, formatTabs, loadedLimit, noReaderTabs, openTab, parseTabs, selectTab, tabBeside, unloadAllBut, type OpenedPaper, type ReaderTabs } from "./reader-tabs";
 
 function paper(id: string): OpenedPaper {
   return { name: `${id}.pdf`, bytes: new Uint8Array([1]), paper: { paperId: id, title: id, annotations: [], viewerId: "me", members: [] } };
@@ -25,6 +25,14 @@ describe("reader tabs", () => {
     expect(ids(state)).toEqual(["a", "b"]);
     expect(state.activeId).toBe("a");
     expect(activeTab(state)?.pdf?.load).not.toBe(before.tabs[0]?.pdf?.load);
+  });
+
+  it("lets go of every loaded paper but the shown one, so the others read their marks again when shown", () => {
+    const state = unloadAllBut(opened("a", "b", "c"), "c");
+    expect(ids(state)).toEqual(["a", "b", "c"]);
+    expect(loaded(state)).toEqual(["c"]);
+    expect(state.activeId).toBe("c");
+    expect(loaded(unloadAllBut(opened("a", "b"), null))).toEqual([]);
   });
 
   it("keeps the most recently used papers loaded and every tab in place", () => {

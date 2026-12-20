@@ -39,6 +39,7 @@ import { summaries } from "./summaries";
 import { findPapers } from "./find-papers";
 import { search } from "./search";
 import { tasks } from "./tasks";
+import { undo } from "./undo";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
 const versionFlag = "--kowhai-version=";
@@ -151,6 +152,7 @@ const bridge: KowhaiBridge = {
     },
   },
   agentTerminal,
+  undo,
   library: {
     listPapers: async (): Promise<LibraryPapersSnapshot> => {
       const value: unknown = await ipcRenderer.invoke(ipcChannels.libraryListPapers);
