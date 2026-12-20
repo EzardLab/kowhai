@@ -80,7 +80,7 @@ test("Enter opens the selected paper in its tab", async () => {
     await tabs.filter({ hasText: "eight-page-paper.pdf" }).getByTestId("reader-tab-close").click();
     await expect(tabs).toHaveCount(1);
 
-    await window.getByTestId("home-tab").getByRole("tab").click();
+    await window.getByTestId("nav-library").click();
     const eightPage = window.getByTestId("library-rows").getByRole("button", { name: /eight-page-paper/u });
     await expect(eightPage).toBeVisible();
     await expect.poll(() => window.evaluate("document.activeElement?.tagName ?? ''")).not.toBe("IFRAME");
