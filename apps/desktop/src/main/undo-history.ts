@@ -228,10 +228,12 @@ export class UndoHistory {
       }
       return { ...this.state, ran: false };
     }
-    const blocked = stack.findLastIndex((item) => {
+    const blockedBelow = stack.findLastIndex((item) => {
       const step = this.#stepOf.get(item);
       return step !== undefined && step !== next && (step.running > 0 || (undoing && this.#touched(step)));
     });
+    const ownOnly = expected === undefined || next.item === undefined ? -1 : stack.indexOf(next.item) - 1;
+    const blocked = Math.max(blockedBelow, ownOnly);
     const below = stack.slice(0, blocked + 1);
     const setStack = (items: StackItem[]): void => {
       if (undoing) {

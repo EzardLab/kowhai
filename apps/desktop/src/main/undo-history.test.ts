@@ -566,6 +566,37 @@ describe("the toast's own step", () => {
     expect(history.redo(folder)).toMatchObject({ ran: true });
   });
 
+  it("undoes its own step or nothing, never the step below when another device overwrote its own", async () => {
+    const { history, me, paperId, agent, remote, as, fromRemote, toRemote } = world();
+    const id = annotate(agent, me, paperId);
+    await history.record({ kind: "import" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } })), () => 1);
+    await history.record({ kind: "edit", label: "修改註記" }, (origin) => value(updateAnnotation(as(origin), id, { comment: "mine" })));
+    const edited = history.state.undoStep ?? 0;
+    toRemote();
+    value(updateAnnotation(remote, id, { comment: "theirs" }));
+    fromRemote();
+    expect(history.undo(edited)).toMatchObject({ ran: false });
+    expect(titles(agent)).toEqual(["One", "Seed"]);
+    expect(listAnnotations(agent, paperId, me.id)[0]).toMatchObject({ comment: "theirs" });
+  });
+
+  it("redoes its own step or nothing, never the step below it on the redo side", async () => {
+    const { history, me, paperId, agent, remote, as, fromRemote, toRemote } = world();
+    const id = annotate(agent, me, paperId);
+    await history.record({ kind: "edit", label: "修改註記" }, (origin) => value(updateAnnotation(as(origin), id, { comment: "mine" })));
+    await history.record({ kind: "edit", label: "新增資料夾" }, (origin) => value(createPaperCollection(as(origin), me.id, "Reading")));
+    history.undo();
+    history.undo();
+    expect(history.state.redo).toBe("修改註記");
+    const noteStep = history.state.redoStep ?? 0;
+    toRemote();
+    value(updateAnnotation(remote, id, { comment: "theirs" }));
+    fromRemote();
+    expect(history.redo(noteStep)).toMatchObject({ ran: false });
+    expect(listPaperCollections(agent)).toEqual([]);
+    expect(listAnnotations(agent, paperId, me.id)[0]).toMatchObject({ comment: "theirs" });
+  });
+
   it("is not undone once its ten seconds passed", async () => {
     const { history, me, agent, as, time } = world();
     await history.record({ kind: "import" }, (origin) => value(addPaper(as(origin), me.id, { csl: { type: "article", title: "One" } })), () => 1);
