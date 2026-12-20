@@ -336,3 +336,22 @@ describe("paperLabel", () => {
     expect(paperLabel({ csl: { title: " " } })).toBe("（沒有標題）");
   });
 });
+
+describe("imports that cannot keep the PDF", () => {
+  it("adds no paper for a PDF that could not be stored", async () => {
+    const library = await host();
+    vi.spyOn(library, "savePaperFile").mockRejectedValue(new Error("ENOSPC"));
+    await expect(importPdf(library, pagesOf, lookup(), pdf("doi:10.1038/nature14539"))).rejects.toThrow("ENOSPC");
+    expect(listPapers(library.library)).toEqual([]);
+    await library.close();
+  });
+
+  it("marks no paper of a Zotero export with a PDF that could not be stored", async () => {
+    const library = await host();
+    vi.spyOn(library, "savePaperFile").mockRejectedValue(new Error("ENOSPC"));
+    await expect(importExportFile(library, withFilesInput(await zoteroExport(allFiles)))).rejects.toThrow("ENOSPC");
+    expect(listPapers(library.library).length).toBeGreaterThan(0);
+    expect(listPapers(library.library).filter((paper) => paper.sha256 !== undefined)).toEqual([]);
+    await library.close();
+  });
+});
