@@ -1,0 +1,79 @@
+.first-run {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: min(640px, 100%);
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.first-run-title,
+.first-run-body,
+.first-run-ai,
+.first-run-hint {
+  margin: 0;
+}
+
+.first-run-body,
+.first-run-hint {
+  color: var(--ink-muted);
+}
+
+.first-run-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+
+.first-run-step {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.first-run-step:hover {
+  background: var(--surface-hover);
+  border-color: var(--brand);
+}
+
+.first-run-step:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.first-run-step-title {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.first-run-step-detail {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.first-run-ai {
+  max-width: 520px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--agent-line);
+  border-radius: var(--radius-md);
+  background: var(--agent-soft);
+  color: var(--agent-ink);
+}
+
+.first-run-kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font: inherit;
+}

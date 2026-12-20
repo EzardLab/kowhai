@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { proposeClaims, proposeCollectionSuggestions, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate } from "./index";
-import type { AnyClaim, AnyCollectionSuggestion, Claim, CollectionSuggestion, PaperCandidate, Result } from "./types";
+import type { proposeClaims, proposeCollectionSuggestions, proposeRemovals, rejectClaim, verifyClaim, verifyCollectionSuggestion, verifyPaperCandidate, verifyRemovalSuggestion } from "./index";
+import type { AnyClaim, AnyCollectionSuggestion, AnyRemovalSuggestion, Claim, CollectionSuggestion, PaperCandidate, RemovalSuggestion, Result } from "./types";
 
 describe("review state types", () => {
   it("a pending or rejected claim is not a verified claim", () => {
@@ -38,5 +38,11 @@ describe("review state types", () => {
     expectTypeOf<ReturnType<typeof proposeCollectionSuggestions>>().toExtend<Result<{ readonly proposed: CollectionSuggestion<"pending">[] }>>();
     expectTypeOf<AnyCollectionSuggestion>().not.toExtend<Parameters<typeof verifyCollectionSuggestion>[1]>();
     expectTypeOf<CollectionSuggestion<"rejected">>().not.toExtend<Parameters<typeof verifyCollectionSuggestion>[1]>();
+  });
+
+  it("an agent's removal suggestion comes back pending and only a pending one can be approved", () => {
+    expectTypeOf<ReturnType<typeof proposeRemovals>>().toExtend<Result<{ readonly proposed: RemovalSuggestion<"pending">[] }>>();
+    expectTypeOf<RemovalSuggestion<"pending">>().not.toExtend<RemovalSuggestion<"verified">>();
+    expectTypeOf<AnyRemovalSuggestion>().not.toExtend<Parameters<typeof verifyRemovalSuggestion>[1]>();
   });
 });

@@ -112,6 +112,29 @@ export async function extractPdfPages(bytes: Uint8Array, limit = maxPdfPages): P
   }
 }
 
+export type PdfPageCount = { readonly ok: true; readonly pages: number | undefined } | { readonly ok: false; readonly message: string };
+
+export async function countPdfPages(bytes: Uint8Array): Promise<PdfPageCount> {
+  await loadWorkerOnThisThread();
+  const task = getDocument({
+    data: new Uint8Array(bytes),
+    disableFontFace: true,
+    useSystemFonts: false,
+    verbosity: VerbosityLevel.ERRORS,
+  });
+  try {
+    const document = await task.promise;
+    return { ok: true, pages: document.numPages };
+  } catch (error) {
+    if (error instanceof PasswordException) {
+      return { ok: true, pages: undefined };
+    }
+    return { ok: false, message: describe(error) };
+  } finally {
+    await task.destroy();
+  }
+}
+
 export class PdfPagesFailure extends Error {
   readonly reason: PdfPagesError;
 

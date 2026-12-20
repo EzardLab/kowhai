@@ -79,11 +79,38 @@ export function findPaperId(library: CliLibrary, wanted: string): Found<string> 
   return others.length === 0 ? { ok: true, value: found.id } : { ok: false, message: `Several papers start with ${wanted}. Give more of the id.` };
 }
 
+function deletionOf(kind: "delete-paper" | "delete-folder", wanted: string, library: CliLibrary): Found<Record<string, unknown>> {
+  if (kind === "delete-paper") {
+    const paper = findPaperId(library, wanted);
+    return paper.ok ? { ok: true, value: { paperId: paper.value } } : paper;
+  }
+  const folder = findFolder(library.folders, wanted);
+  return folder.ok ? { ok: true, value: { folderId: folder.value.id } } : folder;
+}
+
+function askedFor(command: Exclude<ChangeCommand, { kind: "waiting" }>): readonly string[] {
+  if (command.kind === "new-folder") {
+    return [command.name];
+  }
+  return "names" in command ? command.names : command.papers;
+}
+
 function changesFor(command: Exclude<ChangeCommand, { kind: "waiting" }>, library: CliLibrary): Found<readonly Record<string, unknown>[]> {
   const { reason } = command;
   if (command.kind === "new-folder") {
     const place = newPlace(library.folders, command.name, command.parent);
     return place.ok ? { ok: true, value: [{ kind: "create", newFolder: place.value.newFolder, reason }] } : place;
+  }
+  if ("names" in command) {
+    const deletions: Record<string, unknown>[] = [];
+    for (const wanted of command.names) {
+      const found = deletionOf(command.kind, wanted, library);
+      if (!found.ok) {
+        return found;
+      }
+      deletions.push({ kind: command.kind, ...found.value, reason });
+    }
+    return { ok: true, value: deletions };
   }
   const to = findPlace(library.folders, command.to, command.create);
   if (!to.ok) {
@@ -136,7 +163,7 @@ export async function changeFolders(command: ChangeCommand, call: CallApp): Prom
   if (!reply.ok) {
     return { ok: false, text: reply.message };
   }
-  const asked = command.kind === "new-folder" ? [command.name] : command.papers;
+  const asked = askedFor(command);
   const skipped = reply.skipped.map(({ index, reason }) => `  ${asked[index] ?? String(index)}: ${skipReasons.get(reason) ?? reason}`);
   const lines = [
     ...(reply.proposed === 0
