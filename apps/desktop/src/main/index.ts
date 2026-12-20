@@ -17,6 +17,7 @@ import { GoogleTokenStore, type SecretCipher } from "./google-token-store";
 import { agentClassifyCalls, serveClassify } from "./classify-calls";
 import { collectionCall } from "./collection-calls";
 import { readingStatusCall } from "./reading-status-calls";
+import { editPaperDetailsCall, paperDetailsCall } from "./paper-details-calls";
 import { folderChangesCall } from "./folder-change-calls";
 import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
@@ -35,6 +36,8 @@ import { tasksCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
+import { serveCitations } from "./citation-calls";
+import { electronCitationDeps } from "./citations-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
 
@@ -239,6 +242,8 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, listPapersCall);
   serveLibraryCall(ipcMain, host, collectionCall);
   serveLibraryCall(ipcMain, host, readingStatusCall);
+  serveLibraryCall(ipcMain, host, paperDetailsCall);
+  serveLibraryCall(ipcMain, host, editPaperDetailsCall);
   serveReview(ipcMain, host);
   serveClassify(ipcMain, host);
   serveFindPapers(ipcMain, host, jobs.findPapers);
@@ -251,6 +256,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
   serveReader(ipcMain, host);
+  serveCitations(ipcMain, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);

@@ -229,6 +229,7 @@ export function App() {
             },
             onAttachPdf: async (paperId: string, file: File) =>
               window.kowhai.importer.attachPdf({ paperId, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
+            details: window.kowhai.library,
           })}
     />
   );

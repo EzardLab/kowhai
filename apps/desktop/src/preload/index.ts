@@ -30,7 +30,9 @@ import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type Classi
 import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { isReadingStatusOutcome, readingStatusChannel, type ReadingStatusAction, type ReadingStatusOutcome } from "../shared/reading-status-api";
+import { isPaperDetailsOutcome, isPaperDetailsView, paperDetailsChannels, type PaperDetailsChange, type PaperDetailsOutcome, type PaperDetailsView } from "../shared/paper-details-api";
 import { agentTerminal } from "./agent-terminal";
+import { citations } from "./citations";
 import { claims } from "./claims";
 import { findPapers } from "./find-papers";
 import { tasks } from "./tasks";
@@ -165,6 +167,20 @@ const bridge: KowhaiBridge = {
       const value: unknown = await ipcRenderer.invoke(readingStatusChannel, action);
       if (!isReadingStatusOutcome(value)) {
         throw new Error("Main returned an unexpected reading status outcome");
+      }
+      return value;
+    },
+    paperDetails: async (paperId: string): Promise<PaperDetailsView | null> => {
+      const value: unknown = await ipcRenderer.invoke(paperDetailsChannels.read, paperId);
+      if (!isPaperDetailsView(value)) {
+        throw new Error("Main returned unexpected paper details");
+      }
+      return value;
+    },
+    editPaperDetails: async (change: PaperDetailsChange): Promise<PaperDetailsOutcome> => {
+      const value: unknown = await ipcRenderer.invoke(paperDetailsChannels.edit, change);
+      if (!isPaperDetailsOutcome(value)) {
+        throw new Error("Main returned an unexpected outcome for the paper details");
       }
       return value;
     },
@@ -317,6 +333,7 @@ const bridge: KowhaiBridge = {
     },
   },
   reader,
+  citations,
 };
 
 contextBridge.exposeInMainWorld("kowhai", bridge);

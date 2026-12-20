@@ -2,6 +2,7 @@ import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
 import type { ClassifyBridge } from "./classify";
 import type { CollectionAction, CollectionOutcome } from "./collections-api";
+import type { PaperDetailsBridge } from "./paper-details-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
 import type { ClaimsBridge } from "./claims";
@@ -9,6 +10,7 @@ import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
 import type { AgentTerminalBridge } from "./agent-terminal";
 import { isReadingStatus, type ReadingStatus, type ReadingStatusAction, type ReadingStatusOutcome } from "./reading-status-api";
+import type { CitationsBridge } from "./citations";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -103,6 +105,8 @@ export interface LibraryBridge {
   readonly listPapers: () => Promise<LibraryPapersSnapshot>;
   readonly changeCollection: (action: CollectionAction) => Promise<CollectionOutcome>;
   readonly changeReadingStatus: (action: ReadingStatusAction) => Promise<ReadingStatusOutcome>;
+  readonly paperDetails: PaperDetailsBridge["paperDetails"];
+  readonly editPaperDetails: PaperDetailsBridge["editPaperDetails"];
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
@@ -149,6 +153,7 @@ export interface KowhaiBridge {
   readonly tasks: TasksBridge;
   readonly importer: ImportBridge;
   readonly reader: ReaderBridge;
+  readonly citations: CitationsBridge;
 }
 
 export const ipcChannels = {

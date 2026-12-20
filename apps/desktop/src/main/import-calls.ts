@@ -6,6 +6,8 @@ import {
   attachFileToPaper,
   attachImportedFile,
   fileAttachRefusal,
+  importedFileRefusal,
+  importedPdfRefusal,
   fileImportedCollections,
   findIdentifiers,
   identifyPdf,
@@ -111,14 +113,17 @@ async function attachExportFiles(
       missing.push({ where: paperLabel(paper), message: `匯出資料夾裡找不到它的 PDF（${attachment.paths.join("、")}）` });
       continue;
     }
-    const outcome = attachImportedFile(host.library, paper, { sha256: sha256Of(bytes) });
+    const sha256 = sha256Of(bytes);
+    const refused = importedFileRefusal(host.library, paper, sha256);
+    if (refused === undefined || refused.kind === "already-attached") {
+      await host.savePaperFile(bytes);
+    }
+    const outcome = refused ?? attachImportedFile(host.library, paper, { sha256 });
     switch (outcome.kind) {
       case "attached":
-        await host.savePaperFile(bytes);
         added += 1;
         break;
       case "already-attached":
-        await host.savePaperFile(bytes);
         break;
       case "has-other-file":
         problems.push({ where: paperLabel(outcome.paper), message: "書庫裡這篇已經有另一個 PDF，沒有換掉它" });
@@ -211,11 +216,15 @@ export async function importPdf(
     }
   }
   const paper = found.ok ? found.paper : paperFromFileName(input.fileName);
-  const outcome = addImportedPdf(host.library, host.owner().id, paper, found.file);
+  const by = host.owner().id;
+  const refused = importedPdfRefusal(host.library, by, paper, found.file.sha256);
+  if (refused === undefined || refused.kind === "already-in-library") {
+    await host.savePaperFile(input.bytes);
+  }
+  const outcome = refused ?? addImportedPdf(host.library, by, paper, found.file);
   switch (outcome.kind) {
     case "added":
     case "attached":
-      await host.savePaperFile(input.bytes);
       return {
         ...nothing,
         added: [paperLabel(outcome.paper)],
@@ -223,7 +232,6 @@ export async function importPdf(
         ...(found.ok || outcome.kind === "attached" ? {} : { fromFileName: true }),
       };
     case "already-in-library":
-      await host.savePaperFile(input.bytes);
       return { ...nothing, repeated: [paperLabel(outcome.paper)], paperIds: [outcome.paper.id] };
     case "has-other-file":
       return problem(paperLabel(outcome.paper), "書庫裡這篇已經有另一個 PDF，沒有換掉它");

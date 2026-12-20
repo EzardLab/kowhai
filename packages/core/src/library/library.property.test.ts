@@ -18,6 +18,7 @@ import {
   listPaperCollections,
   listPapers,
   listSummaries,
+  listVisibleAnnotations,
   paperNote,
   proposeClaims,
   proposePapers,
@@ -359,6 +360,31 @@ describe("library merge", () => {
       { numRuns: 300 },
     );
   }, 30_000);
+
+  it("a member's annotations across the library are the annotations of each paper in turn", () => {
+    fc.assert(
+      fc.property(fc.array(opArbitrary, { minLength: 10, maxLength: 120, size: "max" }), fc.nat({ max: 2 }), (ops, last) => {
+        const libraries = [replica(0), replica(1), replica(2)];
+        for (const op of ops) {
+          run(libraries, op);
+        }
+        for (const from of libraries) {
+          const to = libraries[last];
+          if (to !== undefined) {
+            sync(from, to);
+          }
+        }
+        for (const library of libraries) {
+          const papers = listPapers(library);
+          for (const member of listMembers(library)) {
+            expect(listVisibleAnnotations(library, member.id)).toEqual(papers.flatMap((paper) => listAnnotations(library, paper.id, member.id)));
+          }
+          expect(listVisibleAnnotations(library, "nobody")).toEqual(papers.flatMap((paper) => listAnnotations(library, paper.id, "nobody")));
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
 
   it("an agent's claim only becomes verified through a member's review", () => {
     fc.assert(
