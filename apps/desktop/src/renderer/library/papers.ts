@@ -1,3 +1,5 @@
+import type { ReadingStatus } from "../../shared/reading-status-api";
+
 export interface LibraryPaper {
   readonly id: string;
   readonly title: string;
@@ -11,6 +13,7 @@ export interface LibraryPaper {
   readonly personCount: number;
   readonly agentCount: number;
   readonly pendingCount: number;
+  readonly reading?: ReadingStatus;
 }
 
 export function summarizeLibrary(papers: readonly LibraryPaper[]): string {

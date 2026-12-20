@@ -8,6 +8,7 @@ import type { ClaimsBridge } from "./claims";
 import type { FindPapersBridge } from "./find-papers";
 import type { TasksBridge } from "./tasks";
 import type { AgentTerminalBridge } from "./agent-terminal";
+import { isReadingStatus, type ReadingStatus, type ReadingStatusAction, type ReadingStatusOutcome } from "./reading-status-api";
 
 export type AgentSelfTestResult =
   | { readonly ok: true; readonly reply: string; readonly claudePath: string }
@@ -79,6 +80,7 @@ export interface LibraryPaperRecord {
   readonly hasPdf: boolean;
   readonly doi?: string | undefined;
   readonly arxivId?: string | undefined;
+  readonly reading?: ReadingStatus | undefined;
 }
 
 export type ClaimState = "pending" | "verified" | "rejected";
@@ -100,6 +102,7 @@ export interface LibraryPapersSnapshot {
 export interface LibraryBridge {
   readonly listPapers: () => Promise<LibraryPapersSnapshot>;
   readonly changeCollection: (action: CollectionAction) => Promise<CollectionOutcome>;
+  readonly changeReadingStatus: (action: ReadingStatusAction) => Promise<ReadingStatusOutcome>;
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;
@@ -273,7 +276,8 @@ function isPaperRecord(value: unknown): value is LibraryPaperRecord {
     hasString(csl, "title") &&
     typeof Reflect.get(value, "hasPdf") === "boolean" &&
     hasOptionalString(value, "doi") &&
-    hasOptionalString(value, "arxivId")
+    hasOptionalString(value, "arxivId") &&
+    (Reflect.get(value, "reading") === undefined || isReadingStatus(Reflect.get(value, "reading")))
   );
 }
 

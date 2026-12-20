@@ -17,6 +17,7 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { scrollbarCss } from "../design/scrollbar";
 import { useReaderJump } from "../hooks/use-reader-jump";
+import { useAutoReading } from "../hooks/use-reading-status";
 import { useReadingSidebar } from "../hooks/use-reading-mode";
 import { addQuote } from "../notes/add-quote";
 import { annotationQuoteContent, claimQuoteContent } from "../notes/notes-model";
@@ -106,6 +107,7 @@ export function PaperPane({ pdf, active, screenHidden, authorName, narrow, frame
   const [ready, setReady] = useState(false);
   const [noteEditor, setNoteEditor] = useState<Editor | null>(null);
   const reader = useRef<AnnotatedReader | null>(null);
+  useAutoReading(paperId, ready, page, reader);
   const openingSidebar = useReadingSidebar(frame.reading, () => {
     const handle = reader.current?.handle;
     return handle === undefined

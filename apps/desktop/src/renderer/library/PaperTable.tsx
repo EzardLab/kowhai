@@ -4,6 +4,8 @@ import { Icon, ReaderMark } from "../ui";
 import type { ColumnKey } from "./column-widths";
 import { PaperTableFrame } from "./PaperTableFrame";
 import type { LibraryPaper, PaperSort } from "./papers";
+import { ReadingMark } from "./ReadingStatus";
+import { readingOf } from "./reading-status";
 
 function showWholeItem(item: HTMLElement | null): void {
   window.requestAnimationFrame(() => {
@@ -46,6 +48,7 @@ function PaperLine({ paper, hasNote, selected, onSelect }: { readonly paper: Lib
       <span className="library-cell library-cell-meta library-cell-year">{paper.year ?? ""}</span>
       <span className="library-cell library-cell-meta library-cell-venue">{paper.venue ?? ""}</span>
       <span className="library-cell library-cell-marks">
+        <ReadingMark status={readingOf(paper)} />
         {hasNote ? (
           <span className="library-note" role="img" aria-label="有筆記" title="有筆記" data-testid="library-row-note">
             <Icon name="note" size={14} />
