@@ -17,6 +17,7 @@ export const railIcons = {
   library: "M5 4h4v16H5zM10 4h4v16h-4zM15.5 5.2l3.4-.9 3.1 15.3-3.4.9z",
   sync: "M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6-1.2A4.6 4.6 0 0 0 7 18.5z",
   view: "M4 4h16v16H4zM4 9h16",
+  help: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6M12 16.8h.01",
 } as const;
 
 function entryOf(view: AppView): RailEntry {

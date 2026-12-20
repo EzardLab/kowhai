@@ -39,6 +39,7 @@ import { folderSuggestionsFeature } from "./features/folder-suggestions.mjs";
 import { libraryMcpFeature } from "./features/library-mcp.mjs";
 import { lastPlaceFeature } from "./features/last-place.mjs";
 import { iconButtonsFeature } from "./features/icon-buttons.mjs";
+import { firstRunFeature } from "./features/first-run.mjs";
 import { wideWindow } from "./wide-window.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -102,7 +103,7 @@ const features = {
     const emptySummary = await window.getByTestId("library-summary").textContent();
     await both("library-empty");
     const chooser = window.waitForEvent("filechooser", { timeout: 5_000 }).then(() => true, () => false);
-    await window.getByTestId("library-empty").getByRole("button").click();
+    await window.getByTestId("first-run-open-pdf").click();
     const pickerOpens = await chooser;
     const homeLabel = await window.getByTestId("app-crumb").textContent();
     await window.getByTestId("nav-sync").click();
@@ -708,6 +709,7 @@ const features = {
   "library-mcp": libraryMcpFeature,
   scrollbars: scrollbarsFeature,
   "icon-buttons": iconButtonsFeature,
+  "first-run": firstRunFeature,
   "open-drive": openDriveFeature,
 };
 

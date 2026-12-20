@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import { PaperNote } from "../notes/PaperNote";
-import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
 import { extractButton, extractionLine } from "./claims-extraction";
+import type { ImportField } from "./first-run";
+import { FirstRun } from "./FirstRun";
 import type { LibraryView } from "./library-view";
 import { PaperTable } from "./PaperTable";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
@@ -39,6 +40,7 @@ export interface LibraryScreenProps {
   readonly onOpenReview?: (paperId: string) => void;
   readonly noted?: ReadonlySet<string>;
   readonly onShowReader?: () => void;
+  readonly onImport?: (field: ImportField) => void;
 }
 
 const noNotes: ReadonlySet<string> = new Set();
@@ -172,7 +174,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader }: LibraryScreenProps) {
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onImport }: LibraryScreenProps) {
   const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
@@ -223,17 +225,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
           </p>
         ) : papers.length === 0 ? (
           <div className="library-empty">
-            <EmptyState
-              title="書庫還沒有論文"
-              testId="library-empty"
-              actions={
-                <Button variant="primary" onClick={onPickPdf}>
-                  開啟 PDF 來讀
-                </Button>
-              }
-            >
-              之後可以用 DOI、arXiv 編號、PDF 或 Zotero 匯出檔把論文加進來。現在可以先開一個 PDF 來讀和標註。
-            </EmptyState>
+            <FirstRun onPickPdf={onPickPdf} onImport={onImport} />
           </div>
         ) : shown.length === 0 ? (
           <p className="library-no-match" data-testid="library-no-match">
