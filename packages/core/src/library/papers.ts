@@ -95,7 +95,7 @@ export function removePaper(library: Library, id: string): Result<Paper> {
   }
   transact(library, () => {
     collection(library, "papers").delete(id);
-    for (const name of ["annotations", "claims"] as const) {
+    for (const name of ["annotations", "claims", "paperSummaries"] as const) {
       const items = collection(library, name);
       for (const [key, value] of items.entries()) {
         if (value instanceof Y.Map && value.get("paperId") === id) {
