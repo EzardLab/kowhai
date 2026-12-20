@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isImportReport, parseExportFileInput, parsePdfInput } from "./import-api";
+import { isAttachPdfResult, isImportReport, parseAttachPdfInput, parseExportFileInput, parsePdfInput } from "./import-api";
 
 describe("isImportReport", () => {
   it("accepts a report", () => {
@@ -57,5 +57,33 @@ describe("parsePdfInput", () => {
     expect(parsePdfInput("paper.pdf")).toBeUndefined();
     expect(parsePdfInput({ fileName: "paper.pdf", bytes: [37, 80] })).toBeUndefined();
     expect(parsePdfInput({ fileName: 1, bytes: new Uint8Array() })).toBeUndefined();
+  });
+});
+
+describe("parseAttachPdfInput", () => {
+  it("accepts a paper id with a PDF", () => {
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    expect(parseAttachPdfInput({ paperId: "p1", fileName: "paper.pdf", bytes })).toEqual({ paperId: "p1", fileName: "paper.pdf", bytes });
+  });
+
+  it("rejects input without a paper id or bytes", () => {
+    const bytes = new Uint8Array([37]);
+    expect(parseAttachPdfInput({ fileName: "paper.pdf", bytes })).toBeUndefined();
+    expect(parseAttachPdfInput({ paperId: "", fileName: "paper.pdf", bytes })).toBeUndefined();
+    expect(parseAttachPdfInput({ paperId: "p1", fileName: "paper.pdf", bytes: [37] })).toBeUndefined();
+    expect(parseAttachPdfInput(null)).toBeUndefined();
+  });
+});
+
+describe("isAttachPdfResult", () => {
+  it("accepts success and a failure with its message", () => {
+    expect(isAttachPdfResult({ ok: true })).toBe(true);
+    expect(isAttachPdfResult({ ok: false, message: "no" })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isAttachPdfResult({ ok: false })).toBe(false);
+    expect(isAttachPdfResult("ok")).toBe(false);
+    expect(isAttachPdfResult(null)).toBe(false);
   });
 });

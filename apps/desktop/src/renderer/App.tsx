@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { AgentPanel } from "./agent-panel/AgentPanel";
 import icon from "./assets/kowhai-icon-small.svg";
 import { DesignGallery } from "./DesignGallery";
+import { useAgentAskWaiting } from "./hooks/use-agent-ask";
 import { useDismiss } from "./hooks/use-dismiss";
 import { useExtractClaims } from "./hooks/use-extract-claims";
 import { useLibraryNote } from "./hooks/use-library-note";
@@ -10,9 +11,12 @@ import { useNarrowWindow } from "./hooks/use-narrow-window";
 import { usePapersWithNotes } from "./hooks/use-papers-with-notes";
 import { useReaderTabs } from "./hooks/use-reader-tabs";
 import { useRoute } from "./hooks/use-route";
+import { useShortcutSheet } from "./hooks/use-shortcut-sheet";
 import { useTabKeys } from "./hooks/use-tab-keys";
 import { useTasks } from "./hooks/use-tasks";
 import { useWaitingCount } from "./hooks/use-waiting-count";
+import { askedImport } from "./import/import-focus";
+import type { ImportField } from "./library/first-run";
 import { FolderColumn } from "./library/FolderColumn";
 import { folderTitle, papersInFolder, shownFolder, unfiledCount, type LibraryFolder } from "./library/library-folder";
 import { folderKey, freshView, viewOf } from "./library/library-view";
@@ -27,8 +31,9 @@ import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
-import { libraryPress, railGroups } from "./shell/rail";
+import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
+import { ShortcutSheet } from "./shell/ShortcutSheet";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
 import { SyncScreen } from "./sync/SyncScreen";
@@ -38,19 +43,6 @@ import { Icon } from "./ui";
 
 const viewIds = registeredViews.map((view) => view.id);
 const rail = railGroups(registeredViews);
-
-function homeLabel(screen: Screen): string {
-  switch (screen) {
-    case "library":
-      return "書庫";
-    case "sync":
-      return "同步";
-    case "design":
-      return "設計系統";
-    default:
-      return registeredViews.find((view) => view.id === screen)?.label ?? "書庫";
-  }
-}
 
 export function App() {
   const [route, navigate] = useRoute(viewIds);
@@ -62,7 +54,15 @@ export function App() {
   const noted = usePapersWithNotes();
   const narrow = useNarrowWindow();
   const [agentPanel, setAgentPanel] = useState<"unopened" | "shown" | "hidden">("unopened");
+  const askWaiting = useAgentAskWaiting();
+  if (askWaiting && agentPanel !== "shown") {
+    setAgentPanel("shown");
+  }
   const [readerReading, setReaderReading] = useState(false);
+  const [shortcutsShown, setShortcutsShown] = useState(false);
+  useShortcutSheet(() => {
+    setShortcutsShown(true);
+  });
   const onReadingChange = useCallback((reading: boolean) => {
     setReaderReading(reading);
   }, []);
@@ -150,7 +150,9 @@ export function App() {
   const changeCollection = sampleLibrary ? undefined : window.kowhai.library.changeCollection;
   const pressRail = (id: string) => {
     if (id !== "library") {
-      askedPlaces.drop();
+      if (!keepsAskedPlace({ id, onReader, home })) {
+        askedPlaces.drop();
+      }
       go(id);
       return;
     }
@@ -214,10 +216,16 @@ export function App() {
         : {
             claims,
             onOpenReview: openReview,
+            onImport: (field: ImportField) => {
+              askedImport.request({ field });
+              go("import");
+            },
             noted,
             onShowReader: () => {
               go("reader");
             },
+            onAttachPdf: async (paperId: string, file: File) =>
+              window.kowhai.importer.attachPdf({ paperId, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
           })}
     />
   );
@@ -227,13 +235,21 @@ export function App() {
     <div className="app" data-testid="app-root" data-screen={screen}>
       <header className="app-bar">
         <img src={icon} alt="" width={24} height={24} />
+        {onReader && readerReading ? (
+          <button
+            type="button"
+            className="app-bar-sync"
+            data-testid="reading-back"
+            onClick={() => {
+              go(home);
+            }}
+          >
+            {railLabel(rail, home)}
+          </button>
+        ) : null}
         <ReaderTabStrip
-          homeLabel={homeLabel(onReader ? home : screen)}
           tabs={reader.tabs}
           onReader={onReader}
-          onHome={() => {
-            go(home);
-          }}
           onSelect={reader.select}
           onClose={closePaper}
         />
@@ -270,7 +286,16 @@ export function App() {
       <ReaderMessages reader={reader} onPickPdf={pickPdf} />
       <PdfDrop enabled={onLibrary && !sampleLibrary} collections={collections} />
       <div className="app-body">
-        <AppRail groups={rail} activeId={screen} states={railStates} hidden={onReader && readerReading} onPress={pressRail} />
+        <AppRail
+          groups={rail}
+          activeId={screen}
+          states={railStates}
+          hidden={onReader && readerReading}
+          onPress={pressRail}
+          onHelp={() => {
+            setShortcutsShown(true);
+          }}
+        />
         {columnShown ? (
           <FolderColumn
             variant="column"
@@ -341,6 +366,14 @@ export function App() {
           />
         )}
       </div>
+      {shortcutsShown ? (
+        <ShortcutSheet
+          platform={window.kowhai.platform}
+          onClose={() => {
+            setShortcutsShown(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

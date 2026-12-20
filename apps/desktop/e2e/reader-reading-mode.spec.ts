@@ -68,6 +68,7 @@ test("reading mode hides the icon rail for the PDF, works from inside the PDF an
   await window.getByTestId("reader-reading-mode").click();
   await expect(window.getByTestId("app-nav")).toBeHidden();
   await expect(window.getByTestId("reader-reading-mode")).toHaveAttribute("aria-pressed", "true");
+  await expect(window.getByTestId("reading-back")).toHaveText("書庫");
   await expect.poll(() => pdfWidth(window)).toBeGreaterThan(withNav + railWidth - 2);
   await window.screenshot({ path: test.info().outputPath("reading-mode-1440.png") });
 
@@ -85,7 +86,12 @@ test("reading mode hides the icon rail for the PDF, works from inside the PDF an
   await expect(window.getByTestId("app-nav")).toBeHidden();
   await window.getByTestId("reader-reading-mode").click();
   await expect(window.getByTestId("app-nav")).toBeVisible();
+  await expect(window.getByTestId("reading-back")).toHaveCount(0);
   await expect(window.getByTestId("reader-error")).toHaveCount(0);
+
+  await window.getByTestId("reader-reading-mode").click();
+  await window.getByTestId("reading-back").click();
+  await expect(window.getByTestId("library-screen")).toBeVisible();
 
   await app.close();
   await rm(userDataDir, { recursive: true, force: true });

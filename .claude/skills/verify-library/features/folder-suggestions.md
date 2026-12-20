@@ -8,6 +8,7 @@ When Claude Code proposes folders for papers through `library-cli classify propo
 - Suggestions are grouped by target folder: existing folders first (shown by their full path), then folders that do not exist yet, marked 新資料夾，同意時會建立. Each row shows the paper title and the agent's reason.
 - 同意 files the paper (creating the folder first when it is new). 退回 opens ready-made reasons and a box for another one (both optional) and removes the suggestion. A group with more than one paper has 全部同意（N）, which accepts them one after another.
 - A row can also read 建立空資料夾 (no paper) or 從「folder」移到這裡 (`classify-from`, a move). Those come from `kowhai-library` in the AI 對話 panel; `pnpm verify --feature agent-panel` drives the first.
+- Deletions come last, under 刪除資料夾 and 刪除論文. Each row says what goes with it (`classify-deletion`) and has 同意刪除. There is no 全部同意 for them. `pnpm verify --feature agent-panel` drives a folder deletion.
 - The list updates by itself when an agent proposes more while the screen is open.
 
 ## How to get to it (user POV)

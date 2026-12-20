@@ -62,3 +62,21 @@ export function writeClaimLibrary(file: string, paper: { readonly title: string;
   });
   writeFileSync(file, encodeDeviceFile(Y.encodeStateAsUpdate(doc)));
 }
+
+export function writeRelatedLibrary(file: string, paper: { readonly title: string; readonly doi: string; readonly abstract: string }): void {
+  const doc = new Y.Doc();
+  let next = 0;
+  const library = openLibrary(doc, { now: () => "2026-12-20T00:00:00.000Z", newId: () => `seed-${String((next += 1))}` });
+  const owner = ensureMember(library, { id: "owner", name: "Owner", color: "#F2B705" });
+  if (!owner.ok) {
+    throw new Error(owner.message);
+  }
+  const added = addPaper(library, owner.value.id, {
+    csl: { type: "article-journal", title: paper.title, author: [{ family: "Lindqvist", given: "Erik" }], issued: { "date-parts": [[2023]] }, abstract: paper.abstract },
+    doi: paper.doi,
+  });
+  if (!added.ok) {
+    throw new Error(added.message);
+  }
+  writeFileSync(file, encodeDeviceFile(Y.encodeStateAsUpdate(doc)));
+}

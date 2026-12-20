@@ -14,7 +14,7 @@ test("opens on the empty library and moves between the screens", async () => {
   await expect(window.getByTestId("nav-library")).toHaveAttribute("aria-current", "page");
 
   const chooser = window.waitForEvent("filechooser");
-  await window.getByTestId("library-empty").getByRole("button").click();
+  await window.getByTestId("first-run-open-pdf").click();
   await (await chooser).setFiles(join(test.info().project.testDir, "fixtures/sample-paper.pdf"));
   await expect(window.getByTestId("reader-screen")).toBeVisible();
   await expect(window.getByTestId("open-pdf-name")).toHaveText("sample-paper.pdf");
