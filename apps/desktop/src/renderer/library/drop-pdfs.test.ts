@@ -59,9 +59,15 @@ describe("reportLine", () => {
   });
 
   it("says when the title came from the file name", () => {
-    const done = reportLine(line, { added: ["paper"], repeated: [], problems: [], paperIds: ["p1"], fromFileName: true });
+    const done = reportLine(line, { added: ["paper"], repeated: [], problems: [], paperIds: ["p1"], titleGuessedFrom: "file-name" });
     expect(done.state).toBe("added");
     expect(done.detail).toBe("已加入「paper」。前幾頁找不到 DOI 或 arXiv 編號，先用檔名當標題");
+  });
+
+  it("says when the title came from the PDF's own metadata", () => {
+    const done = reportLine(line, { added: ["Kowhai sample paper"], repeated: [], problems: [], paperIds: ["p1"], titleGuessedFrom: "pdf-metadata" });
+    expect(done.state).toBe("added");
+    expect(done.detail).toBe("已加入「Kowhai sample paper」。前幾頁找不到 DOI 或 arXiv 編號，先用 PDF 檔內記的標題");
   });
 
   it("marks a PDF already in the library", () => {

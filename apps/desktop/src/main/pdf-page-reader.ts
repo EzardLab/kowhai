@@ -1,4 +1,4 @@
-import { countPdfPages, extractPdfPages, type PdfPagesError } from "@kowhai/agent-runner";
+import { countPdfPages, extractPdfPages, readPdfMetadata, type PdfMetadata, type PdfPagesError } from "@kowhai/agent-runner";
 
 function explain(error: PdfPagesError): string {
   switch (error.kind) {
@@ -25,4 +25,11 @@ export async function readPdfPageCount(bytes: Uint8Array): Promise<number | unde
     throw new Error(result.message);
   }
   return result.pages;
+}
+
+const noHints: PdfMetadata = { titles: [], makers: [] };
+
+export async function readPdfTitleHints(bytes: Uint8Array): Promise<PdfMetadata> {
+  const result = await readPdfMetadata(bytes);
+  return result.ok ? result.metadata : noHints;
 }

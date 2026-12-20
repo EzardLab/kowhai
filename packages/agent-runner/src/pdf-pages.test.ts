@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, type TextPiece } from "./pdf-pages";
+import { countPdfPages, extractPageTexts, extractPdfPages, joinPieces, PdfPagesFailure, readPdfMetadata, type TextPiece } from "./pdf-pages";
 import { checkQuote } from "./quote-check";
 import { tinyPdf } from "./testing/tiny-pdf";
 
@@ -93,5 +93,35 @@ describe("countPdfPages", () => {
 
   it("refuses bytes that are not a PDF", async () => {
     expect(await countPdfPages(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false });
+  });
+});
+
+describe("readPdfMetadata", () => {
+  const page = [{ text: "body", x: 72, y: 720 }];
+
+  it("reads the title and the programs that made the PDF from its Info dictionary", async () => {
+    const bytes = tinyPdf([page], { title: "Reduced-order models of reactor cooling", producer: "pdfTeX-1.40.25", creator: "LaTeX with hyperref" });
+    expect(await readPdfMetadata(bytes)).toEqual({
+      ok: true,
+      metadata: { titles: ["Reduced-order models of reactor cooling"], makers: ["pdfTeX-1.40.25", "LaTeX with hyperref"] },
+    });
+  });
+
+  it("puts the XMP dc:title before the Info title", async () => {
+    const bytes = tinyPdf([page], { title: "Info title", xmpTitle: "XMP title & more" });
+    expect(await readPdfMetadata(bytes)).toEqual({ ok: true, metadata: { titles: ["XMP title & more", "Info title"], makers: [] } });
+  });
+
+  it("finds no titles in a PDF without metadata", async () => {
+    expect(await readPdfMetadata(tinyPdf([page]))).toEqual({ ok: true, metadata: { titles: [], makers: [] } });
+  });
+
+  it("leaves out empty fields", async () => {
+    const bytes = tinyPdf([page], { title: "   ", producer: "" });
+    expect(await readPdfMetadata(bytes)).toEqual({ ok: true, metadata: { titles: [], makers: [] } });
+  });
+
+  it("refuses bytes that are not a PDF", async () => {
+    expect(await readPdfMetadata(new TextEncoder().encode("not a pdf at all"))).toMatchObject({ ok: false, error: { kind: "unreadable" } });
   });
 });

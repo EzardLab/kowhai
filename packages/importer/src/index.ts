@@ -30,4 +30,7 @@ export { identifyPdf, maxLookups, pagesSearched, pdfIdentifiers, pdfSha256 } fro
 export type { PageTextReader, PdfFile, PdfIdentification } from "./pdf-import";
 export { addImportedPdf, attachFileToPaper, attachImportedFile, fileAttachRefusal, paperWithFile } from "./pdf-library";
 export type { ChosenFile, FileAttachOutcome, ImportedFile, PdfAddOutcome } from "./pdf-library";
-export { paperFromFileName, titleFromFileName, untitledPdf } from "./pdf-file-title";
+export { paperFromFileName, paperFromPdfFile, titleFromFileName, untitledPdf } from "./pdf-file-title";
+export type { PdfTitleSource, TitledPdf } from "./pdf-file-title";
+export { titleFromPdfMetadata } from "./pdf-metadata-title";
+export type { PdfTitleHints, PdfTitleReader } from "./pdf-metadata-title";
