@@ -1,4 +1,4 @@
-import { extractPdfPages, type PdfPagesError } from "@kowhai/agent-runner";
+import { countPdfPages, extractPdfPages, type PdfPagesError } from "@kowhai/agent-runner";
 
 function explain(error: PdfPagesError): string {
   switch (error.kind) {
@@ -15,6 +15,14 @@ export async function readPdfPages(bytes: Uint8Array): Promise<readonly string[]
   const result = await extractPdfPages(bytes);
   if (!result.ok) {
     throw new Error(explain(result.error));
+  }
+  return result.pages;
+}
+
+export async function readPdfPageCount(bytes: Uint8Array): Promise<number | undefined> {
+  const result = await countPdfPages(bytes);
+  if (!result.ok) {
+    throw new Error(result.message);
   }
   return result.pages;
 }

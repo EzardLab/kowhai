@@ -38,6 +38,11 @@ export interface ImportedFile {
   readonly sha256: string;
 }
 
+export interface ChosenFile {
+  readonly sha256: string;
+  readonly pageCount?: number;
+}
+
 export type FileAttachOutcome =
   | { readonly kind: "attached"; readonly paper: Paper }
   | { readonly kind: "already-attached"; readonly paper: Paper }
@@ -51,21 +56,31 @@ export function attachImportedFile(library: Library, paper: ImportedPaper, file:
   return target === undefined ? { kind: "not-in-library" } : attachTo(library, target, file);
 }
 
-export function attachFileToPaper(library: Library, paperId: string, file: PdfFile): FileAttachOutcome {
+export function attachFileToPaper(library: Library, paperId: string, file: ChosenFile): FileAttachOutcome {
   const target = getPaper(library, paperId);
   return target === undefined ? { kind: "not-in-library" } : attachTo(library, target, file);
 }
 
-function attachTo(library: Library, target: Paper, file: ImportedFile | PdfFile): FileAttachOutcome {
-  if (target.sha256 === file.sha256) {
+export function fileAttachRefusal(library: Library, paperId: string, sha256: string): FileAttachOutcome | undefined {
+  const target = getPaper(library, paperId);
+  return target === undefined ? { kind: "not-in-library" } : refusal(library, target, sha256);
+}
+
+function refusal(library: Library, target: Paper, sha256: string): FileAttachOutcome | undefined {
+  if (target.sha256 === sha256) {
     return { kind: "already-attached", paper: target };
   }
   if (target.sha256 !== undefined) {
     return { kind: "has-other-file", paper: target };
   }
-  const holder = paperWithFile(library, file.sha256);
-  if (holder !== undefined) {
-    return { kind: "file-on-other-paper", paper: holder };
+  const holder = paperWithFile(library, sha256);
+  return holder === undefined ? undefined : { kind: "file-on-other-paper", paper: holder };
+}
+
+function attachTo(library: Library, target: Paper, file: ChosenFile): FileAttachOutcome {
+  const refused = refusal(library, target, file.sha256);
+  if (refused !== undefined) {
+    return refused;
   }
   const attached = setPaperFile(library, target.id, file);
   return attached.ok ? { kind: "attached", paper: attached.value } : { kind: "failed", message: attached.message };

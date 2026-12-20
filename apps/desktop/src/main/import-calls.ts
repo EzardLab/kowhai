@@ -5,12 +5,14 @@ import {
   addImportedPdf,
   attachFileToPaper,
   attachImportedFile,
+  fileAttachRefusal,
   fileImportedCollections,
   findIdentifiers,
   identifyPdf,
   pagesSearched,
   parseZoteroExport,
   type ExportResult,
+  type FileAttachOutcome,
   type ImportOutcome,
   type ImportedPaper,
   type ImportProblem,
@@ -226,18 +228,28 @@ function readFailure(error: unknown): string {
   return `無法讀取這個 PDF：${message.replace(unreadablePrefix, "")}`;
 }
 
-export async function attachPdf(host: LibraryHost, readPages: PageTextReader, input: AttachPdfInput): Promise<AttachPdfResult> {
-  let pages: readonly string[];
+export type PageCounter = (bytes: Uint8Array) => Promise<number | undefined>;
+
+export async function attachPdf(host: LibraryHost, countPages: PageCounter, input: AttachPdfInput): Promise<AttachPdfResult> {
+  let pageCount: number | undefined;
   try {
-    pages = await readPages(input.bytes);
+    pageCount = await countPages(input.bytes);
   } catch (error) {
     return { ok: false, message: readFailure(error) };
   }
-  const outcome = attachFileToPaper(host.library, input.paperId, { sha256: sha256Of(input.bytes), pageCount: pages.length });
+  const sha256 = sha256Of(input.bytes);
+  const refused = fileAttachRefusal(host.library, input.paperId, sha256);
+  if (refused !== undefined && refused.kind !== "already-attached") {
+    return attachResult(refused);
+  }
+  await host.savePaperFile(input.bytes);
+  return attachResult(attachFileToPaper(host.library, input.paperId, pageCount === undefined ? { sha256 } : { sha256, pageCount }));
+}
+
+function attachResult(outcome: FileAttachOutcome): AttachPdfResult {
   switch (outcome.kind) {
     case "attached":
     case "already-attached":
-      await host.savePaperFile(input.bytes);
       return { ok: true };
     case "has-other-file":
       return { ok: false, message: "這篇已經有另一個 PDF，沒有換掉它" };
@@ -250,11 +262,11 @@ export async function attachPdf(host: LibraryHost, readPages: PageTextReader, in
   }
 }
 
-export function attachPdfCall(readPages: PageTextReader): LibraryCall<AttachPdfInput, AttachPdfResult> {
+export function attachPdfCall(countPages: PageCounter): LibraryCall<AttachPdfInput, AttachPdfResult> {
   return {
     channel: importChannels.attachPdf,
     parse: parseAttachPdfInput,
-    run: (host, input) => attachPdf(host, readPages, input),
+    run: (host, input) => attachPdf(host, countPages, input),
   };
 }
 

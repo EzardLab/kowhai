@@ -23,7 +23,7 @@ import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCa
 import { LibraryHost } from "./library-host";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { runQuitSteps } from "./quit-steps";
-import { readPdfPages } from "./pdf-page-reader";
+import { readPdfPageCount, readPdfPages } from "./pdf-page-reader";
 import { serveVersions } from "./versions-ipc";
 import { serveReview } from "./review-calls";
 import { ClaimsService, serveClaims } from "./claims-calls";
@@ -245,7 +245,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
-  serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPages));
+  serveLibraryCall(ipcMain, host, attachPdfCall(readPdfPageCount));
   serveReader(ipcMain, host);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
