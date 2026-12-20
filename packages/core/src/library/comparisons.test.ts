@@ -70,7 +70,7 @@ function seeded(): Seeded {
   if (method === undefined || dataset === undefined) {
     throw new Error("The table should have two questions");
   }
-  const job = value(startJob(library, member.id, { kind: "compare", paperIds: [first, second] })).id;
+  const job = value(startJob(library, member.id, { kind: "extract-claims", paperIds: [first, second] })).id;
   return { library, member, first, second, table: table.id, method: method.id, dataset: dataset.id, job };
 }
 
