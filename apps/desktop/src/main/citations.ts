@@ -21,8 +21,8 @@ function initials(given: string): string {
       part
         .split("-")
         .map((piece) => {
-          const letter = [...piece][0];
-          return letter === undefined ? "" : `${letter.toUpperCase()}.`;
+          const code = piece.codePointAt(0);
+          return code === undefined ? "" : `${String.fromCodePoint(code).toUpperCase()}.`;
         })
         .filter((piece) => piece !== "")
         .join("-"),
@@ -178,7 +178,7 @@ export function paperNoteMarkdown(library: Library, paperId: string, viewerId: s
 }
 
 export function noteFileName(paper: Paper): string {
-  const printable = [...oneLine(paper.csl.title)].filter((character) => character.charCodeAt(0) >= 32).join("");
+  const printable = oneLine(paper.csl.title).replace(/\p{Cc}/gu, "");
   const base = oneLine(printable.replace(/[\\/:*?"<>|]/g, " "))
     .slice(0, 80)
     .trim();

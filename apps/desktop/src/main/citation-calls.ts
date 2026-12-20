@@ -9,14 +9,14 @@ export interface CitationsHost {
 }
 
 export interface CitationDeps {
-  readonly writeClipboard: (text: string) => void;
+  readonly writeClipboard: (text: string) => Promise<void>;
   readonly chooseNoteFile: (suggestedName: string) => Promise<string | undefined>;
   readonly writeText: (path: string, text: string) => Promise<void>;
 }
 
-function copied(outcome: CopyOutcome, deps: CitationDeps): CopyOutcome {
+async function copied(outcome: CopyOutcome, deps: CitationDeps): Promise<CopyOutcome> {
   if (outcome.ok) {
-    deps.writeClipboard(outcome.text);
+    await deps.writeClipboard(outcome.text);
   }
   return outcome;
 }

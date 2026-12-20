@@ -21,9 +21,7 @@ async function chooseNoteFile(suggestedName: string): Promise<string | undefined
 }
 
 export const electronCitationDeps: CitationDeps = {
-  writeClipboard: (text) => {
-    clipboard.writeText(text);
-  },
+  writeClipboard: (text) => clipboard.writeText(text),
   chooseNoteFile,
   writeText: (path, text) => writeAtomically(path, text),
 };

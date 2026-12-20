@@ -65,6 +65,7 @@ function serve(overrides: Partial<CitationDeps> = {}): Served {
     {
       writeClipboard: (text) => {
         clipboard.push(text);
+        return Promise.resolve();
       },
       chooseNoteFile: (name) => {
         asked.push(name);
