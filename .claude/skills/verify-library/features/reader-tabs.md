@@ -4,7 +4,7 @@ The top bar is a row of tabs, as in Zotero: the library first, then one tab for 
 
 ## Sub-features
 
-- There is no library tab (`home-tab` is gone). The icon rail goes back from a paper to 書庫, 匯入, 任務 or any other screen.
+- There is no library tab (`home-tab` is gone). The icon rail goes back from a paper to 書庫, 匯入, 任務 or any other screen; 任務 comes back on the paper you were reviewing. In reading mode the rail is hidden and `reading-back` in the top bar goes back instead.
 - 開啟 PDF, 開始閱讀 and a quote jump open a paper in a new tab, or go to its tab when it is already open (`apps/desktop/src/renderer/hooks/use-reader-tabs.ts`, `reader/reader-tabs.ts`).
 - × or a middle click closes a tab, and its neighbour opens. Closing the last one goes back to the screen you came from.
 - Ctrl+Tab and Ctrl+Shift+Tab go round the screen you came from and the papers; Ctrl+W (⌘W on macOS) closes the paper on screen and does nothing when no paper is on screen. They also work while the PDF has focus (`packages/reader-bridge/src/shortcuts.ts`, `hooks/use-tab-keys.ts`). In the AI 對話 terminal Ctrl+W stays the terminal's own key.

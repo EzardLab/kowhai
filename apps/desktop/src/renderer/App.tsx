@@ -26,7 +26,7 @@ import { ReaderScreen } from "./reader/ReaderScreen";
 import { ReaderTabStrip } from "./reader/ReaderTabStrip";
 import { AppRail, type RailState } from "./shell/AppRail";
 import { lastPlace } from "./shell/last-place";
-import { libraryPress, railGroups } from "./shell/rail";
+import { keepsAskedPlace, libraryPress, railGroups, railLabel } from "./shell/rail";
 import type { Route, Screen } from "./shell/route";
 import { registeredViews } from "./shell/views";
 import { shortSync } from "./sync/sync-status";
@@ -136,7 +136,9 @@ export function App() {
   const changeCollection = sampleLibrary ? undefined : window.kowhai.library.changeCollection;
   const pressRail = (id: string) => {
     if (id !== "library") {
-      askedPlaces.drop();
+      if (!keepsAskedPlace({ id, onReader, home })) {
+        askedPlaces.drop();
+      }
       go(id);
       return;
     }
@@ -213,6 +215,18 @@ export function App() {
     <div className="app" data-testid="app-root" data-screen={screen}>
       <header className="app-bar">
         <img src={icon} alt="" width={24} height={24} />
+        {onReader && readerReading ? (
+          <button
+            type="button"
+            className="app-bar-sync"
+            data-testid="reading-back"
+            onClick={() => {
+              go(home);
+            }}
+          >
+            {railLabel(rail, home)}
+          </button>
+        ) : null}
         <ReaderTabStrip
           tabs={reader.tabs}
           onReader={onReader}

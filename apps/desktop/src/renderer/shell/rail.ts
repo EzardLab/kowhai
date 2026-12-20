@@ -48,3 +48,11 @@ export function libraryPress({ onLibrary, narrow }: { readonly onLibrary: boolea
   }
   return narrow ? "toggle-popover" : "toggle-column";
 }
+
+export function keepsAskedPlace({ id, onReader, home }: { readonly id: string; readonly onReader: boolean; readonly home: string }): boolean {
+  return onReader && id === home;
+}
+
+export function railLabel(groups: RailGroups, id: string): string {
+  return [...groups.main, ...groups.paused, ...groups.end].find((entry) => entry.id === id)?.label ?? "書庫";
+}
