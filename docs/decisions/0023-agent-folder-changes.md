@@ -24,4 +24,5 @@ In the panel the agent uses `kowhai-library new-folder`, `copy`, `move` and `wai
 
 - An older Kowhai that syncs the same library does not show a suggestion without a paper, and accepts a move as a copy.
 - A folder inside a folder that is itself waiting has to be asked for after the first one is accepted.
-- Renaming, deleting and moving whole folders, and taking a paper out of a folder without a new one, stay with the person.
+- Deleting came later, in [0028](0028-agent-deletions.md).
+- Renaming and moving whole folders, and taking a paper out of a folder without a new one, stay with the person.
