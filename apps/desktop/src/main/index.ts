@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
-import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
+import { driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
 import { tasksChangedChannel } from "../shared/tasks";
@@ -27,6 +27,7 @@ import { broadcastLibraryChanges, serveLibraryCall } from "./library-calls";
 import { listPapersCall } from "./library-papers";
 import { attachPdfCall, importExportFileCall, importIdentifiersCall, importPdfCall } from "./import-calls";
 import { LibraryHost } from "./library-host";
+import { syncChoiceOf, syncStoresFor, type SyncChoice } from "./sync-remote";
 import { processIsAlive, waitForLibraryLock, type LibraryLock } from "./library-lock";
 import { holdQuitUntilStepsEnd } from "./quit-steps";
 import { pdfImportReader, pdfPageReader } from "./pdf-page-reader";
@@ -137,6 +138,17 @@ function testSchedule(intervalMs: string | undefined): { readonly intervalMs?: n
   return Number.isInteger(parsed) && parsed > 0 ? { intervalMs: parsed } : {};
 }
 
+function googleUnavailableMessage(choice: SyncChoice): string {
+  switch (choice.kind) {
+    case "folder":
+      return "Syncing through a test folder instead of Google Drive.";
+    case "cloud":
+      return "Syncing through the Kowhai cloud instead of Google Drive.";
+    case "drive":
+      return "This build has no Google sign-in client.";
+  }
+}
+
 const libraryLockWaitMs = 10_000;
 
 async function takeLibraryLock(dataDir: string): Promise<LibraryLock> {
@@ -149,27 +161,28 @@ async function takeLibraryLock(dataDir: string): Promise<LibraryLock> {
 }
 
 async function openLibrary(): Promise<{ readonly host: LibraryHost; readonly account: GoogleAccount; readonly lock: LibraryLock }> {
+  const chosen = syncChoiceOf(process.env);
+  if (!chosen.ok) {
+    throw new Error(chosen.message);
+  }
   const dataDir = app.getPath("userData");
   const lock = await takeLibraryLock(dataDir);
-  const folder = process.env["KOWHAI_SYNC_FOLDER"];
-  const useFolder = folder !== undefined && folder !== "";
+  const stores = syncStoresFor(chosen.choice);
   const host = await LibraryHost.open({
     dataDir,
-    mode: "folder",
-    store: useFolder ? new LocalFolderStore(folder) : undefined,
-    ...(useFolder ? { paperStore: new LocalPaperFiles(join(folder, "papers")) } : {}),
+    mode: stores?.mode ?? "folder",
+    store: stores?.store,
+    ...(stores === undefined ? {} : { paperStore: stores.paperStore }),
     autoSync: await loadAutoSync(dataDir),
-    schedule: useFolder ? testSchedule(process.env["KOWHAI_SYNC_INTERVAL_MS"]) : {},
+    schedule: stores === undefined ? {} : testSchedule(process.env["KOWHAI_SYNC_INTERVAL_MS"]),
   });
   const account = new GoogleAccount({
-    client: useFolder ? undefined : builtGoogleOAuthClient(),
+    client: stores === undefined ? builtGoogleOAuthClient() : undefined,
     tokens: new GoogleTokenStore(dataDir, systemCipher),
     binding: new AccountBindingFile(dataDir),
     host,
     openUrl: openGooglePage,
-    unavailableMessage: useFolder
-      ? "Syncing through a test folder instead of Google Drive."
-      : "This build has no Google sign-in client.",
+    unavailableMessage: googleUnavailableMessage(chosen.choice),
   });
   await account.start();
   return { host, account, lock };
