@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
+import { PaperCitationActions } from "../citations/PaperCitationActions";
 import { PaperNote } from "../notes/PaperNote";
 import { EmptyState } from "../shell/EmptyState";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
@@ -149,6 +150,7 @@ function PaperDetail({
           開始閱讀
         </Button>
       </div>
+      <PaperCitationActions paperId={paper.id} />
       {onShowReader === undefined ? null : (
         <>
           <p className="text-label">筆記</p>

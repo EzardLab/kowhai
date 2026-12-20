@@ -26,6 +26,7 @@ export const iconShapes = {
   quote: { path: "M10 7H5v5h4c0 3-1.5 4.5-4 5M20 7h-5v5h4c0 3-1.5 4.5-4 5" },
   note: { path: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h4" },
   folder: { path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" },
+  copy: { path: "M9 9h11v11H9zM15 9V4H4v11h5" },
 } as const satisfies Readonly<Record<string, IconShape>>;
 
 export type IconName = keyof typeof iconShapes;

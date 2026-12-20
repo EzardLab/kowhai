@@ -33,6 +33,8 @@ import { tasksCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
+import { serveCitations } from "./citation-calls";
+import { electronCitationDeps } from "./citations-ipc";
 import { loadAutoSync, saveAutoSync } from "./sync-settings";
 import { loadWindowPlace, reachableBounds, saveWindowPlace } from "./window-place";
 
@@ -246,6 +248,7 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));
   serveLibraryCall(ipcMain, host, importPdfCall(readPdfPages, metadataLookup));
   serveReader(ipcMain, host);
+  serveCitations(ipcMain, host, electronCitationDeps);
   broadcastLibraryChanges(host, sendToWindows);
   host.onNoteChanged((note) => {
     sendToWindows(ipcChannels.libraryNoteChanged, note);
