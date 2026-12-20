@@ -34,6 +34,7 @@ import { agentTerminal } from "./agent-terminal";
 import { citations } from "./citations";
 import { claims } from "./claims";
 import { findPapers } from "./find-papers";
+import { search } from "./search";
 import { tasks } from "./tasks";
 import { parseAnnotationId, parsePaper, parsePaperId, parseRecord, parseStoredPaperResult, readerChannels, type ReaderAnnotationRecord, type ReaderBridge } from "../shared/reader";
 
@@ -325,6 +326,7 @@ const bridge: KowhaiBridge = {
     },
   },
   reader,
+  search,
   citations,
 };
 

@@ -1,4 +1,4 @@
-import { closeTabShortcutLabel, readingModeShortcutLabel, type ReaderShortcut, type ShortcutKey } from "@kowhai/reader-bridge";
+import { closeTabShortcutLabel, readingModeShortcutLabel, searchShortcutLabel, type ReaderShortcut, type ShortcutKey } from "@kowhai/reader-bridge";
 import type { LibraryKey } from "../library/library-keys";
 import type { KeyPress, ReviewKey } from "../review/review-keys";
 
@@ -73,6 +73,13 @@ export const readerShortcutRows: Readonly<Record<ReaderShortcut, ReaderShortcutR
     presses: { mac: press("KeyF", { metaKey: true, shiftKey: true }), other: press("KeyF", { ctrlKey: true, shiftKey: true }) },
     sources: [renderer("hooks/use-reading-mode.ts"), readerBridge("boundaries/reader-view.ts")],
   },
+  search: {
+    id: "search",
+    what: "搜尋全部（論文、標註、筆記、論點、PDF 內文）",
+    keys: { mac: [searchShortcutLabel("darwin")], other: [searchShortcutLabel("win32")] },
+    presses: { mac: press("KeyK", { metaKey: true }), other: press("KeyK", { ctrlKey: true }) },
+    sources: [renderer("hooks/use-search-palette.ts"), readerBridge("boundaries/reader-view.ts")],
+  },
 };
 
 const reviewPress = (key: string): KeyPress => ({ key, repeat: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false });
@@ -110,6 +117,7 @@ export const shortcutSections: readonly ShortcutSection[] = [
     title: "整個 App",
     rows: [
       shortcutSheetRow,
+      readerShortcutRows.search,
       readerShortcutRows["next-tab"],
       readerShortcutRows["previous-tab"],
       readerShortcutRows["close-tab"],
@@ -157,6 +165,12 @@ export const shortcutSections: readonly ShortcutSection[] = [
     rows: [
       { id: "menu-move", what: "在右鍵選單裡移動", keys: same("↑", "↓", "Home", "End"), sources: [renderer("library/PopupMenu.tsx")] },
       { id: "menu-close", what: "關閉右鍵選單", keys: same("Esc", "Tab"), sources: [renderer("library/PopupMenu.tsx")] },
+      {
+        id: "search-palette",
+        what: "在搜尋框裡：上下選、前往、關閉",
+        keys: same("↑", "↓", "Enter", "Esc"),
+        sources: [renderer("search/SearchPalette.tsx")],
+      },
       { id: "folder-rename", what: "改資料夾名稱時：儲存或取消", keys: same("Enter", "Esc"), sources: [renderer("library/CollectionNav.tsx")] },
       { id: "paper-details-form", what: "編輯論文資料時：儲存或取消（摘要裡 Shift+Enter 換行）", keys: same("Enter", "Esc"), sources: [renderer("library/PaperDetails.tsx")] },
       {

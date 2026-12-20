@@ -1,4 +1,4 @@
-import { closeTabShortcutLabel, readerShortcut, readingModeShortcutLabel } from "@kowhai/reader-bridge";
+import { closeTabShortcutLabel, readerShortcut, readingModeShortcutLabel, searchShortcutLabel } from "@kowhai/reader-bridge";
 import { describe, expect, it } from "vitest";
 import { libraryKey } from "../library/library-keys";
 import { reviewKey } from "../review/review-keys";
@@ -36,7 +36,7 @@ describe("the shortcut sheet", () => {
 
   it("lists every reader shortcut with the keys the reader bridge actually reacts to", () => {
     const entries = Object.entries(readerShortcutRows);
-    expect(entries.map(([id]) => id).sort()).toEqual(["close-tab", "next-tab", "previous-tab", "reading-mode"]);
+    expect(entries.map(([id]) => id).sort()).toEqual(["close-tab", "next-tab", "previous-tab", "reading-mode", "search"]);
     for (const [id, row] of entries) {
       expect(allRows).toContain(row);
       expect(readerShortcut(row.presses.mac, "darwin")).toBe(id);
@@ -49,6 +49,7 @@ describe("the shortcut sheet", () => {
     expect(readerShortcutRows["close-tab"].keys).toEqual({ mac: [closeTabShortcutLabel("darwin")], other: [closeTabShortcutLabel("linux")] });
     expect(readerShortcutRows["reading-mode"].keys).toEqual({ mac: ["⌘⇧F"], other: [readingModeShortcutLabel("win32")] });
     expect(readerShortcutRows["next-tab"].keys.other).toEqual(["Ctrl+Tab"]);
+    expect(readerShortcutRows.search.keys).toEqual({ mac: ["⌘K"], other: [searchShortcutLabel("linux")] });
   });
 
   it("lists every review key with a press the review screen reacts to", () => {
