@@ -2,6 +2,7 @@ import type { VersionsBridge } from "./versions";
 import type { ReviewBridge } from "./review";
 import type { ClassifyBridge } from "./classify";
 import type { CollectionAction, CollectionOutcome } from "./collections-api";
+import type { PaperDetailsBridge } from "./paper-details-api";
 import type { ImportBridge } from "./import-api";
 import type { ReaderBridge } from "./reader";
 import type { ClaimsBridge } from "./claims";
@@ -100,6 +101,8 @@ export interface LibraryPapersSnapshot {
 export interface LibraryBridge {
   readonly listPapers: () => Promise<LibraryPapersSnapshot>;
   readonly changeCollection: (action: CollectionAction) => Promise<CollectionOutcome>;
+  readonly paperDetails: PaperDetailsBridge["paperDetails"];
+  readonly editPaperDetails: PaperDetailsBridge["editPaperDetails"];
   readonly getNote: () => Promise<string>;
   readonly setNote: (note: string) => Promise<void>;
   readonly syncNow: () => Promise<SyncStatus>;

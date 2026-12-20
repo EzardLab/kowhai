@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { PaperDetailsBridge } from "../../shared/paper-details-api";
 import type { ExtractClaimsState } from "../hooks/use-extract-claims";
 import { PaperNote } from "../notes/PaperNote";
 import { Button, ReaderMark, ReviewBadge, Tag, TextField } from "../ui";
@@ -7,6 +8,7 @@ import { extractButton, extractionLine } from "./claims-extraction";
 import type { ImportField } from "./first-run";
 import { FirstRun } from "./FirstRun";
 import type { LibraryView } from "./library-view";
+import { PaperDetails } from "./PaperDetails";
 import { PaperTable } from "./PaperTable";
 import { RelatedPapers } from "./RelatedPapers";
 import { defaultSort, formatSort, matchPapers, nextSort, parseSort, sortPapers, summarizeLibrary, type LibraryPaper, type PaperSort } from "./papers";
@@ -44,6 +46,7 @@ export interface LibraryScreenProps {
   readonly onShowReader?: () => void;
   readonly onImport?: (field: ImportField) => void;
   readonly onAttachPdf?: AttachPdfHandler;
+  readonly details?: PaperDetailsBridge;
 }
 
 const noNotes: ReadonlySet<string> = new Set();
@@ -118,6 +121,7 @@ function PaperDetail({
   onOpenReview,
   onShowReader,
   onAttachPdf,
+  details,
 }: {
   readonly paper: LibraryPaper;
   readonly onOpenPaper: (paper: LibraryPaper) => void;
@@ -125,15 +129,11 @@ function PaperDetail({
   readonly onOpenReview: ((paperId: string) => void) | undefined;
   readonly onShowReader: (() => void) | undefined;
   readonly onAttachPdf: AttachPdfHandler | undefined;
+  readonly details: PaperDetailsBridge | undefined;
 }) {
-  const source = [paper.authors, paper.venue, paper.year === undefined ? undefined : String(paper.year)]
-    .filter((part) => part !== undefined)
-    .join(" · ");
   return (
     <div className="paper-detail" data-testid="paper-detail">
-      <p className="text-paper-title paper-detail-title">{paper.title}</p>
-      <p className="paper-detail-source">{source}</p>
-      {paper.doi === undefined ? null : <p className="text-mono paper-detail-doi">{paper.doi}</p>}
+      <PaperDetails key={paper.id} paper={paper} source={details} />
       {paper.tags.length === 0 ? null : (
         <div className="paper-detail-row">
           {paper.tags.map((tag) => (
@@ -181,7 +181,7 @@ function PaperDetail({
   );
 }
 
-export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onImport, onAttachPdf }: LibraryScreenProps) {
+export function LibraryScreen({ view, onView, papers, collectionName, emptyText, loadError = null, onPickPdf, onOpenPaper, claims, onOpenReview, noted = noNotes, onShowReader, onImport, onAttachPdf, details }: LibraryScreenProps) {
   const { query, selectedId } = view;
   const [sort, setSort] = useState(savedSort);
   const shown = sortPapers(matchPapers(papers, query), sort);
@@ -244,7 +244,7 @@ export function LibraryScreen({ view, onView, papers, collectionName, emptyText,
             noted={noted}
             sort={sort}
             selectedId={selectedId}
-            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} onAttachPdf={onAttachPdf} />}
+            detail={selected === undefined ? null : <PaperDetail paper={selected} onOpenPaper={onOpenPaper} claims={claims} onOpenReview={onOpenReview} onShowReader={onShowReader} onAttachPdf={onAttachPdf} details={details} />}
             onSort={(key) => {
               const next = nextSort(sort, key);
               setSort(next);
