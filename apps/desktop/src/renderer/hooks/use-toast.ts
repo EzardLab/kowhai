@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from "react";
 import type { Toast, ToastStore } from "../shell/toast";
 
 export interface ShownToast {
@@ -6,9 +6,10 @@ export interface ShownToast {
   readonly hold: (held: boolean) => void;
 }
 
-export function useToast(store: ToastStore): ShownToast {
+export function useToast(store: ToastStore, box: RefObject<HTMLElement | null>, onEscape: () => void): ShownToast {
   const toast = useSyncExternalStore(store.subscribe, store.current);
   const [held, setHeld] = useState(false);
+  const escape = useEffectEvent(onEscape);
   useEffect(() => {
     if (toast === null || held) {
       return;
@@ -20,5 +21,21 @@ export function useToast(store: ToastStore): ShownToast {
       window.clearTimeout(timer);
     };
   }, [store, toast, held]);
+  useEffect(() => {
+    const element = box.current;
+    if (element === null) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        escape();
+      }
+    };
+    element.addEventListener("keydown", onKey);
+    return () => {
+      element.removeEventListener("keydown", onKey);
+    };
+  }, [box, toast]);
   return { toast, hold: setHeld };
 }

@@ -13,7 +13,7 @@ import type { StepPlan } from "./undo-history";
 const edit = (label: string): StepPlan => ({ kind: "edit", label });
 
 function papers(count: number): string {
-  return count === 1 ? "論文" : `${String(count)} 篇論文`;
+  return count === 1 ? "論文" : ` ${String(count)} 篇論文`;
 }
 
 function collectionPlan(action: CollectionAction): StepPlan {

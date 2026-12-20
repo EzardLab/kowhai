@@ -150,7 +150,7 @@ export const shortcutSections: readonly ShortcutSection[] = [
         id: "dismiss",
         what: "關閉選單、提示、通知或這份說明",
         keys: same("Esc"),
-        sources: [renderer("hooks/use-dismiss.ts"), renderer("ui/IconButton.tsx"), renderer("shell/Toaster.tsx")],
+        sources: [renderer("hooks/use-dismiss.ts"), renderer("ui/IconButton.tsx"), renderer("hooks/use-toast.ts")],
       },
     ],
   },
