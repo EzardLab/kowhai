@@ -29,6 +29,16 @@ export {
 export { addPaper, getPaper, listPapers, paperNote, removePaper, setPaperFile } from "./papers";
 export type { NewPaper, PaperFile } from "./papers";
 export { getReadingStatus, setReadingStatus, startReading } from "./reading-status";
+export {
+  checkRemovals,
+  getRemovalSuggestion,
+  isPendingRemovalSuggestion,
+  listRemovalSuggestions,
+  proposeRemovals,
+  rejectRemovalSuggestion,
+  verifyRemovalSuggestion,
+} from "./removal-suggestions";
+export type { ProposedRemoval, RemovalFilter, RemovalProposal, RemovalSkipReason, SkippedRemoval } from "./removal-suggestions";
 export { restoreLibrary } from "./restore";
 export type { RestoreCounts } from "./restore";
 export { readingStatuses } from "./schemas";

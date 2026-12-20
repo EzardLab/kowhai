@@ -5,7 +5,7 @@ A paper that came in without a PDF (from a Zotero export, a DOI or an arXiv numb
 ## Sub-features
 
 - 全部論文 → select a paper marked 僅書目 → `paper-attach-pdf` ("加入 PDF") opens the file picker (`paper-attach-pdf-file`).
-- Main (`import:attach-pdf`, `attachPdf` in `apps/desktop/src/main/import-calls.ts`) reads the PDF's pages, sets its sha256 and page count on that paper (`attachFileToPaper` in `packages/importer`) and keeps it as `papers/<sha256>.pdf`.
+- Main (`import:attach-pdf`, `attachPdf` in `apps/desktop/src/main/import-calls.ts`) counts the PDF's pages (`countPdfPages`; a password-protected PDF gets no count), checks the paper can take the file (`fileAttachRefusal`), keeps it as `papers/<sha256>.pdf`, then sets its sha256 and page count on that paper (`attachFileToPaper` in `packages/importer`).
 - `paper-attach-pdf-report` says "已加入「<file>」，可以開始閱讀。" and the details switch to "有 PDF"; the button goes away.
 - Refusals, shown as "沒有加入：…": the paper already has another PDF; the file already belongs to another paper; the file is not a readable PDF; the paper is gone.
 - Not shown in the sample library (`#/library?sample`).
