@@ -71,9 +71,9 @@ describe("searchLibrary", () => {
     const { library, me, twin } = setup();
     const by = (query: string) => searchLibrary(library, me.id, query).filter((hit) => hit.kind === "paper");
     expect(by("digital twin")).toEqual([{ kind: "paper", paperId: twin, paperTitle: "A reduced-order digital twin", field: "title", snippet: { before: "A reduced-order ", match: "digital", after: " twin" } }]);
-    expect(by("lovelace").map((hit) => hit.kind === "paper" && hit.field)).toEqual(["authors"]);
-    expect(by("twin.5678").map((hit) => hit.kind === "paper" && hit.field)).toEqual(["doi"]);
-    expect(by("REACTORS").map((hit) => hit.kind === "paper" && hit.field)).toEqual(["tags"]);
+    expect(by("lovelace").map((hit) => hit.field)).toEqual(["authors"]);
+    expect(by("twin.5678").map((hit) => hit.field)).toEqual(["doi"]);
+    expect(by("REACTORS").map((hit) => hit.field)).toEqual(["tags"]);
     expect(by("lovelace thermal").map((hit) => hit.paperId)).toEqual([twin]);
     expect(by("lovelace coolant")).toEqual([]);
   });
@@ -84,7 +84,7 @@ describe("searchLibrary", () => {
     valueOf(addAnnotation(library, other.id, { paperId: twin, kind: "highlight", page: 4, rects: [[0, 0, 1, 1]], quote: { exact: "a private outlet note", prefix: "", suffix: "" }, color: "#ffd400", visibility: "private" }));
     valueOf(addAnnotation(library, other.id, { paperId: twin, kind: "note", page: 5, rects: [[0, 0, 1, 1]], color: "#ffd400", comment: "shared outlet remark" }));
     const hits = searchLibrary(library, me.id, "outlet").filter((hit) => hit.kind === "highlight");
-    expect(hits.map((hit) => hit.kind === "highlight" && [hit.annotationId === mine.id, hit.page])).toEqual([
+    expect(hits.map((hit) => [hit.annotationId === mine.id, hit.page])).toEqual([
       [true, 3],
       [false, 5],
     ]);
@@ -118,7 +118,7 @@ describe("searchLibrary", () => {
     valueOf(verifyClaim(library, kept, me));
     valueOf(rejectClaim(library, dropped, me, "wrong"));
     const hits = searchLibrary(library, me.id, "the twin").filter((hit) => hit.kind === "claim");
-    expect(hits.map((hit) => hit.kind === "claim" && [hit.claimId, hit.page, hit.confirmed])).toEqual([
+    expect(hits.map((hit) => [hit.claimId, hit.page, hit.confirmed])).toEqual([
       [kept.id, 2, true],
       [waiting.id, 0, false],
     ]);

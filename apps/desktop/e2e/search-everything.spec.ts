@@ -28,12 +28,12 @@ function pdfLine(window: Page, text: string) {
 
 async function search(window: Page, query: string) {
   const palette = window.getByTestId("search-palette");
+  const input = window.getByTestId("search-input");
   if (!(await palette.isVisible())) {
     await window.keyboard.press(searchKey);
+    await expect(palette).toBeVisible();
+    await expect.poll(() => input.evaluate((element) => element === element.ownerDocument.activeElement)).toBe(true);
   }
-  await expect(palette).toBeVisible();
-  const input = window.getByTestId("search-input");
-  await expect(input).toBeFocused();
   await input.fill(query);
   return palette;
 }
