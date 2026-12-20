@@ -25,7 +25,7 @@ function TaskItem({ task, now, onOpen, onStop }: TaskItemProps) {
         </div>
       </div>
       <span className="tasks-time">{timeLine(task, now)}</span>
-      {task.state === "running" ? (
+      {task.state === "running" || task.state === "queued" ? (
         <Button size="sm" data-testid="task-stop" onClick={onStop}>
           停止
         </Button>
@@ -69,7 +69,7 @@ export function TaskList({ tasks, error, stop, filter, onOpenResults }: TaskList
                 onOpen={() => {
                   onOpenResults(task);
                 }}
-                onStop={() => void stop(task.kind)}
+                onStop={() => void stop(task.id)}
               />
             ))}
           </ul>

@@ -8,11 +8,11 @@ The 任務 screen (工作 in the icon rail) lists every AI job kept in the libra
 - The left column `review-queue`: 等你確認 with `review-tab-folders` (資料夾變更, [folder-suggestions](folder-suggestions.md)), `review-tab-found` (找到的論文) and a `review-paper-tab` for each paper with claims ([review](review.md)), then 所有任務. It opens on the first thing that waits, else on 全部, and stays where the person is when more arrives.
 - 找到的論文 has `found-count` and the same rows as 找論文 (`find-candidate`, `find-confirm`, `find-reject`), or `found-empty`.
 - `tasks-filter` (`data-filter`) under 所有任務: 全部 and each status with its count. `tasks-empty` says when there is no task, or none with that status.
-- `task-group`: 正在進行 first, then 今天, 昨天 and older dates.
+- `task-group`: 正在進行 first (running, then queued by place), then 今天, 昨天 and older dates.
 - `task-item` (`data-kind`, `data-state`): the status, the kind, `task-subject` (the topic, the paper's title or how many papers), `task-result` and the time.
-- Statuses: `running` 進行中, `succeeded` 已完成, `failed` 失敗 (with why), `cancelled` 已停止, `unfinished` 沒有完成 (the job has no end and does not run in this app: Kowhai closed midway, or another computer runs it).
-- `task-stop` (停止) on a running task. `task-review` (去確認) while results wait opens them: 找到的論文, the paper's claims or 資料夾變更.
-- Data comes from main through `window.kowhai.tasks.list` (`tasks:list`; `apps/desktop/src/main/tasks-calls.ts`) and refreshes on library changes.
+- Statuses: `queued` 排隊中 ("排隊中，第 N 位。…", "HH:MM 加入佇列"; kept only while the app runs, and gone once stopped, since it never started), `running` 進行中, `succeeded` 已完成, `failed` 失敗 (with why), `cancelled` 已停止, `unfinished` 沒有完成 (the job has no end and does not run in this app: Kowhai closed midway, or another computer runs it).
+- `task-stop` (停止) on a queued or running task stops that task only (`window.kowhai.tasks.stop(id)`, `tasks:stop`). `task-review` (去確認) while results wait opens them: 找到的論文, the paper's claims or 資料夾變更.
+- Data comes from main through `window.kowhai.tasks.list` (`tasks:list`; `apps/desktop/src/main/tasks-calls.ts`) and refreshes on library changes and on `tasks:changed`, sent when the AI job queue changes ([job-queue](job-queue.md)).
 
 ## How to get to it (user POV)
 

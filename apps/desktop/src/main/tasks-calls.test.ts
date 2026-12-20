@@ -2,7 +2,7 @@ import { addPaper, ensureMember, finishJob, openLibrary, proposeClaims, rejectCl
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { isTaskList } from "../shared/tasks";
-import { listTasks, taskProblem } from "./tasks-calls";
+import { listTasks, taskProblem, tasksStopCall } from "./tasks-calls";
 
 function must<T>(result: Result<T>): T {
   if (!result.ok) {
@@ -35,7 +35,7 @@ describe("listTasks", () => {
     must(finishJob(library, stopped, { outcome: "cancelled" }));
     const live = start({ kind: "find-papers", paperIds: [], topic: "loop twins" });
 
-    const tasks = listTasks(library, [{ runningJob: live }, { runningJob: undefined }]);
+    const tasks = listTasks(library, { active: [], runningJobs: [live] });
     expect(tasks.map((task) => [task.id, task.state])).toEqual([
       [live, "running"],
       [stopped, "cancelled"],
@@ -59,7 +59,38 @@ describe("listTasks", () => {
       throw new Error("Expected a claim");
     }
     must(rejectClaim(library, first, owner, "not useful"));
-    expect(listTasks(library, [])[0]).toMatchObject({ proposed: 2, waiting: 1 });
+    expect(listTasks(library, { active: [], runningJobs: [] })[0]).toMatchObject({ proposed: 2, waiting: 1 });
+  });
+
+  it("puts queued jobs and jobs not yet in the library first, with their place", () => {
+    const { library, paperId, start } = setup();
+    const live = start({ kind: "find-papers", paperIds: [], topic: "loop twins" });
+    const queuedAt = "2026-12-19T10:00:00.000Z";
+    const tasks = listTasks(library, {
+      runningJobs: [live],
+      active: [
+        { id: "queued-1", kind: "find-papers", subject: "loop twins", queuedAt, state: "running", jobId: live },
+        { id: "queued-2", kind: "extract-claims", subject: "Loop twin", paperId, queuedAt, state: "running" },
+        { id: "queued-3", kind: "find-papers", subject: "reactor sensors", queuedAt, state: "queued", place: 1 },
+      ],
+    });
+    expect(tasks.map((task) => [task.id, task.state, task.place])).toEqual([
+      ["queued-2", "running", undefined],
+      ["queued-3", "queued", 1],
+      [live, "running", undefined],
+    ]);
+    expect(tasks[0]).toMatchObject({ subject: "Loop twin", paperId, startedAt: queuedAt, proposed: 0, waiting: 0 });
+    expect(isTaskList(tasks)).toBe(true);
+  });
+});
+
+describe("tasksStopCall", () => {
+  it("takes only a non-empty task id", () => {
+    const call = tasksStopCall({ cancel: () => true });
+    expect(call.channel).toBe("tasks:stop");
+    expect(call.parse("queued-1")).toBe("queued-1");
+    expect(call.parse("")).toBeUndefined();
+    expect(call.parse(3)).toBeUndefined();
   });
 });
 
@@ -78,6 +109,8 @@ describe("isTaskList", () => {
     expect(isTaskList([task])).toBe(true);
     expect(isTaskList([{ ...task, state: "paused" }])).toBe(false);
     expect(isTaskList([{ ...task, waiting: -1 }])).toBe(false);
+    expect(isTaskList([{ ...task, state: "queued", place: 2 }])).toBe(true);
+    expect(isTaskList([{ ...task, state: "queued", place: "2" }])).toBe(false);
     expect(isTaskList(null)).toBe(false);
   });
 });

@@ -33,6 +33,7 @@ import {
 } from "../shared/find-papers";
 import { readLookupRecordings } from "./boundaries/lookup-recordings";
 import { candidateMarks } from "./candidate-marks";
+import { JobScheduler, type JobLane, type JobRequest, type ScheduledJob } from "./job-scheduler";
 import { serveLibraryCall, type IpcHandle } from "./library-calls";
 import type { LibraryHost } from "./library-host";
 
@@ -166,6 +167,8 @@ export function toFoundRow(report: FoundPaperReport): FoundRow {
   };
 }
 
+const stoppedSearch = "已停止找論文。";
+
 export function failureMessage(error: FindPapersJobError): string {
   switch (error.kind) {
     case "not-installed":
@@ -176,7 +179,7 @@ export function failureMessage(error: FindPapersJobError): string {
     case "timeout":
       return `超過 ${String(Math.round(error.timeoutMs / 60_000))} 分鐘沒有完成，已停止。`;
     case "cancelled":
-      return "已停止找論文。";
+      return stoppedSearch;
     case "claude-error":
       return `Claude Code 回報錯誤：${error.message}`;
     case "exited":
@@ -191,69 +194,72 @@ export function failureMessage(error: FindPapersJobError): string {
   }
 }
 
+export type FindPapersSearch = Pick<FindPapersJobInput, "topic" | "paperIds" | "promptFor">;
+
 export class FindPapersService {
-  private controller: AbortController | undefined;
-  private jobId: string | undefined;
+  private readonly lane: JobLane<FindPapersReport>;
 
   constructor(
     private readonly host: FindPapersHost,
     private readonly deps: FindPapersDeps,
-  ) {}
+    readonly scheduler: JobScheduler = new JobScheduler(),
+  ) {
+    this.lane = scheduler.lane<FindPapersReport>();
+  }
 
   get running(): boolean {
-    return this.controller !== undefined;
+    return this.scheduler.active.some((job) => job.kind === "find-papers");
   }
 
-  get runningJob(): string | undefined {
-    return this.jobId;
+  start(topic: string): Promise<FindPapersReport> {
+    return this.submit(topic).result;
   }
 
-  start(topic: string, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
-    return this.search({ topic }, onJobStarted);
+  startRelated(seed: RelatedSeed): Promise<FindPapersReport> {
+    return this.submitRelated(seed).result;
   }
 
-  startRelated(seed: RelatedSeed, onJobStarted?: (jobId: string) => void): Promise<FindPapersReport> {
-    return this.search(relatedPapersInput(seed), onJobStarted);
+  submit(topic: string): ScheduledJob<FindPapersReport> {
+    return this.lane.submit(this.request(`topic:${topic.toLocaleLowerCase()}`, topic, undefined, { topic }));
   }
 
-  private async search(search: Pick<FindPapersJobInput, "topic" | "paperIds" | "promptFor">, onJobStarted: ((jobId: string) => void) | undefined): Promise<FindPapersReport> {
-    if (this.controller !== undefined) {
-      return { ok: false, reason: "busy", message: "已經在找論文了，請等它完成或先停止。" };
-    }
-    const controller = new AbortController();
-    this.controller = controller;
-    const override = this.deps.env[claudePathEnv];
-    try {
-      const run = this.deps.run ?? runFindPapersJob;
-      const result = await run(this.host.library, {
-        ...search,
-        requestedBy: this.host.owner().id,
-        lookup: this.deps.lookup,
-        timeoutMs: this.deps.timeoutMs ?? findPapersTimeoutMs,
-        signal: controller.signal,
-        onJobStarted: (jobId) => {
-          this.jobId = jobId;
-          onJobStarted?.(jobId);
-        },
-        env: this.deps.env,
-        ...(override === undefined || override === "" ? {} : { claudePath: override }),
-      });
-      if (!result.ok) {
-        return { ok: false, reason: result.error.kind, message: failureMessage(result.error) };
-      }
-      return { ok: true, summary: result.job.summary ?? "", found: result.papers.map(toFoundRow) };
-    } finally {
-      this.controller = undefined;
-      this.jobId = undefined;
-    }
+  submitRelated(seed: RelatedSeed): ScheduledJob<FindPapersReport> {
+    const search = relatedPapersInput(seed);
+    return this.lane.submit(this.request(`related:${seed.paperId}`, search.topic, seed.paperId, search));
   }
 
   cancel(): boolean {
-    if (this.controller === undefined) {
-      return false;
+    return this.scheduler.cancelKind("find-papers");
+  }
+
+  private request(key: string, subject: string, paperId: string | undefined, search: FindPapersSearch): JobRequest<FindPapersReport> {
+    return {
+      kind: "find-papers",
+      key,
+      subject,
+      ...(paperId === undefined ? {} : { paperId }),
+      stopped: () => ({ ok: false, reason: "cancelled", message: stoppedSearch }),
+      run: (signal, onJobStarted) => this.search(search, signal, onJobStarted),
+    };
+  }
+
+  private async search(search: FindPapersSearch, signal: AbortSignal, onJobStarted: (jobId: string) => void): Promise<FindPapersReport> {
+    const override = this.deps.env[claudePathEnv];
+    const run = this.deps.run ?? runFindPapersJob;
+    const result = await run(this.host.library, {
+      ...search,
+      requestedBy: this.host.owner().id,
+      lookup: this.deps.lookup,
+      timeoutMs: this.deps.timeoutMs ?? findPapersTimeoutMs,
+      signal,
+      onJobStarted,
+      env: this.deps.env,
+      ...(override === undefined || override === "" ? {} : { claudePath: override }),
+    });
+    if (!result.ok) {
+      return { ok: false, reason: result.error.kind, message: failureMessage(result.error) };
     }
-    this.controller.abort();
-    return true;
+    return { ok: true, summary: result.job.summary ?? "", found: result.papers.map(toFoundRow) };
   }
 }
 

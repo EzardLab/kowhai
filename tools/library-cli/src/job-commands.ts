@@ -15,6 +15,7 @@ const maxTopic = 500;
 const shownTasks = 15;
 
 const stateNames: ReadonlyMap<string, string> = new Map([
+  ["queued", "waiting for a free slot"],
   ["succeeded", "finished"],
   ["cancelled", "stopped"],
   ["unfinished", "never finished (Kowhai closed, or another computer runs it)"],
@@ -86,9 +87,14 @@ async function startJob(channel: string, input: string, call: CallApp): Promise<
   if (reply === undefined) {
     return { ok: false, text: "Kowhai sent an answer this command does not understand." };
   }
-  return reply.ok
-    ? { ok: true, text: "Started, not finished. It takes a few minutes and shows in Kowhai under 任務.\nWhat it finds waits for the person to accept." }
-    : { ok: false, text: `Not started. ${oneLine(reply.message)}` };
+  if (!reply.ok) {
+    return { ok: false, text: `Not started. ${oneLine(reply.message)}` };
+  }
+  const started =
+    reply.place === undefined
+      ? "Started, not finished. It takes a few minutes"
+      : `Queued, number ${String(reply.place)} in line: Kowhai runs a few AI jobs at a time and starts this one when a running job ends. It then takes a few minutes`;
+  return { ok: true, text: `${started} and shows in Kowhai under 任務.\nWhat it finds waits for the person to accept.` };
 }
 
 export async function runJobCommand(command: JobCommand, call: CallApp): Promise<CommandResult> {

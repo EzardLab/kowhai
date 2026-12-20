@@ -1,11 +1,14 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { createRelatedStore, type RelatedState } from "../library/related-papers";
+import { jobStatus, type JobStatus } from "../tasks/job-status";
+import { useActiveJobs } from "./use-active-jobs";
 
 const store = createRelatedStore();
 
 export interface RelatedPapersState extends RelatedState {
+  readonly status: (paperId: string) => JobStatus | null;
   readonly find: (paperId: string) => Promise<void>;
-  readonly cancel: () => Promise<void>;
+  readonly stop: (paperId: string, id: string) => Promise<void>;
 }
 
 function message(reason: unknown): string {
@@ -14,6 +17,9 @@ function message(reason: unknown): string {
 
 export function useRelatedPapers(): RelatedPapersState {
   const state = useSyncExternalStore(store.subscribe, store.get);
+  const { active, stop: stopJob } = useActiveJobs();
+
+  const status = useCallback((paperId: string) => jobStatus(active, (task) => task.kind === "find-papers" && task.paperId === paperId), [active]);
 
   const find = useCallback(async (paperId: string) => {
     store.begin(paperId);
@@ -24,16 +30,16 @@ export function useRelatedPapers(): RelatedPapersState {
     }
   }, []);
 
-  const cancel = useCallback(async () => {
-    const paperId = store.get().running;
-    try {
-      await window.kowhai.findPapers.cancel();
-    } catch (reason) {
-      if (paperId !== null) {
+  const stop = useCallback(
+    async (paperId: string, id: string) => {
+      try {
+        await stopJob(id);
+      } catch (reason) {
         store.fail(paperId, message(reason));
       }
-    }
-  }, []);
+    },
+    [stopJob],
+  );
 
-  return { ...state, find, cancel };
+  return { ...state, status, find, stop };
 }

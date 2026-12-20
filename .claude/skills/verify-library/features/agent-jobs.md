@@ -4,7 +4,7 @@ An agent in AI 對話 starts Kowhai's own jobs with `kowhai-library`. Decision: 
 
 ## Sub-features
 
-- `find-papers "<topic>"` and `extract-claims <paper>` (an id, the start of one or a DOI) start the same jobs as the buttons and return at once with "Started, not finished.", or "Not started." and why (one already runs, no PDF, unknown paper).
+- `find-papers "<topic>"` and `extract-claims <paper>` (an id, the start of one or a DOI) start the same jobs as the buttons and return at once with "Started, not finished.", "Queued, number N in line" when as many AI jobs run as the app allows, or "Not started." and why (no PDF, unknown paper). Asking again for the same topic or paper returns the job already on its way.
 - The job shows in 任務 ([tasks](tasks.md)), where the person can stop it. What it finds waits for the person.
 - `tasks` lists the latest 15 jobs, how they ended and how much waits.
 - Code: `tools/library-cli/src/job-commands.ts`, `apps/desktop/src/main/agent-job-calls.ts`.

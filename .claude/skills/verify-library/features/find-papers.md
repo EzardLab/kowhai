@@ -4,7 +4,7 @@ The 找論文 screen (工作 in the icon rail). A person writes a topic, the age
 
 ## Sub-features
 
-- `find-topic` and `find-start` ("開始找", disabled while the box is empty or a search runs). While it runs, `find-running` shows and `find-cancel` ("停止") stops it; the report then reads "已停止找論文。".
+- `find-topic` and `find-start` ("開始找", disabled while the box is empty, and reading "已在找這個主題" while the typed topic is already queued or running). Each topic search on its way has a `find-running` row (`data-state` `running` or `queued`, "排隊中，第 N 位。…") with its own `find-cancel` ("停止"); the report of a stopped search reads "已停止找論文。". Other searches may run meanwhile ([job-queue](job-queue.md)).
 - `find-report-line` (`data-ok`), e.g. "AI 找到 7 篇，3 篇新的等你確認。", or the reason a search failed ("找不到 Claude Code。…", timeout, bad answer). `find-skipped` (folded, "這次有 N 篇沒有列入") lists the found papers that were not stored, each with why (已在書庫, 之前找過, 重複列出, 查不到資料).
 - `find-count` reads "N 篇等你確認". Each `find-candidate` row (`data-state` `pending`, `verified`, `rejected`) shows the DOI or arXiv id, `find-candidate-title`, authors · journal · year from the lookup, and the agent's reason (`find-candidate-reason`, marked AI).
 - Pending cards have `find-confirm` ("加入書庫", adds the paper to the library through core) and `find-reject` (opens ready-made reasons `find-reject-quick`, which reject at once, and `find-reject-reason` with `find-reject-save`, disabled until a reason is typed).

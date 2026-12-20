@@ -1,10 +1,9 @@
 import { getPaper, listClaims, listCollectionSuggestions, listJobs, listPaperCandidates, listRemovalSuggestions, type Job, type Library } from "@kowhai/core";
-import { tasksChannel, type TaskRecord, type TaskState } from "../shared/tasks";
+import { parseTaskId, tasksChannel, tasksStopChannel, type TaskRecord, type TaskState } from "../shared/tasks";
+import type { ActiveJob, JobScheduler } from "./job-scheduler";
 import type { LibraryCall } from "./library-calls";
 
-export interface JobRunner {
-  readonly runningJob: string | undefined;
-}
+export type JobQueue = Pick<JobScheduler, "active" | "runningJobs">;
 
 interface Output {
   readonly jobId: string;
@@ -77,12 +76,27 @@ function countOutputs(library: Library): ReadonlyMap<string, OutputCount> {
   return counts;
 }
 
-export function listTasks(library: Library, runners: readonly JobRunner[]): readonly TaskRecord[] {
-  const running = new Set(runners.flatMap(({ runningJob }) => (runningJob === undefined ? [] : [runningJob])));
+function notInLibraryYet(job: ActiveJob): TaskRecord {
+  return {
+    id: job.id,
+    kind: job.kind,
+    state: job.state,
+    subject: job.subject,
+    ...(job.paperId === undefined ? {} : { paperId: job.paperId }),
+    startedAt: job.queuedAt,
+    proposed: 0,
+    waiting: 0,
+    ...(job.place === undefined ? {} : { place: job.place }),
+  };
+}
+
+export function listTasks(library: Library, queue: JobQueue): readonly TaskRecord[] {
+  const running = new Set(queue.runningJobs);
   const counts = countOutputs(library);
-  return listJobs(library)
+  const waiting = queue.active.filter((job) => job.jobId === undefined).map(notInLibraryYet);
+  const jobs = listJobs(library)
     .reverse()
-    .map((job) => {
+    .map((job): TaskRecord => {
       const state = stateOf(job, running);
       const paperId = onlyPaperId(job);
       return {
@@ -97,8 +111,13 @@ export function listTasks(library: Library, runners: readonly JobRunner[]): read
         ...(state === "failed" ? { problem: taskProblem(job.summary) } : {}),
       };
     });
+  return [...waiting, ...jobs];
 }
 
-export function tasksCall(runners: readonly JobRunner[]): LibraryCall<true, readonly TaskRecord[]> {
-  return { channel: tasksChannel, parse: () => true, run: (host) => listTasks(host.library, runners) };
+export function tasksCall(queue: JobQueue): LibraryCall<true, readonly TaskRecord[]> {
+  return { channel: tasksChannel, parse: () => true, run: (host) => listTasks(host.library, queue) };
+}
+
+export function tasksStopCall(scheduler: Pick<JobScheduler, "cancel">): LibraryCall<string, boolean> {
+  return { channel: tasksStopChannel, parse: parseTaskId, run: (_host, id) => scheduler.cancel(id) };
 }

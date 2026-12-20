@@ -3,6 +3,7 @@ import { createMetadataLookup, fetchHttp } from "@kowhai/importer";
 import { LocalFolderStore, LocalPaperFiles, driveFolderPage, googleAuthorizeUrl } from "@kowhai/sync";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, screen, shell } from "electron";
 import { ipcChannels } from "../shared/bridge";
+import { tasksChangedChannel } from "../shared/tasks";
 import { AgentSocketServer, libraryAgentCall } from "./agent-socket";
 import { appIconPath } from "./app-icon";
 import { runSelfTest } from "./agent-self-test";
@@ -30,7 +31,8 @@ import { ClaimsService, serveClaims } from "./claims-calls";
 import { FindPapersService, findPapersLookup, serveFindPapers } from "./find-papers-calls";
 import { extractClaimsJobCall, findPapersJobCall } from "./agent-job-calls";
 import { relatedPapersCall } from "./related-papers-calls";
-import { tasksCall } from "./tasks-calls";
+import { JobScheduler } from "./job-scheduler";
+import { tasksCall, tasksStopCall } from "./tasks-calls";
 import { LibraryMirror } from "./library-mirror";
 import { addSampleLibrary, sampleLibraryEnv } from "./sample-library";
 import { serveReader } from "./reader-calls";
@@ -178,6 +180,7 @@ function serveSync(host: LibraryHost): void {
 }
 
 interface AgentJobs {
+  readonly scheduler: JobScheduler;
   readonly findPapers: FindPapersService;
   readonly claims: ClaimsService;
 }
@@ -191,16 +194,19 @@ interface OpenLibrary {
 }
 
 function agentJobs(host: LibraryHost): AgentJobs {
-  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env });
-  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env });
-  app.on("will-quit", () => {
-    findPapers.cancel();
-    claims.cancel();
+  const scheduler = new JobScheduler();
+  const findPapers = new FindPapersService(host, { lookup: findPapersLookup(process.env), env: process.env }, scheduler);
+  const claims = new ClaimsService(host, { readPages: readPdfPages, env: process.env }, scheduler);
+  scheduler.onChange(() => {
+    sendToWindows(tasksChangedChannel, null);
   });
-  return { findPapers, claims };
+  app.on("will-quit", () => {
+    scheduler.cancelAll();
+  });
+  return { scheduler, findPapers, claims };
 }
 
-async function startAgentSocket(host: LibraryHost, { findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
+async function startAgentSocket(host: LibraryHost, { scheduler, findPapers, claims }: AgentJobs): Promise<AgentSocketServer | undefined> {
   try {
     return await AgentSocketServer.start({
       dataDir: app.getPath("userData"),
@@ -212,7 +218,7 @@ async function startAgentSocket(host: LibraryHost, { findPapers, claims }: Agent
         libraryAgentCall(host, folderChangesCall),
         libraryAgentCall(host, findPapersJobCall(findPapers)),
         libraryAgentCall(host, extractClaimsJobCall(claims)),
-        libraryAgentCall(host, tasksCall([findPapers, claims])),
+        libraryAgentCall(host, tasksCall(scheduler)),
       ]),
     });
   } catch (error) {
@@ -242,7 +248,8 @@ function serveLibrary({ host, jobs, account, lock, agents }: OpenLibrary): void 
   serveFindPapers(ipcMain, host, jobs.findPapers);
   serveLibraryCall(ipcMain, host, relatedPapersCall(jobs.findPapers, readPdfPages));
   serveClaims(ipcMain, host, jobs.claims);
-  serveLibraryCall(ipcMain, host, tasksCall([jobs.findPapers, jobs.claims]));
+  serveLibraryCall(ipcMain, host, tasksCall(jobs.scheduler));
+  serveLibraryCall(ipcMain, host, tasksStopCall(jobs.scheduler));
   serveLibraryCall(ipcMain, host, importExportFileCall);
   const metadataLookup = createMetadataLookup(fetchHttp());
   serveLibraryCall(ipcMain, host, importIdentifiersCall(metadataLookup));

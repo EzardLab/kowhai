@@ -4,6 +4,7 @@ import { claimsChannels, parsePaperId, type ExtractClaimsReport } from "../share
 import { claudePathEnv } from "./find-papers-calls";
 import { serveLibraryCall, type IpcHandle } from "./library-calls";
 import type { LibraryHost } from "./library-host";
+import { JobScheduler, type JobLane, type ScheduledJob } from "./job-scheduler";
 
 export interface ClaimsHost {
   readonly library: Library;
@@ -20,6 +21,8 @@ export interface ClaimsDeps {
 
 export const extractClaimsTimeoutMs = 15 * 60_000;
 
+const stoppedExtraction = "已停止擷取論點。";
+
 export function claimsFailureMessage(error: ClaimsJobError): string {
   switch (error.kind) {
     case "not-installed":
@@ -30,7 +33,7 @@ export function claimsFailureMessage(error: ClaimsJobError): string {
     case "timeout":
       return `超過 ${String(Math.round(error.timeoutMs / 60_000))} 分鐘沒有完成，已停止。`;
     case "cancelled":
-      return "已停止擷取論點。";
+      return stoppedExtraction;
     case "claude-error":
       return `Claude Code 回報錯誤：${error.message}`;
     case "exited":
@@ -51,82 +54,77 @@ function failed(paperId: string, reason: string, message: string): ExtractClaims
 }
 
 export class ClaimsService {
-  private controller: AbortController | undefined;
-  private paperId: string | undefined;
-  private jobId: string | undefined;
+  private readonly lane: JobLane<ExtractClaimsReport>;
 
   constructor(
     private readonly host: ClaimsHost,
     private readonly deps: ClaimsDeps,
-  ) {}
+    readonly scheduler: JobScheduler = new JobScheduler(),
+  ) {
+    this.lane = scheduler.lane<ExtractClaimsReport>();
+  }
 
   get running(): string | null {
-    return this.paperId ?? null;
+    return this.scheduler.active.find((job) => job.kind === "extract-claims" && job.state === "running")?.paperId ?? null;
   }
 
-  get runningJob(): string | undefined {
-    return this.jobId;
+  extract(paperId: string): Promise<ExtractClaimsReport> {
+    const job = this.submit(paperId);
+    return "ok" in job ? Promise.resolve(job) : job.result;
   }
 
-  async extract(paperId: string, onJobStarted?: (jobId: string) => void): Promise<ExtractClaimsReport> {
-    if (this.controller !== undefined) {
-      return failed(paperId, "busy", "AI 正在擷取另一篇論文的論點，請等它完成或先停止。");
-    }
+  submit(paperId: string): ScheduledJob<ExtractClaimsReport> | ExtractClaimsReport {
     const paper = getPaper(this.host.library, paperId);
     if (paper === undefined) {
       return failed(paperId, "unknown", "書庫裡沒有這篇論文。");
     }
-    if (paper.sha256 === undefined) {
+    const sha256 = paper.sha256;
+    if (sha256 === undefined) {
       return failed(paperId, "no-pdf", "這篇論文沒有 PDF，AI 沒有內容可讀。");
     }
-    const controller = new AbortController();
-    this.controller = controller;
-    this.paperId = paperId;
-    try {
-      const bytes = await this.host.readPaperFile(paper.sha256);
-      if (bytes === undefined) {
-        return failed(paperId, "not-here", "這台電腦上還沒有這篇論文的 PDF。請先同步或重新加入。");
-      }
-      let pages: readonly string[];
-      try {
-        pages = await this.deps.readPages(bytes);
-      } catch (error) {
-        return failed(paperId, "unreadable", `讀不了這份 PDF：${error instanceof Error ? error.message : String(error)}`);
-      }
-      const override = this.deps.env[claudePathEnv];
-      const run = this.deps.run ?? runClaimsJob;
-      const result = await run(this.host.library, {
-        paperId,
-        requestedBy: this.host.owner().id,
-        title: paper.csl.title,
-        pages,
-        timeoutMs: this.deps.timeoutMs ?? extractClaimsTimeoutMs,
-        signal: controller.signal,
-        onJobStarted: (jobId) => {
-          this.jobId = jobId;
-          onJobStarted?.(jobId);
-        },
-        env: this.deps.env,
-        ...(override === undefined || override === "" ? {} : { claudePath: override }),
-      });
-      if (!result.ok) {
-        return failed(paperId, result.error.kind, claimsFailureMessage(result.error));
-      }
-      const flagged = result.claims.filter((each) => each.check.kind !== "matched").length;
-      return { ok: true, paperId, proposed: result.claims.length, flagged };
-    } finally {
-      this.controller = undefined;
-      this.paperId = undefined;
-      this.jobId = undefined;
-    }
+    return this.lane.submit({
+      kind: "extract-claims",
+      key: paperId,
+      subject: paper.csl.title,
+      paperId,
+      stopped: () => failed(paperId, "cancelled", stoppedExtraction),
+      run: (signal, onJobStarted) => this.run(paperId, paper.csl.title, sha256, signal, onJobStarted),
+    });
   }
 
   cancel(): boolean {
-    if (this.controller === undefined) {
-      return false;
+    return this.scheduler.cancelKind("extract-claims");
+  }
+
+  private async run(paperId: string, title: string, sha256: string, signal: AbortSignal, onJobStarted: (jobId: string) => void): Promise<ExtractClaimsReport> {
+    const bytes = await this.host.readPaperFile(sha256);
+    if (bytes === undefined) {
+      return failed(paperId, "not-here", "這台電腦上還沒有這篇論文的 PDF。請先同步或重新加入。");
     }
-    this.controller.abort();
-    return true;
+    let pages: readonly string[];
+    try {
+      pages = await this.deps.readPages(bytes);
+    } catch (error) {
+      return failed(paperId, "unreadable", `讀不了這份 PDF：${error instanceof Error ? error.message : String(error)}`);
+    }
+    const override = this.deps.env[claudePathEnv];
+    const run = this.deps.run ?? runClaimsJob;
+    const result = await run(this.host.library, {
+      paperId,
+      requestedBy: this.host.owner().id,
+      title,
+      pages,
+      timeoutMs: this.deps.timeoutMs ?? extractClaimsTimeoutMs,
+      signal,
+      onJobStarted,
+      env: this.deps.env,
+      ...(override === undefined || override === "" ? {} : { claudePath: override }),
+    });
+    if (!result.ok) {
+      return failed(paperId, result.error.kind, claimsFailureMessage(result.error));
+    }
+    const flagged = result.claims.filter((each) => each.check.kind !== "matched").length;
+    return { ok: true, paperId, proposed: result.claims.length, flagged };
   }
 }
 

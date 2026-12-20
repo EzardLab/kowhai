@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { findPapersChannels, isCandidateList, isCandidateOutcome, isFindPapersReport, parseCandidateReject, parseTopic } from "../shared/find-papers";
 import { parseLookupRecordings, replayLookupHttp } from "./boundaries/lookup-recordings";
+import { JobScheduler } from "./job-scheduler";
 import {
   authorLine,
   confirmCandidate,
@@ -85,32 +86,40 @@ describe("FindPapersService", () => {
     expect(listJobs(host.library)[0]).toMatchObject({ kind: "find-papers", outcome: "succeeded", topic: "digital twins of heated test loops" });
   });
 
-  it("refuses a second search while one runs and stops the running one on cancel", async () => {
+  it("queues a search past the limit, joins one on the same topic, and stops each on its own", async () => {
     const host = setup();
-    let release: (() => void) | undefined;
-    const finder = new FindPapersService(host, {
-      lookup: findPapersLookup({ [lookupRecordingsEnv]: recordings }),
-      env: {},
-      run: (library, input) =>
-        runFindPapersJob(library, {
-          ...input,
-          find: (options) =>
-            new Promise((resolve) => {
-              release = () => {
-                resolve(options.signal?.aborted === true ? { ok: false, error: { kind: "cancelled" } } : found);
-              };
-            }),
-        }),
-    });
-    const first = finder.start("loop twins");
+    const releases: (() => void)[] = [];
+    const finder = new FindPapersService(
+      host,
+      {
+        lookup: findPapersLookup({ [lookupRecordingsEnv]: recordings }),
+        env: {},
+        run: (library, input) =>
+          runFindPapersJob(library, {
+            ...input,
+            find: (options) =>
+              new Promise((resolve) => {
+                releases.push(() => {
+                  resolve(options.signal?.aborted === true ? { ok: false, error: { kind: "cancelled" } } : found);
+                });
+              }),
+          }),
+      },
+      new JobScheduler({ limit: 1 }),
+    );
+    const first = finder.submit("loop twins");
+    const second = finder.submit("another topic");
     expect(finder.running).toBe(true);
-    expect(finder.runningJob).toBe(listJobs(host.library)[0]?.id);
-    expect(await finder.start("another topic")).toMatchObject({ ok: false, reason: "busy" });
+    expect(finder.scheduler.runningJobs).toEqual([listJobs(host.library)[0]?.id]);
+    expect(finder.scheduler.place(second.id)).toBe(1);
+    expect(finder.submit("Loop twins")).toMatchObject({ id: first.id, joined: true });
+    expect(finder.scheduler.cancel(second.id)).toBe(true);
+    expect(await second.result).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
+    expect(listJobs(host.library)).toHaveLength(1);
     expect(finder.cancel()).toBe(true);
-    release?.();
-    expect(await first).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
+    releases[0]?.();
+    expect(await first.result).toEqual({ ok: false, reason: "cancelled", message: "已停止找論文。" });
     expect(finder.running).toBe(false);
-    expect(finder.runningJob).toBeUndefined();
     expect(finder.cancel()).toBe(false);
     expect(listJobs(host.library)[0]).toMatchObject({ outcome: "cancelled" });
   });
