@@ -158,6 +158,7 @@ export const shortcutSections: readonly ShortcutSection[] = [
       { id: "menu-move", what: "在右鍵選單裡移動", keys: same("↑", "↓", "Home", "End"), sources: [renderer("library/PopupMenu.tsx")] },
       { id: "menu-close", what: "關閉右鍵選單", keys: same("Esc", "Tab"), sources: [renderer("library/PopupMenu.tsx")] },
       { id: "folder-rename", what: "改資料夾名稱時：儲存或取消", keys: same("Enter", "Esc"), sources: [renderer("library/CollectionNav.tsx")] },
+      { id: "paper-details-form", what: "編輯論文資料時：儲存或取消（摘要裡 Shift+Enter 換行）", keys: same("Enter", "Esc"), sources: [renderer("library/PaperDetails.tsx")] },
       {
         id: "claim-form",
         what: "修改或退回論點時：取消",
