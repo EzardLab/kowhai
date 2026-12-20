@@ -14,19 +14,25 @@ export function paperWithFile(library: Library, sha256: string): Paper | undefin
   return listPapers(library).find((paper) => paper.sha256 === sha256);
 }
 
-export function addImportedPdf(library: Library, by: string, paper: ImportedPaper, file: PdfFile): PdfAddOutcome {
+export function importedPdfRefusal(library: Library, by: string, paper: ImportedPaper, sha256: string): PdfAddOutcome | undefined {
   if (getMember(library, by) === undefined) {
     return { kind: "failed", message: `No member ${by}` };
   }
-  const sameFile = paperWithFile(library, file.sha256);
+  const sameFile = paperWithFile(library, sha256);
   if (sameFile !== undefined) {
     return { kind: "already-in-library", paper: sameFile };
   }
   const existing = matchingPaper(listPapers(library), paper);
+  return existing?.sha256 === undefined ? undefined : { kind: "has-other-file", paper: existing };
+}
+
+export function addImportedPdf(library: Library, by: string, paper: ImportedPaper, file: PdfFile): PdfAddOutcome {
+  const refused = importedPdfRefusal(library, by, paper, file.sha256);
+  if (refused !== undefined) {
+    return refused;
+  }
+  const existing = matchingPaper(listPapers(library), paper);
   if (existing !== undefined) {
-    if (existing.sha256 !== undefined) {
-      return { kind: "has-other-file", paper: existing };
-    }
     const attached = setPaperFile(library, existing.id, file);
     return attached.ok ? { kind: "attached", paper: attached.value } : { kind: "failed", message: attached.message };
   }
@@ -54,6 +60,11 @@ export type FileAttachOutcome =
 export function attachImportedFile(library: Library, paper: ImportedPaper, file: ImportedFile): FileAttachOutcome {
   const target = matchingPaper(listPapers(library), paper);
   return target === undefined ? { kind: "not-in-library" } : attachTo(library, target, file);
+}
+
+export function importedFileRefusal(library: Library, paper: ImportedPaper, sha256: string): FileAttachOutcome | undefined {
+  const target = matchingPaper(listPapers(library), paper);
+  return target === undefined ? { kind: "not-in-library" } : refusal(library, target, sha256);
 }
 
 export function attachFileToPaper(library: Library, paperId: string, file: ChosenFile): FileAttachOutcome {

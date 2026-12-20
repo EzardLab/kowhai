@@ -64,7 +64,7 @@ test("makes, fills, renames and deletes folders in the side bar, and the papers 
 
   await paper(window, "Beta paper").click({ button: "right" });
   const menu = window.getByTestId("paper-menu");
-  await expect(menu.getByTestId("paper-menu-item")).toHaveText(["Reactors", "Sodium"]);
+  await expect(menu.getByTestId("paper-menu-item")).toHaveText(["Reactors", "Sodium", "複製 APA 引用", "複製 BibTeX"]);
   await menu.getByTestId("paper-menu-item").filter({ hasText: "Reactors" }).click();
   await expect(count(window, "Reactors")).toHaveText("2");
   await paper(window, "Alpha paper").click({ button: "right" });

@@ -30,6 +30,7 @@ import { classifyChannels, isClassifyOutcome, isClassifySuggestions, type Classi
 import { importChannels, isAttachPdfResult, isImportReport, type ImportReport } from "../shared/import-api";
 import { collectionChannel, isCollectionOutcome, type CollectionAction, type CollectionOutcome } from "../shared/collections-api";
 import { agentTerminal } from "./agent-terminal";
+import { citations } from "./citations";
 import { claims } from "./claims";
 import { findPapers } from "./find-papers";
 import { search } from "./search";
@@ -311,6 +312,7 @@ const bridge: KowhaiBridge = {
   },
   reader,
   search,
+  citations,
 };
 
 contextBridge.exposeInMainWorld("kowhai", bridge);
